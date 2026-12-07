@@ -1,0 +1,223 @@
+{
+  "achievements": [
+    {
+      "id": "first-blood",
+      "title": "Primeira Aprovação",
+      "description": "Aprovar o primeiro exercício prático em todos os testes públicos e ocultos no sandbox.",
+      "category": "milestone",
+      "icon": "award",
+      "xp_bonus": 15,
+      "criteria": {
+        "type": "exercises_passed_count",
+        "min_count": 1
+      }
+    },
+    {
+      "id": "no-hints-hero",
+      "title": "Autonomia Científica",
+      "description": "Aprovar 5 exercícios distintos sem desbloquear nenhum nível de dica.",
+      "category": "methodology",
+      "icon": "compass",
+      "xp_bonus": 25,
+      "criteria": {
+        "type": "exercises_passed_no_hints",
+        "min_count": 5
+      }
+    },
+    {
+      "id": "first-try-precision",
+      "title": "Precisão de Primeira",
+      "description": "Aprovar 5 exercícios distintos já na primeira tentativa de submissão.",
+      "category": "methodology",
+      "icon": "crosshair",
+      "xp_bonus": 30,
+      "criteria": {
+        "type": "exercises_passed_first_try",
+        "min_count": 5
+      }
+    },
+    {
+      "id": "resilient-researcher",
+      "title": "Persistência Experimental",
+      "description": "Aprovar um exercício após registrar 3 ou mais tentativas falhas anteriores.",
+      "category": "methodology",
+      "icon": "shield",
+      "xp_bonus": 25,
+      "criteria": {
+        "type": "passed_after_failures",
+        "min_failed_attempts": 3,
+        "min_count": 1
+      }
+    },
+    {
+      "id": "mod1-complete",
+      "title": "Domínio em Programação Python",
+      "description": "Alcançar maestria no Módulo 1 com ao menos 8 de 10 exercícios aprovados e o projeto m01-proj concluído.",
+      "category": "module_mastery",
+      "icon": "terminal",
+      "xp_bonus": 40,
+      "criteria": {
+        "type": "module_mastery",
+        "module_id": "mod-01-python-fundamentals",
+        "min_exercises": 8,
+        "require_project": true,
+        "project_id": "m01-proj"
+      }
+    },
+    {
+      "id": "mod2-complete",
+      "title": "Arquiteto de Objetos",
+      "description": "Alcançar maestria no Módulo 2 com ao menos 8 de 10 exercícios aprovados e o projeto m02-proj concluído.",
+      "category": "module_mastery",
+      "icon": "box",
+      "xp_bonus": 40,
+      "criteria": {
+        "type": "module_mastery",
+        "module_id": "mod-02-oop",
+        "min_exercises": 8,
+        "require_project": true,
+        "project_id": "m02-proj"
+      }
+    },
+    {
+      "id": "mod3-complete",
+      "title": "Domínio Numérico & Vetorial",
+      "description": "Alcançar maestria no Módulo 3 com ao menos 8 de 10 exercícios aprovados e o projeto m03-proj concluído.",
+      "category": "module_mastery",
+      "icon": "sigma",
+      "xp_bonus": 50,
+      "criteria": {
+        "type": "module_mastery",
+        "module_id": "mod-03-scientific-computing",
+        "min_exercises": 8,
+        "require_project": true,
+        "project_id": "m03-proj"
+      }
+    },
+    {
+      "id": "mod4-complete",
+      "title": "Estatística & Telemetria KPM",
+      "description": "Alcançar maestria no Módulo 4 com ao menos 8 de 10 exercícios aprovados e o projeto m04-proj concluído.",
+      "category": "module_mastery",
+      "icon": "activity",
+      "xp_bonus": 50,
+      "criteria": {
+        "type": "module_mastery",
+        "module_id": "mod-04-statistics-data-analysis",
+        "min_exercises": 8,
+        "require_project": true,
+        "project_id": "m04-proj"
+      }
+    },
+    {
+      "id": "mod5-complete",
+      "title": "Cientista de Machine Learning",
+      "description": "Alcançar maestria no Módulo 5 com ao menos 8 de 10 exercícios aprovados e o projeto m05-proj concluído.",
+      "category": "module_mastery",
+      "icon": "brain",
+      "xp_bonus": 60,
+      "criteria": {
+        "type": "module_mastery",
+        "module_id": "mod-05-machine-learning",
+        "min_exercises": 8,
+        "require_project": true,
+        "project_id": "m05-proj"
+      }
+    },
+    {
+      "id": "mod6-complete",
+      "title": "Engenheiro de Deep Learning",
+      "description": "Alcançar maestria no Módulo 6 com ao menos 8 de 10 exercícios aprovados e o projeto m06-proj concluído.",
+      "category": "module_mastery",
+      "icon": "layers",
+      "xp_bonus": 60,
+      "criteria": {
+        "type": "module_mastery",
+        "module_id": "mod-06-deep-learning",
+        "min_exercises": 8,
+        "require_project": true,
+        "project_id": "m06-proj"
+      }
+    },
+    {
+      "id": "mod7-complete",
+      "title": "Estrategista em RL",
+      "description": "Alcançar maestria no Módulo 7 com ao menos 8 de 10 exercícios aprovados e o projeto m07-proj concluído.",
+      "category": "module_mastery",
+      "icon": "git-branch",
+      "xp_bonus": 75,
+      "criteria": {
+        "type": "module_mastery",
+        "module_id": "mod-07-reinforcement-learning",
+        "min_exercises": 8,
+        "require_project": true,
+        "project_id": "m07-proj"
+      }
+    },
+    {
+      "id": "mod8-complete",
+      "title": "Pesquisador Open RAN & 5G/6G",
+      "description": "Alcançar maestria no Módulo 8 com ao menos 8 de 10 exercícios aprovados e o projeto m08-proj concluído.",
+      "category": "module_mastery",
+      "icon": "radio",
+      "xp_bonus": 100,
+      "criteria": {
+        "type": "module_mastery",
+        "module_id": "mod-08-oran-5g-6g-ns3",
+        "min_exercises": 8,
+        "require_project": true,
+        "project_id": "m08-proj"
+      }
+    },
+    {
+      "id": "project-builder",
+      "title": "Construtor de Sistemas",
+      "description": "Aprovar 3 projetos práticos finais de módulo no sandbox de execução.",
+      "category": "projects",
+      "icon": "wrench",
+      "xp_bonus": 50,
+      "criteria": {
+        "type": "projects_passed_count",
+        "min_count": 3
+      }
+    },
+    {
+      "id": "advanced-conqueror",
+      "title": "Desbravador Avançado",
+      "description": "Aprovar 8 exercícios de dificuldade avançada (advanced) ao longo da trilha.",
+      "category": "challenge",
+      "icon": "flame",
+      "xp_bonus": 75,
+      "criteria": {
+        "type": "difficulty_passed_count",
+        "difficulty": "advanced",
+        "min_count": 8
+      }
+    },
+    {
+      "id": "halfway-scholar",
+      "title": "Marco Intermediário",
+      "description": "Aprovar pelo menos 40 exercícios regulares no total da academia.",
+      "category": "milestone",
+      "icon": "flag",
+      "xp_bonus": 60,
+      "criteria": {
+        "type": "exercises_passed_count",
+        "min_count": 40
+      }
+    },
+    {
+      "id": "academy-fellow",
+      "title": "Graduado Research Academy",
+      "description": "Aprovar integralmente todos os 80 exercícios regulares e os 8 projetos finais da trilha.",
+      "category": "milestone",
+      "icon": "graduation-cap",
+      "xp_bonus": 200,
+      "criteria": {
+        "type": "all_curriculum_completed",
+        "min_exercises": 80,
+        "min_projects": 8
+      }
+    }
+  ]
+}

@@ -1,0 +1,866 @@
+{
+  "module_id": "mod-04-statistics-data-analysis",
+  "exercises": [
+    {
+      "id": "m04-ex01",
+      "module_id": "mod-04-statistics-data-analysis",
+      "order": 1,
+      "title": "Agregação Pandas de KPMs por Célula/Slice e Equidade de Jain",
+      "statement": "Em redes 5G Open RAN, coletores E2SM-KPM registram séries tabulares contendo indicadores por célula e *slice* de rede (`eMBB`, `URLLC`, `mMTC`). Para diagnosticar gargalos de alocação, precisamos consolidar os KPMs por `(cell_id, slice_id)` e medir a equidade da vazão média entre células.\n\nImplemente duas funções puras (sem mutar o `DataFrame` de entrada):\n\n1. `aggregate_cell_slice_kpms(df: pd.DataFrame) -> pd.DataFrame`:\n   - Valide que `df` é um `pd.DataFrame` não vazio contendo obrigatoriamente as colunas `\"cell_id\"`, `\"slice_id\"`, `\"throughput_mbps\"`, `\"latency_ms\"` e `\"bler\"` (lance `ValueError` caso contrário).\n   - Descarte linhas onde `cell_id` ou `slice_id` seja nulo (`NaN`/`None`) ou string vazia/apenas espaços (após `.strip()`). Se nenhuma linha restar, lance `ValueError`.\n   - Agrupe por `[\"cell_id\", \"slice_id\"]`, ordenando o resultado por `[\"cell_id\", \"slice_id\"]` ascendente com `reset_index(drop=True)` e retorne exatamente as colunas:\n     - `cell_id` (`str`), `slice_id` (`str`), `sample_count` (`int`, número de linhas no grupo),\n     - `throughput_mean_mbps` (`float`), `latency_mean_ms` (`float`), `latency_median_ms` (`float`), `bler_mean` (`float`) (agregações numéricas ignoram `NaN`).\n\n2. `jains_fairness_index(values: Sequence[float] | np.ndarray | pd.Series) -> float`:\n   - Calcule o índice de equidade de Jain:\n   $$\\mathcal{J}(\\mathbf{x}) = \\frac{\\left(\\sum_{i=1}^{n} x_i\\right)^2}{n \\sum_{i=1}^{n} x_i^2} \\in \\left[\\frac{1}{n},\\; 1\\right]$$\n   - Valide que a sequência não é vazia, não contém `bool`, e possui apenas valores finitos $\\ge 0.0$ (`ValueError` caso contrário). Se todos os elementos forem `0.0`, retorne `1.0` por convenção de igualdade nula.",
+      "context": "Antes de aplicar testes estatísticos ou modelos de ML sobre telemetria O-RAN, agregações tabulares determinísticas e métricas normalizadas como o índice de Jain revelam rapidamente desbalanceamentos entre células e slices.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "pandas_dataframes",
+        "qos_kpms_metrics",
+        "numerical_stability",
+        "type_annotations"
+      ],
+      "requirements": [
+        "Não mutar o `DataFrame` passado como argumento.",
+        "Lançar `ValueError` se faltarem colunas obrigatórias, se `df` estiver vazio ou se nenhuma linha válida restar após limpar `cell_id`/`slice_id`.",
+        "Ordenar o `DataFrame` agregado por `[\"cell_id\", \"slice_id\"]` com índice `0..k-1`.",
+        "`jains_fairness_index` deve rejeitar vazios, negativos, `NaN`/`Inf` e `bool`, tratando vetor nulo com retorno `1.0`."
+      ],
+      "starter_code": "\"\"\"Agregação tabular de KPMs com Pandas e índice de equidade de Jain.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nimport numpy as np\nimport pandas as pd\n\n\ndef aggregate_cell_slice_kpms(df: pd.DataFrame) -> pd.DataFrame:\n    \"\"\"Agrega KPMs por (cell_id, slice_id) retornando resumo ordenado.\"\"\"\n    raise NotImplementedError(\"Implemente aggregate_cell_slice_kpms\")\n\n\ndef jains_fairness_index(values: Sequence[float] | np.ndarray | pd.Series) -> float:\n    \"\"\"Calcula o índice de equidade de Jain para alocações não negativas.\"\"\"\n    raise NotImplementedError(\"Implemente jains_fairness_index\")\n",
+      "examples": [
+        {
+          "input": "jains_fairness_index([100.0, 100.0, 100.0])",
+          "output": "1.0",
+          "explanation": "Alocações idênticas atingem equidade máxima igual a 1.0."
+        },
+        {
+          "input": "jains_fairness_index([100.0, 0.0])",
+          "output": "0.5",
+          "explanation": "Quando apenas 1 de 2 fluxos recebe recursos, J(x) = 1/2 = 0.5."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Agregação por (cell_id, slice_id) ordenada e imutável",
+          "test_code": "import math\nimport pandas as pd\ndf = pd.DataFrame([\n    {'cell_id': 'c2', 'slice_id': 'URLLC', 'throughput_mbps': 20.0, 'latency_ms': 2.0, 'bler': 0.01},\n    {'cell_id': 'c1', 'slice_id': 'eMBB', 'throughput_mbps': 100.0, 'latency_ms': 10.0, 'bler': 0.02},\n    {'cell_id': 'c1', 'slice_id': 'eMBB', 'throughput_mbps': 140.0, 'latency_ms': 20.0, 'bler': 0.04},\n    {'cell_id': 'c1', 'slice_id': 'eMBB', 'throughput_mbps': 120.0, 'latency_ms': 30.0, 'bler': 0.03},\n])\norig = df.copy()\nagg = aggregate_cell_slice_kpms(df)\npd.testing.assert_frame_equal(df, orig)\nassert list(agg.columns) == ['cell_id', 'slice_id', 'sample_count', 'throughput_mean_mbps', 'latency_mean_ms', 'latency_median_ms', 'bler_mean']\nassert len(agg) == 2\nassert agg.loc[0, 'cell_id'] == 'c1' and agg.loc[0, 'sample_count'] == 3\nassert math.isclose(agg.loc[0, 'throughput_mean_mbps'], 120.0, rel_tol=1e-9)\nassert math.isclose(agg.loc[0, 'latency_median_ms'], 20.0, rel_tol=1e-9)\nassert math.isclose(agg.loc[0, 'bler_mean'], 0.03, rel_tol=1e-9)\nassert agg.loc[1, 'cell_id'] == 'c2' and agg.loc[1, 'sample_count'] == 1",
+          "hint_on_fail": "Use df.copy(), limpe cell_id/slice_id e agrupe com .groupby(['cell_id', 'slice_id'], as_index=False).agg(...)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Cálculo do índice de equidade de Jain em casos simétrico e assimétrico",
+          "test_code": "import math\nimport numpy as np\nassert math.isclose(jains_fairness_index([50.0, 50.0, 50.0]), 1.0, rel_tol=1e-9)\nassert math.isclose(jains_fairness_index(np.array([100.0, 0.0, 0.0, 0.0])), 0.25, rel_tol=1e-9)\nassert math.isclose(jains_fairness_index([0.0, 0.0, 0.0]), 1.0, rel_tol=1e-9)",
+          "hint_on_fail": "Retorne 1.0 quando sum(x^2) == 0.0 e aplique (sum(x)**2) / (n * sum(x**2))."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Limpeza de identificadores nulos/vazios e NaN em métricas numéricas",
+          "test_code": "import math\nimport numpy as np\nimport pandas as pd\ndf = pd.DataFrame([\n    {'cell_id': ' c1 ', 'slice_id': 'eMBB', 'throughput_mbps': 80.0, 'latency_ms': np.nan, 'bler': 0.01},\n    {'cell_id': 'c1', 'slice_id': 'eMBB', 'throughput_mbps': 120.0, 'latency_ms': 12.0, 'bler': 0.03},\n    {'cell_id': None, 'slice_id': 'eMBB', 'throughput_mbps': 999.0, 'latency_ms': 1.0, 'bler': 0.0},\n    {'cell_id': 'c2', 'slice_id': '   ', 'throughput_mbps': 999.0, 'latency_ms': 1.0, 'bler': 0.0},\n])\nagg = aggregate_cell_slice_kpms(df)\nassert len(agg) == 1\nassert agg.loc[0, 'cell_id'] == 'c1' and agg.loc[0, 'sample_count'] == 2\nassert math.isclose(agg.loc[0, 'throughput_mean_mbps'], 100.0, rel_tol=1e-9)\nassert math.isclose(agg.loc[0, 'latency_mean_ms'], 12.0, rel_tol=1e-9)",
+          "hint_on_fail": "Verifique notna() antes de aplicar .str.strip() para não converter NaN em string 'nan'."
+        },
+        {
+          "id": "hid-02",
+          "name": "Validações defensivas em aggregate_cell_slice_kpms",
+          "test_code": "import pandas as pd\nfor bad in [\n    pd.DataFrame(),\n    pd.DataFrame([{'cell_id': 'c1', 'slice_id': 'eMBB'}]),\n    pd.DataFrame([{'cell_id': None, 'slice_id': 'eMBB', 'throughput_mbps': 10.0, 'latency_ms': 5.0, 'bler': 0.01}]),\n]:\n    try:\n        aggregate_cell_slice_kpms(bad)\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide colunas obrigatórias e existência de ao menos uma linha válida após filtragem."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações defensivas e conversão em jains_fairness_index",
+          "test_code": "import math\nimport pandas as pd\nfor bad in ([], [-1.0, 2.0], [float('nan'), 1.0], [float('inf'), 1.0], [True, 1.0]):\n    try:\n        jains_fairness_index(bad)\n        assert False\n    except ValueError:\n        pass\ns = pd.Series([10.0, 30.0])\nexpected = (40.0 ** 2) / (2 * (100.0 + 900.0))\nassert math.isclose(jains_fairness_index(s), expected, rel_tol=1e-9)",
+          "hint_on_fail": "Rejeite bools, valores negativos e não finitos antes de converter para array float64."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso idiomático e seguro de `groupby`/`agg` sem mutação da entrada.",
+        "Tratamento rigoroso de `NaN` em chaves categóricas e colunas numéricas.",
+        "Estabilidade numérica no caso limite de alocações todas iguais a zero no índice de Jain."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Crie uma cópia (`work = df.copy()`), filtre linhas com `work['cell_id'].notna() & work['slice_id'].notna()`, normalize espaços com `.astype(str).str.strip()` e remova strings vazias."
+        },
+        {
+          "level": 2,
+          "text": "Em `groupby(['cell_id', 'slice_id'], as_index=False).agg(...)`, use agregações nomeadas: `sample_count=('throughput_mbps', 'size')`, `throughput_mean_mbps=('throughput_mbps', 'mean')`, etc."
+        },
+        {
+          "level": 3,
+          "text": "Em `jains_fairness_index`, itere ou valide tipos antes de `np.asarray(..., dtype=np.float64)` para barrar `bool`; calcule `denom = len(arr) * float(np.sum(arr ** 2))` e retorne `1.0` se `denom == 0.0`."
+        }
+      ],
+      "reference_solution": "\"\"\"Agregação tabular de KPMs com Pandas e índice de equidade de Jain.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nimport numpy as np\nimport pandas as pd\n\n_REQUIRED_COLS = {\"cell_id\", \"slice_id\", \"throughput_mbps\", \"latency_ms\", \"bler\"}\n\n\ndef aggregate_cell_slice_kpms(df: pd.DataFrame) -> pd.DataFrame:\n    \"\"\"Agrega KPMs por (cell_id, slice_id) retornando resumo ordenado.\"\"\"\n    if not isinstance(df, pd.DataFrame):\n        raise ValueError(\"df deve ser um pandas.DataFrame.\")\n    missing = _REQUIRED_COLS - set(df.columns)\n    if missing:\n        raise ValueError(f\"Colunas obrigatórias ausentes: {sorted(missing)}.\")\n    if df.empty:\n        raise ValueError(\"DataFrame de KPMs não pode estar vazio.\")\n\n    work = df.copy()\n    valid_keys = work[\"cell_id\"].notna() & work[\"slice_id\"].notna()\n    work = work.loc[valid_keys].copy()\n    if work.empty:\n        raise ValueError(\"Nenhuma linha com cell_id e slice_id válidos.\")\n\n    work[\"cell_id\"] = work[\"cell_id\"].astype(str).str.strip()\n    work[\"slice_id\"] = work[\"slice_id\"].astype(str).str.strip()\n    work = work.loc[(work[\"cell_id\"] != \"\") & (work[\"slice_id\"] != \"\")].copy()\n    if work.empty:\n        raise ValueError(\"Nenhuma linha restou após remover identificadores vazios.\")\n\n    for col in (\"throughput_mbps\", \"latency_ms\", \"bler\"):\n        work[col] = pd.to_numeric(work[col], errors=\"coerce\")\n\n    agg_df = (\n        work.groupby([\"cell_id\", \"slice_id\"], as_index=False)\n        .agg(\n            sample_count=(\"throughput_mbps\", \"size\"),\n            throughput_mean_mbps=(\"throughput_mbps\", \"mean\"),\n            latency_mean_ms=(\"latency_ms\", \"mean\"),\n            latency_median_ms=(\"latency_ms\", \"median\"),\n            bler_mean=(\"bler\", \"mean\"),\n        )\n        .sort_values([\"cell_id\", \"slice_id\"], ascending=True)\n        .reset_index(drop=True)\n    )\n    agg_df[\"sample_count\"] = agg_df[\"sample_count\"].astype(int)\n    return agg_df\n\n\ndef jains_fairness_index(values: Sequence[float] | np.ndarray | pd.Series) -> float:\n    \"\"\"Calcula o índice de equidade de Jain para alocações não negativas.\"\"\"\n    raw_list = values.tolist() if isinstance(values, (np.ndarray, pd.Series)) else list(values)\n    if not raw_list:\n        raise ValueError(\"Sequência de valores não pode ser vazia.\")\n\n    cleaned: list[float] = []\n    for item in raw_list:\n        if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n            raise ValueError(\"Todos os elementos devem ser numéricos (não-bool).\")\n        val = float(item)\n        if not math.isfinite(val) or val < 0.0:\n            raise ValueError(\"Valores devem ser finitos e >= 0.0.\")\n        cleaned.append(val)\n\n    arr = np.asarray(cleaned, dtype=np.float64)\n    n = arr.size\n    sum_sq = float(np.sum(arr * arr))\n    if sum_sq == 0.0:\n        return 1.0\n    total = float(np.sum(arr))\n    j_val = (total * total) / (n * sum_sq)\n    return float(min(1.0, max(1.0 / n, j_val)))\n",
+      "solution_explanation": "A função de agregação isola mutações via `.copy()`, valida chaves nulas antes de converter para string e aplica `.groupby(..., as_index=False).agg(...)` com ordenação explícita. `jains_fairness_index` valida tipos e finitude, trata o caso degenerado de soma quadrática zero e limita desvios numéricos em `[1/n, 1.0]`.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m04-ex02",
+      "module_id": "mod-04-statistics-data-analysis",
+      "order": 2,
+      "title": "Quantis Empíricos (P50, P95, P99) e Violação de SLA por Slice",
+      "statement": "Em serviços 5G de baixa latência (URLLC), médias mascaram caudas pesadas: um enlace com média de 3 ms pode violar o orçamento de 5 ms em 5% dos pacotes. Avalie a distribuição empírica pelos quantis $P_{50}, P_{95}, P_{99}$, intervalo interquartil ($\\text{IQR} = Q_{0.75} - Q_{0.25}$) e taxa de pacotes acima do limite de SLA.\n\nImplemente:\n1. `summarize_latency_sla(latencies_ms: Sequence[float] | np.ndarray | pd.Series, sla_threshold_ms: float) -> dict[str, Any]`:\n   - Valide `sla_threshold_ms` finito $> 0$ (rejeite `bool`).\n   - Converta `latencies_ms` descartando valores `NaN`, mas rejeite `bool`, `Inf` ou valores negativos (`< 0.0`) com `ValueError`. Se não restar nenhuma amostra válida, lance `ValueError`.\n   - Usando interpolação linear padrão (`np.quantile(..., method=\"linear\")`), retorne dicionário com:\n     - `\"count\"`: `int`\n     - `\"mean_ms\"`: `float`\n     - `\"std_ms\"`: `float` (`ddof=1` se `count > 1`, senão `0.0`)\n     - `\"p50_ms\"`, `\"p95_ms\"`, `\"p99_ms\"`, `\"iqr_ms\"`: `float`\n     - `\"sla_violation_count\"`: `int` (quantidade com `latency_ms > sla_threshold_ms`)\n     - `\"sla_violation_rate\"`: `float` (`sla_violation_count / count`)\n     - `\"sla_compliant\"`: `bool` (`True` se `p99_ms <= sla_threshold_ms`).\n2. `evaluate_sla_by_slice(df: pd.DataFrame, sla_by_slice: Mapping[str, float]) -> dict[str, dict[str, Any]]`:\n   - Valide `df` não vazio com colunas `\"slice_id\"` e `\"latency_ms\"` (sem `slice_id` nulo).\n   - Cada `slice_id` presente em `df` deve existir em `sla_by_slice` (lance `ValueError` se faltar).\n   - Retorne dicionário indexado por `slice_id` em ordem alfabética mapeando para o resultado de `summarize_latency_sla`.",
+      "context": "Acordos de nível de serviço (SLA) em slicing 5G especificam tetos rígidos nos percentis de cauda ($P_{95}$ e $P_{99}$) e na fração de pacotes fora do prazo, exigindo métricas robustas de dispersão.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "empirical_cdf_outliers",
+        "qos_kpms_metrics",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "Descartar `NaN` na amostra de latências, mas lançar `ValueError` para `Inf`, negativos, `bool` ou amostra vazia após remoção de `NaN`.",
+        "Usar `std` amostral (`ddof=1`) quando `count > 1` e `0.0` quando `count == 1`.",
+        "`sla_compliant` é `True` apenas quando `p99_ms <= sla_threshold_ms`.",
+        "Retornar chaves ordenadas alfabeticamente em `evaluate_sla_by_slice`."
+      ],
+      "starter_code": "\"\"\"Quantis empíricos de latência (P50, P95, P99), IQR e verificação de SLA.\"\"\"\n\nfrom collections.abc import Mapping, Sequence\nimport math\nfrom typing import Any\nimport numpy as np\nimport pandas as pd\n\n\ndef summarize_latency_sla(\n    latencies_ms: Sequence[float] | np.ndarray | pd.Series,\n    sla_threshold_ms: float,\n) -> dict[str, Any]:\n    \"\"\"Calcula quantis empíricos, IQR e taxa de violação de SLA de uma amostra.\"\"\"\n    raise NotImplementedError(\"Implemente summarize_latency_sla\")\n\n\ndef evaluate_sla_by_slice(\n    df: pd.DataFrame,\n    sla_by_slice: Mapping[str, float],\n) -> dict[str, dict[str, Any]]:\n    \"\"\"Avalia o SLA de latência separadamente para cada slice_id do DataFrame.\"\"\"\n    raise NotImplementedError(\"Implemente evaluate_sla_by_slice\")\n",
+      "examples": [
+        {
+          "input": "summarize_latency_sla([1.0, 2.0, 3.0, 4.0, 10.0], sla_threshold_ms=5.0)",
+          "output": "{'count': 5, 'mean_ms': 4.0, 'p50_ms': 3.0, ..., 'sla_violation_count': 1, 'sla_violation_rate': 0.2, 'sla_compliant': False}",
+          "explanation": "Apenas 10.0 > 5.0 (20% de violação), e P99 = 9.76 > 5.0 torna sla_compliant=False."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Quantis exatos, IQR e conformidade de SLA",
+          "test_code": "import math\nimport numpy as np\nsamples = list(range(1, 101))  # 1..100 ms\nres = summarize_latency_sla(samples, sla_threshold_ms=99.5)\nassert res['count'] == 100\nassert math.isclose(res['mean_ms'], 50.5, rel_tol=1e-9)\nassert math.isclose(res['p50_ms'], 50.5, rel_tol=1e-9)\nassert math.isclose(res['p95_ms'], 95.05, rel_tol=1e-9)\nassert math.isclose(res['p99_ms'], 99.01, rel_tol=1e-9)\nassert math.isclose(res['iqr_ms'], 49.5, rel_tol=1e-9)\nassert res['sla_violation_count'] == 1\nassert math.isclose(res['sla_violation_rate'], 0.01, rel_tol=1e-9)\nassert res['sla_compliant'] is True",
+          "hint_on_fail": "Calcule [0.25, 0.50, 0.75, 0.95, 0.99] via np.quantile(arr, [...], method='linear')."
+        },
+        {
+          "id": "pub-02",
+          "name": "Avaliação por slice em ordem determinística",
+          "test_code": "import pandas as pd\ndf = pd.DataFrame({\n    'slice_id': ['eMBB', 'eMBB', 'URLLC', 'URLLC', 'URLLC'],\n    'latency_ms': [15.0, 25.0, 1.0, 2.0, 12.0],\n})\nout = evaluate_sla_by_slice(df, {'URLLC': 5.0, 'eMBB': 30.0})\nassert list(out.keys()) == ['URLLC', 'eMBB']\nassert out['URLLC']['sla_compliant'] is False\nassert out['URLLC']['sla_violation_count'] == 1\nassert out['eMBB']['sla_compliant'] is True\nassert out['eMBB']['sla_violation_count'] == 0",
+          "hint_on_fail": "Ordene os nomes de slice_id antes de montar o dicionário resultante."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Remoção de NaN e amostra unitária (std_ms = 0.0)",
+          "test_code": "import math\nimport numpy as np\nres = summarize_latency_sla([np.nan, 4.5, np.nan], sla_threshold_ms=4.5)\nassert res['count'] == 1\nassert math.isclose(res['std_ms'], 0.0, abs_tol=1e-12)\nassert math.isclose(res['iqr_ms'], 0.0, abs_tol=1e-12)\nassert res['sla_violation_count'] == 0\nassert res['sla_compliant'] is True",
+          "hint_on_fail": "A violação é estrita (> sla_threshold_ms), enquanto sla_compliant usa <= sla_threshold_ms."
+        },
+        {
+          "id": "hid-02",
+          "name": "Guardas de entrada para Inf, negativos, bool e amostra vazia",
+          "test_code": "import numpy as np\nfor bad_lat, thr in [\n    ([], 10.0),\n    ([np.nan, np.nan], 10.0),\n    ([1.0, -0.1], 10.0),\n    ([1.0, float('inf')], 10.0),\n    ([True, 2.0], 10.0),\n    ([1.0, 2.0], 0.0),\n    ([1.0, 2.0], True),\n]:\n    try:\n        summarize_latency_sla(bad_lat, thr)\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide elemento a elemento contra bool e verifique isinf / < 0 após filtrar NaN."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações em evaluate_sla_by_slice (slice ausente ou nulo)",
+          "test_code": "import pandas as pd\ndf_missing_thr = pd.DataFrame({'slice_id': ['URLLC', 'mMTC'], 'latency_ms': [2.0, 50.0]})\ntry:\n    evaluate_sla_by_slice(df_missing_thr, {'URLLC': 5.0})\n    assert False\nexcept ValueError:\n    pass\ntry:\n    evaluate_sla_by_slice(pd.DataFrame({'slice_id': ['URLLC'], 'latency_ms': [1.0]}), {'URLLC': -1.0})\n    assert False\nexcept ValueError:\n    pass",
+          "hint_on_fail": "Verifique se todos os slice_id presentes no DataFrame constam em sla_by_slice."
+        }
+      ],
+      "evaluation_criteria": [
+        "Cálculo exato dos quantis empíricos e IQR com NumPy.",
+        "Diferenciação precisa entre `sla_violation_rate` (fração pontual > limite) e `sla_compliant` ($P_{99} \\le$ limite).",
+        "Validação robusta contra `NaN`, `Inf`, negativos e `bool`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Converta `latencies_ms` checando se há `bool`, transforme em float64, remova elementos `np.isnan` e valide `not np.any(np.isinf(arr))` e `np.all(arr >= 0.0)`."
+        },
+        {
+          "level": 2,
+          "text": "Use `q25, q50, q75, q95, q99 = np.quantile(arr, [0.25, 0.50, 0.75, 0.95, 0.99], method='linear')`."
+        },
+        {
+          "level": 3,
+          "text": "Retorne tipos Python nativos (`int(...)`, `float(...)`, `bool(...)`) no dicionário para evitar surpresas com `np.bool_` ou `np.float64`."
+        }
+      ],
+      "reference_solution": "\"\"\"Quantis empíricos de latência (P50, P95, P99), IQR e verificação de SLA.\"\"\"\n\nfrom collections.abc import Mapping, Sequence\nimport math\nfrom typing import Any\nimport numpy as np\nimport pandas as pd\n\n\ndef _validate_positive_float(value: object, name: str) -> float:\n    if isinstance(value, bool) or not isinstance(value, (int, float, np.number)):\n        raise ValueError(f\"{name} deve ser numérico.\")\n    num = float(value)\n    if not math.isfinite(num) or num <= 0.0:\n        raise ValueError(f\"{name} deve ser finito e > 0.\")\n    return num\n\n\ndef summarize_latency_sla(\n    latencies_ms: Sequence[float] | np.ndarray | pd.Series,\n    sla_threshold_ms: float,\n) -> dict[str, Any]:\n    \"\"\"Calcula quantis empíricos, IQR e taxa de violação de SLA de uma amostra.\"\"\"\n    threshold = _validate_positive_float(sla_threshold_ms, \"sla_threshold_ms\")\n\n    raw = latencies_ms.tolist() if isinstance(latencies_ms, (np.ndarray, pd.Series)) else list(latencies_ms)\n    valid: list[float] = []\n    for item in raw:\n        if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n            raise ValueError(\"Amostra deve conter apenas valores numéricos (não-bool).\")\n        val = float(item)\n        if math.isnan(val):\n            continue\n        if not math.isfinite(val) or val < 0.0:\n            raise ValueError(\"Latências válidas devem ser finitas e >= 0.0.\")\n        valid.append(val)\n\n    if not valid:\n        raise ValueError(\"Amostra de latências não possui valores válidos.\")\n\n    arr = np.asarray(valid, dtype=np.float64)\n    count = int(arr.size)\n    q25, q50, q75, q95, q99 = np.quantile(arr, [0.25, 0.50, 0.75, 0.95, 0.99], method=\"linear\")\n    violations = int(np.sum(arr > threshold))\n\n    return {\n        \"count\": count,\n        \"mean_ms\": float(np.mean(arr)),\n        \"std_ms\": float(np.std(arr, ddof=1)) if count > 1 else 0.0,\n        \"p50_ms\": float(q50),\n        \"p95_ms\": float(q95),\n        \"p99_ms\": float(q99),\n        \"iqr_ms\": float(q75 - q25),\n        \"sla_violation_count\": violations,\n        \"sla_violation_rate\": float(violations / count),\n        \"sla_compliant\": bool(float(q99) <= threshold),\n    }\n\n\ndef evaluate_sla_by_slice(\n    df: pd.DataFrame,\n    sla_by_slice: Mapping[str, float],\n) -> dict[str, dict[str, Any]]:\n    \"\"\"Avalia o SLA de latência separadamente para cada slice_id do DataFrame.\"\"\"\n    if not isinstance(df, pd.DataFrame) or df.empty:\n        raise ValueError(\"df deve ser um DataFrame não vazio.\")\n    if not {\"slice_id\", \"latency_ms\"}.issubset(df.columns):\n        raise ValueError(\"df deve conter colunas 'slice_id' e 'latency_ms'.\")\n    if df[\"slice_id\"].isna().any():\n        raise ValueError(\"df contém slice_id nulo.\")\n\n    results: dict[str, dict[str, Any]] = {}\n    for slice_name in sorted(df[\"slice_id\"].astype(str).unique()):\n        if slice_name not in sla_by_slice:\n            raise ValueError(f\"Limiar de SLA ausente para slice {slice_name!r}.\")\n        sub = df.loc[df[\"slice_id\"].astype(str) == slice_name, \"latency_ms\"]\n        results[slice_name] = summarize_latency_sla(sub, sla_by_slice[slice_name])\n    return results\n",
+      "solution_explanation": "Filtramos `NaN` preservando erros explícitos para `Inf`, negativos e `bool`, computamos os quantis exatos com `np.quantile(..., method='linear')` e garantimos retorno exclusivamente em tipos nativos Python.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m04-ex03",
+      "module_id": "mod-04-statistics-data-analysis",
+      "order": 3,
+      "title": "Função de Distribuição Empírica (ECDF) e Distância Kolmogorov-Smirnov",
+      "statement": "Para comparar duas curvas de latência sem assumir distribuição paramétrica (como Normalidade), utiliza-se a **Função de Distribuição Empírica (ECDF)** e a distância de **Kolmogorov-Smirnov (KS)** de duas amostras:\n\n$$\\hat{F}_n(x) = \\frac{1}{n}\\sum_{i=1}^{n} \\mathbf{1}\\{x_i \\le x\\}, \\qquad D_{n,m} = \\sup_{x \\in \\mathbb{R}} \\left| \\hat{F}_n(x) - \\hat{G}_m(x) \\right|$$\n\nImplemente:\n1. `compute_ecdf(sample: Sequence[float] | np.ndarray | pd.Series) -> tuple[np.ndarray, np.ndarray]`:\n   - Valida amostra 1D não vazia e finita (sem `NaN`/`Inf`/`bool`).\n   - Retorna `(x_sorted, y_ecdf)` ambos `np.ndarray` `float64` de tamanho $n$, com `x_sorted = np.sort(arr)` e `y_ecdf = np.arange(1, n + 1) / n`.\n2. `evaluate_ecdf_at(sample: Sequence[float] | np.ndarray | pd.Series, query_points: Sequence[float] | np.ndarray) -> np.ndarray`:\n   - Avalia $\\hat{F}_n(q)$ em cada ponto $q$ de `query_points` (contínuo à direita, inclusive com empates, usando `np.searchsorted(..., side=\"right\") / n`).\n3. `empirical_ks_distance(sample_a: Sequence[float] | np.ndarray | pd.Series, sample_b: Sequence[float] | np.ndarray | pd.Series) -> dict[str, float]`:\n   - Calcula manualmente $D_{n,m}$ sobre os pontos únicos ordenados de $A \\cup B$, identifica o menor `supremum_x` onde $|\\hat{F}_A(x) - \\hat{G}_B(x)|$ atinge o máximo, e calcula o `p_value` bilateral via `scipy.stats.ks_2samp`.\n   - Retorna `{\"ks_statistic\": float, \"p_value\": float, \"supremum_x\": float}`.",
+      "context": "O gráfico de ECDF e a distância KS detectam mudanças de forma, multimodalidade ou deslocamentos de cauda entre versões de firmware/xApps mesmo quando médias e variâncias coincidem.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "empirical_cdf_outliers",
+        "hypothesis_testing",
+        "numpy_vectorization"
+      ],
+      "requirements": [
+        "Tratar empates corretamente em `evaluate_ecdf_at` e `empirical_ks_distance` usando busca binária com `side='right'`.",
+        "`ks_statistic` calculado manualmente deve coincidir com `scipy.stats.ks_2samp(sample_a, sample_b).statistic`.",
+        "Rejeitar entradas vazias, multidimensionais, `bool`, `NaN` ou `Inf` com `ValueError`."
+      ],
+      "starter_code": "\"\"\"ECDF vetorizada e distância de Kolmogorov-Smirnov de duas amostras.\"\"\"\n\nfrom collections.abc import Sequence\nimport numpy as np\nimport pandas as pd\nfrom scipy import stats\n\n\ndef compute_ecdf(\n    sample: Sequence[float] | np.ndarray | pd.Series,\n) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Retorna (x_sorted, y_ecdf) de uma amostra 1D finita.\"\"\"\n    raise NotImplementedError(\"Implemente compute_ecdf\")\n\n\ndef evaluate_ecdf_at(\n    sample: Sequence[float] | np.ndarray | pd.Series,\n    query_points: Sequence[float] | np.ndarray,\n) -> np.ndarray:\n    \"\"\"Avalia a ECDF contínua à direita nos pontos de consulta.\"\"\"\n    raise NotImplementedError(\"Implemente evaluate_ecdf_at\")\n\n\ndef empirical_ks_distance(\n    sample_a: Sequence[float] | np.ndarray | pd.Series,\n    sample_b: Sequence[float] | np.ndarray | pd.Series,\n) -> dict[str, float]:\n    \"\"\"Computa distância KS empírica, ponto do supremo e p-valor bilateral.\"\"\"\n    raise NotImplementedError(\"Implemente empirical_ks_distance\")\n",
+      "examples": [
+        {
+          "input": "evaluate_ecdf_at([1.0, 2.0, 2.0, 4.0], [0.5, 2.0, 3.0, 5.0])",
+          "output": "array([0.0, 0.75, 0.75, 1.0])",
+          "explanation": "Em x=2.0, há 3 de 4 valores <= 2.0 (empate incluído pela continuidade à direita)."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "compute_ecdf e evaluate_ecdf_at com empates e pontos externos",
+          "test_code": "import numpy as np\nx, y = compute_ecdf([4.0, 1.0, 2.0, 2.0])\nassert np.allclose(x, [1.0, 2.0, 2.0, 4.0])\nassert np.allclose(y, [0.25, 0.5, 0.75, 1.0])\neval_pts = evaluate_ecdf_at([4.0, 1.0, 2.0, 2.0], [0.0, 1.0, 2.0, 3.9, 4.0, 10.0])\nassert np.allclose(eval_pts, [0.0, 0.25, 0.75, 0.75, 1.0, 1.0])",
+          "hint_on_fail": "Use np.searchsorted(x_sorted, q, side='right') / len(x_sorted) para incluir valores iguais a q."
+        },
+        {
+          "id": "pub-02",
+          "name": "Distância KS empírica comparada ao scipy.stats.ks_2samp",
+          "test_code": "import math\nimport numpy as np\nfrom scipy import stats\na = [1.0, 2.0, 2.0, 3.0, 4.0]\nb = [2.0, 3.0, 4.0, 5.0, 6.0, 7.0]\nres = empirical_ks_distance(a, b)\nsp_res = stats.ks_2samp(a, b)\nassert math.isclose(res['ks_statistic'], float(sp_res.statistic), abs_tol=1e-12)\nassert math.isclose(res['p_value'], float(sp_res.pvalue), rel_tol=1e-9)\nassert math.isclose(res['supremum_x'], 4.0, abs_tol=1e-12)",
+          "hint_on_fail": "Avalie ambas as ECDFs no conjunto ordenado de pontos únicos da união A U B."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Separação completa e amostras idênticas no KS",
+          "test_code": "import math\nd_sep = empirical_ks_distance([1.0, 2.0, 3.0], [10.0, 11.0, 12.0])\nassert math.isclose(d_sep['ks_statistic'], 1.0, abs_tol=1e-12)\nd_same = empirical_ks_distance([5.0, 1.0, 3.0], [3.0, 5.0, 1.0])\nassert math.isclose(d_same['ks_statistic'], 0.0, abs_tol=1e-12)\nassert math.isclose(d_same['p_value'], 1.0, abs_tol=1e-12)",
+          "hint_on_fail": "Amostras permutadas possuem exatamente a mesma ECDF e distância KS igual a 0."
+        },
+        {
+          "id": "hid-02",
+          "name": "Estabilidade com grande amostra sintética determinística",
+          "test_code": "import math\nimport numpy as np\nfrom scipy import stats\nrng = np.random.default_rng(99)\na = rng.normal(10.0, 1.0, size=200)\nb = rng.normal(12.0, 1.5, size=250)\nres = empirical_ks_distance(a, b)\nsp_res = stats.ks_2samp(a, b)\nassert math.isclose(res['ks_statistic'], float(sp_res.statistic), abs_tol=1e-12)\nassert res['p_value'] < 1e-6",
+          "hint_on_fail": "Garanta execução vetorizada O((n+m) log(n+m)) usando np.unique e np.searchsorted."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validação estrita contra arrays 2D, vazios, NaN, Inf e bool",
+          "test_code": "import numpy as np\nfor bad in ([], [float('nan')], [float('inf')], [True, 1.0], np.ones((2, 2))):\n    try:\n        compute_ecdf(bad)\n        assert False\n    except ValueError:\n        pass\ntry:\n    evaluate_ecdf_at([1.0, 2.0], [float('nan')])\n    assert False\nexcept ValueError:\n    pass",
+          "hint_on_fail": "Verifique ndim == 1, tamanho > 0, ausência de bool e np.all(np.isfinite(...))."
+        }
+      ],
+      "evaluation_criteria": [
+        "Implementação exata e vetorizada $\\mathcal{O}(n \\log n)$ da ECDF e da distância KS.",
+        "Tratamento correto de empates (continuidade à direita).",
+        "Consistência matemática verificada contra `scipy.stats.ks_2samp`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Escreva um helper `_to_1d_finite_array(sample)` que rejeita `bool`, verifica `ndim == 1`, `size > 0` e `np.all(np.isfinite(arr))`."
+        },
+        {
+          "level": 2,
+          "text": "Para avaliar a ECDF em um array `q`, ordene a amostra (`x_sorted = np.sort(arr)`) e use `np.searchsorted(x_sorted, q, side='right') / x_sorted.size`."
+        },
+        {
+          "level": 3,
+          "text": "Em `empirical_ks_distance`, compute `pts = np.unique(np.concatenate([arr_a, arr_b]))`, `diffs = np.abs(evaluate_ecdf_at(arr_a, pts) - evaluate_ecdf_at(arr_b, pts))` e use `idx = int(np.argmax(diffs))`."
+        }
+      ],
+      "reference_solution": "\"\"\"ECDF vetorizada e distância de Kolmogorov-Smirnov de duas amostras.\"\"\"\n\nfrom collections.abc import Sequence\nimport numpy as np\nimport pandas as pd\nfrom scipy import stats\n\n\ndef _to_1d_finite_array(\n    values: Sequence[float] | np.ndarray | pd.Series,\n    name: str,\n    *,\n    allow_empty: bool = False,\n) -> np.ndarray:\n    if isinstance(values, np.ndarray):\n        if values.ndim != 1:\n            raise ValueError(f\"{name} deve ser 1D.\")\n        if values.dtype == np.bool_:\n            raise ValueError(f\"{name} não aceita bool.\")\n        raw = values.tolist()\n    elif isinstance(values, pd.Series):\n        if values.dtype == bool:\n            raise ValueError(f\"{name} não aceita bool.\")\n        raw = values.tolist()\n    else:\n        raw = list(values)\n\n    if not allow_empty and not raw:\n        raise ValueError(f\"{name} não pode ser vazio.\")\n    for item in raw:\n        if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n            raise ValueError(f\"{name} deve conter apenas números (não-bool).\")\n    arr = np.asarray(raw, dtype=np.float64)\n    if arr.ndim != 1:\n        raise ValueError(f\"{name} deve ser 1D.\")\n    if not np.all(np.isfinite(arr)):\n        raise ValueError(f\"{name} contém NaN ou Inf.\")\n    return arr\n\n\ndef compute_ecdf(\n    sample: Sequence[float] | np.ndarray | pd.Series,\n) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Retorna (x_sorted, y_ecdf) de uma amostra 1D finita.\"\"\"\n    arr = _to_1d_finite_array(sample, \"sample\")\n    x_sorted = np.sort(arr)\n    y_ecdf = np.arange(1, x_sorted.size + 1, dtype=np.float64) / float(x_sorted.size)\n    return x_sorted, y_ecdf\n\n\ndef evaluate_ecdf_at(\n    sample: Sequence[float] | np.ndarray | pd.Series,\n    query_points: Sequence[float] | np.ndarray,\n) -> np.ndarray:\n    \"\"\"Avalia a ECDF contínua à direita nos pontos de consulta.\"\"\"\n    x_sorted, _ = compute_ecdf(sample)\n    q_arr = _to_1d_finite_array(query_points, \"query_points\", allow_empty=True)\n    counts = np.searchsorted(x_sorted, q_arr, side=\"right\")\n    return counts.astype(np.float64) / float(x_sorted.size)\n\n\ndef empirical_ks_distance(\n    sample_a: Sequence[float] | np.ndarray | pd.Series,\n    sample_b: Sequence[float] | np.ndarray | pd.Series,\n) -> dict[str, float]:\n    \"\"\"Computa distância KS empírica, ponto do supremo e p-valor bilateral.\"\"\"\n    arr_a = _to_1d_finite_array(sample_a, \"sample_a\")\n    arr_b = _to_1d_finite_array(sample_b, \"sample_b\")\n\n    pts = np.unique(np.concatenate([arr_a, arr_b]))\n    fa = np.searchsorted(np.sort(arr_a), pts, side=\"right\") / float(arr_a.size)\n    fb = np.searchsorted(np.sort(arr_b), pts, side=\"right\") / float(arr_b.size)\n    diffs = np.abs(fa - fb)\n    sup_idx = int(np.argmax(diffs))\n\n    ks_res = stats.ks_2samp(arr_a, arr_b, method=\"auto\")\n    return {\n        \"ks_statistic\": float(diffs[sup_idx]),\n        \"p_value\": float(ks_res.pvalue),\n        \"supremum_x\": float(pts[sup_idx]),\n    }\n",
+      "solution_explanation": "A busca binária com `np.searchsorted(..., side='right')` sobre a amostra ordenada calcula $\\hat{F}_n(q)$ em $\\mathcal{O}(\\log n)$ por consulta respeitando empates. Avaliar a diferença absoluta nos pontos únicos de $A \\cup B$ garante a recuperação exata do supremo $D_{n,m}$.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m04-ex04",
+      "module_id": "mod-04-statistics-data-analysis",
+      "order": 4,
+      "title": "Reamostragem Temporal e Imputação Limitada de Lacunas em Séries KPM",
+      "statement": "Traces de telemetria E2SM-KPM chegam com registros fora de ordem, *timestamps* duplicados e falhas temporárias de coleta. Interpolar cegamente lacunas longas cria dados sintéticos irreais; portanto, só devemos interpolar linearmente **lacunas internas curtas** de até `max_gap_steps` intervalos consecutivos.\n\nImplemente `resample_and_impute_kpm(df: pd.DataFrame, freq: str = \"1s\", max_gap_steps: int = 2, rolling_window: int = 3) -> pd.DataFrame`:\n- Valide `df` não vazio com colunas `\"timestamp\"`, `\"throughput_mbps\"`, `\"latency_ms\"`; `freq` string não vazia; `max_gap_steps >= 0` (`int` não-`bool`); `rolling_window >= 1` (`int` não-`bool`).\n- Converta `timestamp` com `pd.to_datetime(..., utc=True)` (lance `ValueError` se inválido), agregue *timestamps* duplicados pela média, ordene cronologicamente e reamostre em grade regular com `.resample(freq).mean()`.\n- Crie `was_missing` (`bool`): `True` nos bins onde `throughput_mbps` ou `latency_ms` estava `NaN` logo após o `resample`.\n- Em cada série (`throughput_mbps` e `latency_ms`) separadamente, interpole linearmente **apenas** sequências contíguas internas (cercadas por observações válidas antes e depois) cujo comprimento de `NaN`s consecutivos seja $\\le \\text{max\\_gap\\_steps}$. Lacunas maiores ou `NaN`s nas extremidades devem permanecer `NaN`.\n- Crie `imputed_flag` (`bool`): `True` se `was_missing` era `True` **e** ambas as métricas ficaram válidas (`notna()`) após a imputação limitada.\n- Crie `throughput_rolling_mean`: média móvel causal `.rolling(window=rolling_window, min_periods=1).mean()` sobre `throughput_mbps`.\n- Retorne `DataFrame` indexado por `DatetimeIndex` UTC chamado `\"timestamp\"` contendo `[\"throughput_mbps\", \"latency_ms\", \"was_missing\", \"imputed_flag\", \"throughput_rolling_mean\"]`.",
+      "context": "Limpeza temporal rigorosa evita que quedas de coleta de vários minutos sejam preenchidas por retas artificiais, preservando a integridade estatística antes do cálculo de quantis ou treinamento de modelos.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "pandas_dataframes",
+        "numerical_stability",
+        "qos_kpms_metrics"
+      ],
+      "requirements": [
+        "Não mutar o `DataFrame` de entrada e usar apenas códigos de frequência compatíveis com Pandas 3 (`'1s'`, `'500ms'`, `'1min'`).",
+        "Duplicatas de timestamp devem ser agregadas pela média antes do `resample`.",
+        "Uma lacuna interna de tamanho `L > max_gap_steps` NÃO deve ser parcialmente interpolada — todos os seus `L` bins permanecem `NaN`.",
+        "Quando `max_gap_steps == 0`, nenhuma interpolação é realizada (`imputed_flag` todo `False`)."
+      ],
+      "starter_code": "\"\"\"Reamostragem temporal e imputação limitada de lacunas em telemetria KPM.\"\"\"\n\nimport numpy as np\nimport pandas as pd\n\n\ndef resample_and_impute_kpm(\n    df: pd.DataFrame,\n    freq: str = \"1s\",\n    max_gap_steps: int = 2,\n    rolling_window: int = 3,\n) -> pd.DataFrame:\n    \"\"\"Reamostra série KPM, imputa lacunas curtas e computa média móvel.\"\"\"\n    raise NotImplementedError(\"Implemente resample_and_impute_kpm\")\n",
+      "examples": [
+        {
+          "input": "Série em t=0s (100 Mbps) e t=3s (130 Mbps) com freq='1s' e max_gap_steps=2",
+          "output": "Bins t=1s (110.0) e t=2s (120.0) são interpolados com was_missing=True e imputed_flag=True.",
+          "explanation": "A lacuna tem exatamente 2 passos consecutivos (<= max_gap_steps=2) e possui extremos válidos."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Ordenação, deduplicação, resample 1s e interpolação de lacuna curta",
+          "test_code": "import math\nimport pandas as pd\ndf = pd.DataFrame([\n    {'timestamp': '2026-01-01T00:00:03Z', 'throughput_mbps': 130.0, 'latency_ms': 16.0},\n    {'timestamp': '2026-01-01T00:00:00Z', 'throughput_mbps': 90.0, 'latency_ms': 10.0},\n    {'timestamp': '2026-01-01T00:00:00Z', 'throughput_mbps': 110.0, 'latency_ms': 10.0},\n])\nout = resample_and_impute_kpm(df, freq='1s', max_gap_steps=2, rolling_window=2)\nassert len(out) == 4\nassert list(out.columns) == ['throughput_mbps', 'latency_ms', 'was_missing', 'imputed_flag', 'throughput_rolling_mean']\nassert math.isclose(out.iloc[0]['throughput_mbps'], 100.0, rel_tol=1e-9)\nassert math.isclose(out.iloc[1]['throughput_mbps'], 110.0, rel_tol=1e-9)\nassert math.isclose(out.iloc[2]['throughput_mbps'], 120.0, rel_tol=1e-9)\nassert bool(out.iloc[1]['was_missing']) is True and bool(out.iloc[1]['imputed_flag']) is True\nassert math.isclose(out.iloc[2]['throughput_rolling_mean'], 115.0, rel_tol=1e-9)",
+          "hint_on_fail": "Agrupe timestamps duplicados com groupby('timestamp').mean() antes do .resample(freq).mean()."
+        },
+        {
+          "id": "pub-02",
+          "name": "Preservação de lacuna longa (> max_gap_steps) sem interpolação parcial",
+          "test_code": "import pandas as pd\ndf = pd.DataFrame([\n    {'timestamp': '2026-01-01T00:00:00Z', 'throughput_mbps': 100.0, 'latency_ms': 10.0},\n    {'timestamp': '2026-01-01T00:00:04Z', 'throughput_mbps': 200.0, 'latency_ms': 20.0},\n])\nout = resample_and_impute_kpm(df, freq='1s', max_gap_steps=2, rolling_window=2)\nassert len(out) == 5\nassert out.iloc[1:4]['throughput_mbps'].isna().all()\nassert out.iloc[1:4]['was_missing'].all()\nassert (~out.iloc[1:4]['imputed_flag']).all()",
+          "hint_on_fail": "Não use interpolate(limit=max_gap_steps) diretamente, pois ele preencheria os primeiros passos de uma lacuna longa."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "max_gap_steps=0 e preservação de NaN nas bordas",
+          "test_code": "import numpy as np\nimport pandas as pd\ndf = pd.DataFrame([\n    {'timestamp': '2026-01-01T00:00:00Z', 'throughput_mbps': np.nan, 'latency_ms': 10.0},\n    {'timestamp': '2026-01-01T00:00:01Z', 'throughput_mbps': 100.0, 'latency_ms': 12.0},\n    {'timestamp': '2026-01-01T00:00:03Z', 'throughput_mbps': 120.0, 'latency_ms': 14.0},\n    {'timestamp': '2026-01-01T00:00:04Z', 'throughput_mbps': np.nan, 'latency_ms': 15.0},\n])\nout0 = resample_and_impute_kpm(df, freq='1s', max_gap_steps=0)\nassert pd.isna(out0.iloc[2]['throughput_mbps'])\nassert (~out0['imputed_flag']).all()\nout1 = resample_and_impute_kpm(df, freq='1s', max_gap_steps=1)\nassert pd.isna(out1.iloc[0]['throughput_mbps']) and pd.isna(out1.iloc[4]['throughput_mbps'])\nassert out1.iloc[2]['throughput_mbps'] == 110.0 and bool(out1.iloc[2]['imputed_flag']) is True",
+          "hint_on_fail": "Exija limit_area='inside' (ou ffill().notna() & bfill().notna()) para nunca extrapolar bordas."
+        },
+        {
+          "id": "hid-02",
+          "name": "Imputação independente entre colunas e recuperação parcial",
+          "test_code": "import numpy as np\nimport pandas as pd\ndf = pd.DataFrame([\n    {'timestamp': '2026-01-01T00:00:00Z', 'throughput_mbps': 100.0, 'latency_ms': 10.0},\n    {'timestamp': '2026-01-01T00:00:01Z', 'throughput_mbps': np.nan, 'latency_ms': np.nan},\n    {'timestamp': '2026-01-01T00:00:02Z', 'throughput_mbps': 120.0, 'latency_ms': np.nan},\n    {'timestamp': '2026-01-01T00:00:03Z', 'throughput_mbps': 130.0, 'latency_ms': np.nan},\n    {'timestamp': '2026-01-01T00:00:04Z', 'throughput_mbps': 140.0, 'latency_ms': 14.0},\n])\nout = resample_and_impute_kpm(df, freq='1s', max_gap_steps=1)\nassert out.iloc[1]['throughput_mbps'] == 110.0\nassert pd.isna(out.iloc[1]['latency_ms'])\nassert bool(out.iloc[1]['imputed_flag']) is False",
+          "hint_on_fail": "imputed_flag só é True quando was_missing é True e ambas as métricas são válidas após imputação."
+        },
+        {
+          "id": "hid-03",
+          "name": "Guardas de validação de argumentos e timestamps inválidos",
+          "test_code": "import pandas as pd\ndf_ok = pd.DataFrame([{'timestamp': '2026-01-01T00:00:00Z', 'throughput_mbps': 10.0, 'latency_ms': 5.0}])\nfor fn in [\n    lambda: resample_and_impute_kpm(pd.DataFrame()),\n    lambda: resample_and_impute_kpm(df_ok, max_gap_steps=-1),\n    lambda: resample_and_impute_kpm(df_ok, max_gap_steps=True),\n    lambda: resample_and_impute_kpm(df_ok, rolling_window=0),\n    lambda: resample_and_impute_kpm(df_ok, freq='freq_invalida'),\n    lambda: resample_and_impute_kpm(pd.DataFrame([{'timestamp': 'not-a-date', 'throughput_mbps': 10.0, 'latency_ms': 5.0}])),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide parâmetros numéricos (não-bool), parse de datas e capture ValueError de freq inválida."
+        }
+      ],
+      "evaluation_criteria": [
+        "Deduplicação e reamostragem determinística em Pandas 3 com índice UTC.",
+        "Imputação cirúrgica restrita a lacunas internas de comprimento total $\\le \\text{max\\_gap\\_steps}$.",
+        "Preservação de transparência via `was_missing` e `imputed_flag`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Para medir o comprimento exato de cada bloco contíguo de `NaN` em uma série `s`, use `is_na = s.isna()`, `grp = (is_na != is_na.shift()).cumsum()` e `run_len = is_na.groupby(grp).transform('sum')`."
+        },
+        {
+          "level": 2,
+          "text": "Uma posição só é elegível para imputação se `is_na & (run_len <= max_gap_steps) & s.ffill().notna() & s.bfill().notna()`; aplique `.interpolate(method='linear', limit_area='inside')` apenas nessas posições com `s.where(~eligible, interp)`."
+        },
+        {
+          "level": 3,
+          "text": "Defina `was_missing` logo após `.resample(freq).mean()`, execute a interpolação limitada nas duas colunas e depois compute `imputed_flag` e `throughput_rolling_mean`."
+        }
+      ],
+      "reference_solution": "\"\"\"Reamostragem temporal e imputação limitada de lacunas em telemetria KPM.\"\"\"\n\nimport numpy as np\nimport pandas as pd\n\n_REQUIRED_COLS = {\"timestamp\", \"throughput_mbps\", \"latency_ms\"}\n\n\ndef _bounded_internal_interpolate(series: pd.Series, max_gap_steps: int) -> pd.Series:\n    if max_gap_steps <= 0:\n        return series.copy()\n    is_na = series.isna()\n    if not is_na.any():\n        return series.copy()\n    grp = (is_na != is_na.shift()).cumsum()\n    run_len = is_na.groupby(grp).transform(\"sum\")\n    has_bounds = series.ffill().notna() & series.bfill().notna()\n    eligible = is_na & (run_len <= max_gap_steps) & has_bounds\n    if not eligible.any():\n        return series.copy()\n    interp = series.interpolate(method=\"linear\", limit_area=\"inside\")\n    return series.where(~eligible, interp)\n\n\ndef resample_and_impute_kpm(\n    df: pd.DataFrame,\n    freq: str = \"1s\",\n    max_gap_steps: int = 2,\n    rolling_window: int = 3,\n) -> pd.DataFrame:\n    \"\"\"Reamostra série KPM, imputa lacunas curtas e computa média móvel.\"\"\"\n    if not isinstance(df, pd.DataFrame) or df.empty:\n        raise ValueError(\"df deve ser um DataFrame não vazio.\")\n    missing = _REQUIRED_COLS - set(df.columns)\n    if missing:\n        raise ValueError(f\"Colunas obrigatórias ausentes: {sorted(missing)}.\")\n    if not isinstance(freq, str) or not freq.strip():\n        raise ValueError(\"freq deve ser string não vazia.\")\n    if isinstance(max_gap_steps, bool) or not isinstance(max_gap_steps, int) or max_gap_steps < 0:\n        raise ValueError(\"max_gap_steps deve ser int >= 0.\")\n    if isinstance(rolling_window, bool) or not isinstance(rolling_window, int) or rolling_window < 1:\n        raise ValueError(\"rolling_window deve ser int >= 1.\")\n\n    work = df[[\"timestamp\", \"throughput_mbps\", \"latency_ms\"]].copy()\n    try:\n        work[\"timestamp\"] = pd.to_datetime(work[\"timestamp\"], utc=True)\n    except Exception as exc:\n        raise ValueError(f\"Timestamps inválidos: {exc}\") from exc\n    if work[\"timestamp\"].isna().any():\n        raise ValueError(\"DataFrame contém timestamps nulos.\")\n\n    work[\"throughput_mbps\"] = pd.to_numeric(work[\"throughput_mbps\"], errors=\"coerce\")\n    work[\"latency_ms\"] = pd.to_numeric(work[\"latency_ms\"], errors=\"coerce\")\n\n    grouped = work.groupby(\"timestamp\", as_index=True)[[\"throughput_mbps\", \"latency_ms\"]].mean()\n    grouped = grouped.sort_index()\n\n    try:\n        resampled = grouped.resample(freq.strip()).mean()\n    except Exception as exc:\n        raise ValueError(f\"Frequência de reamostragem inválida ({freq!r}): {exc}\") from exc\n\n    resampled.index.name = \"timestamp\"\n    was_missing = (resampled[\"throughput_mbps\"].isna() | resampled[\"latency_ms\"].isna()).astype(bool)\n\n    resampled[\"throughput_mbps\"] = _bounded_internal_interpolate(\n        resampled[\"throughput_mbps\"], max_gap_steps\n    )\n    resampled[\"latency_ms\"] = _bounded_internal_interpolate(\n        resampled[\"latency_ms\"], max_gap_steps\n    )\n    imputed_flag = (\n        was_missing & resampled[\"throughput_mbps\"].notna() & resampled[\"latency_ms\"].notna()\n    ).astype(bool)\n    rolling_mean = resampled[\"throughput_mbps\"].rolling(\n        window=rolling_window, min_periods=1\n    ).mean()\n\n    return pd.DataFrame(\n        {\n            \"throughput_mbps\": resampled[\"throughput_mbps\"].astype(float),\n            \"latency_ms\": resampled[\"latency_ms\"].astype(float),\n            \"was_missing\": was_missing,\n            \"imputed_flag\": imputed_flag,\n            \"throughput_rolling_mean\": rolling_mean.astype(float),\n        },\n        index=resampled.index,\n    )\n",
+      "solution_explanation": "Identificamos cada sequência contígua de `NaN` usando transições de máscara (`(is_na != is_na.shift()).cumsum()`) e só aplicamos interpolação linear nos blocos internos com comprimento menor ou igual a `max_gap_steps`, evitando extrapolações ou preenchimentos parciais em apagões longos.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m04-ex05",
+      "module_id": "mod-04-statistics-data-analysis",
+      "order": 5,
+      "title": "Jitter IPDV (RFC 3393) e Estatísticas de Perda em Rajada (Burst Loss)",
+      "statement": "Em transmissões sem fio 5G sujeitas a desvanecimento (*fading*) correlacionado no tempo, perdas de pacotes ocorrem em **rajadas** (modelo de Gilbert-Elliott) e variações sucessivas de atraso degradam aplicações em tempo real.\n\nDe acordo com a **RFC 3393**, o *Inter-Packet Delay Variation* (IPDV absoluto) entre pacotes recebidos consecutivos é:\n$$\\text{IPDV}_k = \\left| D_k - D_{k-1} \\right|$$\n\nImplemente `analyze_packet_trace(df: pd.DataFrame) -> dict[str, Any]`:\n- `df` deve conter as colunas `\"seq_num\"` (inteiros únicos $\\ge 0$), `\"delay_ms\"` (finito $\\ge 0$ quando `received=True`, ignorado/`NaN` quando `received=False`) e `\"received\"` (booleano).\n- Ordene o trace por `seq_num` ascendente (sem mutar `df`).\n- Calcule e retorne:\n  - `\"total_packets\"`, `\"received_packets\"`, `\"lost_packets\"` (`int`), `\"packet_loss_rate\"` (`float`).\n  - `\"delay_mean_ms\"`, `\"delay_p95_ms\"` (`float`, `0.0` se `received_packets == 0`).\n  - `\"ipdv_mean_ms\"`, `\"ipdv_p95_ms\"`, `\"ipdv_max_ms\"` (`float`): computados sobre as diferenças absolutas $|D_k - D_{k-1}|$ da sequência ordenada de pacotes recebidos (`0.0` se `received_packets < 2`).\n  - Estatísticas de rajada sobre a sequência booleana de perda (`~received` ordenada por `seq_num`):\n    - `\"loss_burst_count\"`: `int` (quantidade de sequências contíguas de pacotes perdidos);\n    - `\"max_burst_length\"`: `int` (maior rajada de perda, `0` se sem perdas);\n    - `\"mean_burst_length\"`: `float` (comprimento médio das rajadas de perda, `0.0` se sem perdas);\n    - `\"conditional_loss_prob\"`: `float`, probabilidade empírica de transição $\\hat{p}_{11} = P(\\text{lost}_t \\mid \\text{lost}_{t-1})$ para $t \\in [1, N-1]$ (`0.0` se nenhum pacote anterior foi perdido).",
+      "context": "A separação entre perda aleatória i.i.d. e perda em rajada (alta `conditional_loss_prob`) determina se o controlador xApp deve atuar via codificação FEC/HARQ ou reconfiguração de handover.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "qos_kpms_metrics",
+        "pandas_dataframes",
+        "probability_distributions"
+      ],
+      "requirements": [
+        "Ordenar o trace por `seq_num` antes de calcular IPDV e rajadas de perda.",
+        "Validar unicidade e não negatividade de `seq_num` (`ValueError` em duplicatas, negativos ou nulos) e validade de `delay_ms` para `received=True`.",
+        "Tratar graciosamente traces sem perdas (`loss_burst_count=0`, `conditional_loss_prob=0.0`) ou com `< 2` pacotes recebidos (`ipdv_* = 0.0`)."
+      ],
+      "starter_code": "\"\"\"Cálculo de jitter IPDV (RFC 3393) e estatísticas de perda em rajada.\"\"\"\n\nimport math\nfrom typing import Any\nimport numpy as np\nimport pandas as pd\n\n\ndef analyze_packet_trace(df: pd.DataFrame) -> dict[str, Any]:\n    \"\"\"Analisa atraso, jitter IPDV (RFC 3393) e rajadas de perda em um trace de pacotes.\"\"\"\n    raise NotImplementedError(\"Implemente analyze_packet_trace\")\n",
+      "examples": [
+        {
+          "input": "received=[True, False, False, True, False, True], delays=[10, nan, nan, 14, nan, 11]",
+          "output": "loss_burst_count=2, max_burst_length=2, mean_burst_length=1.5, conditional_loss_prob=1/3, ipdv=[4.0, 3.0]",
+          "explanation": "Rajadas de tamanho 2 e 1; entre 3 perdas precedendo outro pacote (indices 1,2,4), 1 continuou perdido (1->2); IPDV=|14-10|=4 e |11-14|=3."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Jitter IPDV RFC 3393 e perda em rajada fora de ordem",
+          "test_code": "import math\nimport numpy as np\nimport pandas as pd\ndf = pd.DataFrame([\n    {'seq_num': 5, 'delay_ms': 11.0, 'received': True},\n    {'seq_num': 0, 'delay_ms': 10.0, 'received': True},\n    {'seq_num': 2, 'delay_ms': np.nan, 'received': False},\n    {'seq_num': 1, 'delay_ms': np.nan, 'received': False},\n    {'seq_num': 3, 'delay_ms': 14.0, 'received': True},\n    {'seq_num': 4, 'delay_ms': np.nan, 'received': False},\n])\nres = analyze_packet_trace(df)\nassert res['total_packets'] == 6\nassert res['received_packets'] == 3\nassert res['lost_packets'] == 3\nassert math.isclose(res['packet_loss_rate'], 0.5, rel_tol=1e-9)\nassert math.isclose(res['ipdv_mean_ms'], 3.5, rel_tol=1e-9)\nassert math.isclose(res['ipdv_max_ms'], 4.0, rel_tol=1e-9)\nassert res['loss_burst_count'] == 2\nassert res['max_burst_length'] == 2\nassert math.isclose(res['mean_burst_length'], 1.5, rel_tol=1e-9)\nassert math.isclose(res['conditional_loss_prob'], 1.0 / 3.0, rel_tol=1e-9)",
+          "hint_on_fail": "Ordene por seq_num antes de extrair delays recebidos e codificar rajadas de perda."
+        },
+        {
+          "id": "pub-02",
+          "name": "Trace perfeito sem perdas e trace com perda total",
+          "test_code": "import math\nimport numpy as np\nimport pandas as pd\ndf_ok = pd.DataFrame({'seq_num': [0, 1, 2], 'delay_ms': [5.0, 5.0, 8.0], 'received': [True, True, True]})\nr_ok = analyze_packet_trace(df_ok)\nassert r_ok['loss_burst_count'] == 0 and r_ok['max_burst_length'] == 0\nassert math.isclose(r_ok['conditional_loss_prob'], 0.0, abs_tol=1e-12)\nassert math.isclose(r_ok['ipdv_mean_ms'], 1.5, rel_tol=1e-9)\ndf_lost = pd.DataFrame({'seq_num': [0, 1], 'delay_ms': [np.nan, np.nan], 'received': [False, False]})\nr_lost = analyze_packet_trace(df_lost)\nassert r_lost['received_packets'] == 0\nassert r_lost['ipdv_mean_ms'] == 0.0 and r_lost['delay_mean_ms'] == 0.0\nassert r_lost['max_burst_length'] == 2 and math.isclose(r_lost['conditional_loss_prob'], 1.0, rel_tol=1e-9)",
+          "hint_on_fail": "Para conditional_loss_prob, o denominador é sum(lost[:-1]); quando todos são perdidos, lost[0]->lost[1] dá 1/1=1.0."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Último pacote perdido não entra como antecedente de conditional_loss_prob",
+          "test_code": "import math\nimport numpy as np\nimport pandas as pd\ndf = pd.DataFrame({'seq_num': [0, 1, 2], 'delay_ms': [2.0, 4.0, np.nan], 'received': [True, True, False]})\nres = analyze_packet_trace(df)\nassert res['loss_burst_count'] == 1\nassert res['max_burst_length'] == 1\nassert math.isclose(res['conditional_loss_prob'], 0.0, abs_tol=1e-12)",
+          "hint_on_fail": "O denominador de P(lost_t | lost_{t-1}) conta apenas posições t-1 em 0..N-2."
+        },
+        {
+          "id": "hid-02",
+          "name": "Apenas um pacote recebido (IPDV zerado, delay preservado)",
+          "test_code": "import math\nimport numpy as np\nimport pandas as pd\ndf = pd.DataFrame({'seq_num': [0, 1, 2], 'delay_ms': [np.nan, 7.5, np.nan], 'received': [False, True, False]})\nres = analyze_packet_trace(df)\nassert res['received_packets'] == 1\nassert math.isclose(res['delay_mean_ms'], 7.5, rel_tol=1e-9)\nassert math.isclose(res['delay_p95_ms'], 7.5, rel_tol=1e-9)\nassert res['ipdv_mean_ms'] == 0.0 and res['ipdv_p95_ms'] == 0.0 and res['ipdv_max_ms'] == 0.0",
+          "hint_on_fail": "São necessários ao menos 2 pacotes recebidos para haver diferença inter-pacote."
+        },
+        {
+          "id": "hid-03",
+          "name": "Guardas para seq_num duplicado/negativo e delay inválido em pacote recebido",
+          "test_code": "import numpy as np\nimport pandas as pd\nfor bad_df in [\n    pd.DataFrame(),\n    pd.DataFrame({'seq_num': [0, 0], 'delay_ms': [1.0, 2.0], 'received': [True, True]}),\n    pd.DataFrame({'seq_num': [-1, 0], 'delay_ms': [1.0, 2.0], 'received': [True, True]}),\n    pd.DataFrame({'seq_num': [0], 'delay_ms': [np.nan], 'received': [True]}),\n    pd.DataFrame({'seq_num': [0], 'delay_ms': [-0.5], 'received': [True]}),\n]:\n    try:\n        analyze_packet_trace(bad_df)\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide unicidade de seq_num >= 0 e delay_ms finito >= 0 para linhas com received=True."
+        }
+      ],
+      "evaluation_criteria": [
+        "Implementação correta da métrica RFC 3393 IPDV absoluto.",
+        "Detecção vetorizada (run-length encoding) de rajadas de perda.",
+        "Cálculo preciso da probabilidade condicional empírica $\\hat{p}_{11}$ sem incluir a fronteira final."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Ordene o `DataFrame` por `seq_num` depois de validar que não há nulos, negativos ou duplicados."
+        },
+        {
+          "level": 2,
+          "text": "Para encontrar todas as rajadas no vetor booleano `lost`, faça `padded = np.concatenate([[0], lost.astype(int), [0]])`, `diff = np.diff(padded)`; os comprimentos das rajadas são `np.flatnonzero(diff == -1) - np.flatnonzero(diff == 1)`."
+        },
+        {
+          "level": 3,
+          "text": "Para `conditional_loss_prob`, calcule `prev = lost[:-1]`, `curr = lost[1:]`; se `prev.sum() > 0`, retorne `float(np.sum(prev & curr) / np.sum(prev))`, senão `0.0`."
+        }
+      ],
+      "reference_solution": "\"\"\"Cálculo de jitter IPDV (RFC 3393) e estatísticas de perda em rajada.\"\"\"\n\nimport math\nfrom typing import Any\nimport numpy as np\nimport pandas as pd\n\n_REQUIRED_COLS = {\"seq_num\", \"delay_ms\", \"received\"}\n\n\ndef analyze_packet_trace(df: pd.DataFrame) -> dict[str, Any]:\n    \"\"\"Analisa atraso, jitter IPDV (RFC 3393) e rajadas de perda em um trace de pacotes.\"\"\"\n    if not isinstance(df, pd.DataFrame) or df.empty:\n        raise ValueError(\"df deve ser um DataFrame não vazio.\")\n    missing = _REQUIRED_COLS - set(df.columns)\n    if missing:\n        raise ValueError(f\"Colunas obrigatórias ausentes: {sorted(missing)}.\")\n\n    work = df[[\"seq_num\", \"delay_ms\", \"received\"]].copy()\n    if work[\"seq_num\"].isna().any() or work[\"received\"].isna().any():\n        raise ValueError(\"seq_num e received não podem conter nulos.\")\n\n    seq_vals: list[int] = []\n    for s in work[\"seq_num\"].tolist():\n        if isinstance(s, bool) or not isinstance(s, (int, np.integer)):\n            raise ValueError(\"seq_num deve conter inteiros (não-bool).\")\n        si = int(s)\n        if si < 0:\n            raise ValueError(\"seq_num deve ser >= 0.\")\n        seq_vals.append(si)\n    if len(set(seq_vals)) != len(seq_vals):\n        raise ValueError(\"seq_num não pode conter duplicatas.\")\n\n    rec_vals: list[bool] = []\n    for r in work[\"received\"].tolist():\n        if not isinstance(r, (bool, np.bool_)):\n            raise ValueError(\"received deve conter booleanos.\")\n        rec_vals.append(bool(r))\n\n    work[\"_seq\"] = seq_vals\n    work[\"_rec\"] = rec_vals\n    work = work.sort_values(\"_seq\", ascending=True).reset_index(drop=True)\n\n    rec_mask = work[\"_rec\"].to_numpy(dtype=bool)\n    delays_rec = pd.to_numeric(work.loc[rec_mask, \"delay_ms\"], errors=\"coerce\").to_numpy(dtype=np.float64)\n    if delays_rec.size > 0 and (not np.all(np.isfinite(delays_rec)) or np.any(delays_rec < 0.0)):\n        raise ValueError(\"Pacotes recebidos devem possuir delay_ms finito e >= 0.0.\")\n\n    total_packets = int(len(work))\n    received_packets = int(np.sum(rec_mask))\n    lost_packets = total_packets - received_packets\n    loss_rate = float(lost_packets / total_packets)\n\n    if received_packets > 0:\n        delay_mean = float(np.mean(delays_rec))\n        delay_p95 = float(np.quantile(delays_rec, 0.95, method=\"linear\"))\n    else:\n        delay_mean = 0.0\n        delay_p95 = 0.0\n\n    if received_packets >= 2:\n        ipdv = np.abs(np.diff(delays_rec))\n        ipdv_mean = float(np.mean(ipdv))\n        ipdv_p95 = float(np.quantile(ipdv, 0.95, method=\"linear\"))\n        ipdv_max = float(np.max(ipdv))\n    else:\n        ipdv_mean = 0.0\n        ipdv_p95 = 0.0\n        ipdv_max = 0.0\n\n    lost_seq = ~rec_mask\n    padded = np.concatenate([np.array([0], dtype=np.int8), lost_seq.astype(np.int8), np.array([0], dtype=np.int8)])\n    edges = np.diff(padded)\n    starts = np.flatnonzero(edges == 1)\n    ends = np.flatnonzero(edges == -1)\n    burst_lengths = ends - starts\n\n    if burst_lengths.size > 0:\n        burst_count = int(burst_lengths.size)\n        max_burst = int(np.max(burst_lengths))\n        mean_burst = float(np.mean(burst_lengths))\n    else:\n        burst_count = 0\n        max_burst = 0\n        mean_burst = 0.0\n\n    if total_packets >= 2:\n        prev_lost = lost_seq[:-1]\n        curr_lost = lost_seq[1:]\n        denom = int(np.sum(prev_lost))\n        cond_prob = float(np.sum(prev_lost & curr_lost) / denom) if denom > 0 else 0.0\n    else:\n        cond_prob = 0.0\n\n    return {\n        \"total_packets\": total_packets,\n        \"received_packets\": received_packets,\n        \"lost_packets\": lost_packets,\n        \"packet_loss_rate\": loss_rate,\n        \"delay_mean_ms\": delay_mean,\n        \"delay_p95_ms\": delay_p95,\n        \"ipdv_mean_ms\": ipdv_mean,\n        \"ipdv_p95_ms\": ipdv_p95,\n        \"ipdv_max_ms\": ipdv_max,\n        \"loss_burst_count\": burst_count,\n        \"max_burst_length\": max_burst,\n        \"mean_burst_length\": mean_burst,\n        \"conditional_loss_prob\": cond_prob,\n    }\n",
+      "solution_explanation": "A análise ordena por `seq_num`, extrai os atrasos válidos recebidos para o IPDV $\\text{abs}(\\Delta D)$ e utiliza diferenciação com padding nas bordas para extrair exatamente os comprimentos de todas as rajadas contíguas de perda e a taxa de transição $\\hat{p}_{11}$.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m04-ex06",
+      "module_id": "mod-04-statistics-data-analysis",
+      "order": 6,
+      "title": "Intervalos de Confiança t de Student e Bootstrap Determinístico",
+      "statement": "Relatar apenas estimativas pontuais (média ou $P_{95}$) em benchmarks de rede ignora a incerteza amostral. Enquanto a média admite intervalo analítico de Student ($\\bar{x} \\pm t_{\\alpha/2,\\,n-1} s / \\sqrt{n}$), quantis de cauda como $P_{95}$ exigem reamostragem **bootstrap não-paramétrica**.\n\nImplemente:\n1. `student_t_confidence_interval(sample: Sequence[float] | np.ndarray | pd.Series, confidence_level: float = 0.95) -> dict[str, float]`:\n   - Valida amostra 1D finita com $n \\ge 2$ e `0.0 < confidence_level < 1.0`.\n   - Calcula `mean`, `std_error = std(ddof=1) / sqrt(n)`, `margin_of_error = t_crit * std_error`, `ci_low = mean - margin_of_error`, `ci_high = mean + margin_of_error`.\n2. `bootstrap_latency_ci(sample: Sequence[float] | np.ndarray | pd.Series, statistic: Literal[\"mean\", \"p95\"] = \"p95\", n_resamples: int = 1000, confidence_level: float = 0.95, seed: int = 42) -> dict[str, float]`:\n   - Valida amostra 1D finita com $n \\ge 2$, `statistic in {\"mean\", \"p95\"}`, `n_resamples >= 100` (`int` não-`bool`), `0.0 < confidence_level < 1.0` e `seed >= 0` (`int` não-`bool`).\n   - Usando `rng = np.random.default_rng(seed)`, gere `n_resamples` reamostragens com reposição de tamanho $n$, avalie a estatística (`mean` ou `np.quantile(..., 0.95)`) em cada réplica e extraia o intervalo percentil nos quantis $[\\alpha/2,\\; 1 - \\alpha/2]$ com $\\alpha = 1 - \\text{confidence\\_level}$.\n   - Retorne `{\"point_estimate\", \"bootstrap_mean\", \"bootstrap_se\", \"ci_low\", \"ci_high\", \"confidence_level\"}` (usando `ddof=1` em `bootstrap_se`).",
+      "context": "Em relatórios científicos de experimentos 5G/Open RAN, intervalos de confiança determinísticos com `default_rng(seed)` asseguram reprodutibilidade bit a bit de gráficos e decisões estatísticas.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "confidence_intervals",
+        "empirical_cdf_outliers",
+        "numpy_vectorization"
+      ],
+      "requirements": [
+        "Usar obrigatoriamente `np.random.default_rng(seed)` para que chamadas repetidas com a mesma semente sejam 100% determinísticas.",
+        "Tratar amostra constante (`std == 0`) retornando `ci_low == ci_high == point_estimate` e erro-padrão `0.0`.",
+        "Execução vetorizada (em blocos ou matriz completa) capaz de rodar `n_resamples=2000` em poucos milissegundos."
+      ],
+      "starter_code": "\"\"\"Intervalos de confiança analítico (t de Student) e bootstrap determinístico.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Literal\nimport numpy as np\nimport pandas as pd\nfrom scipy import stats\n\n\ndef student_t_confidence_interval(\n    sample: Sequence[float] | np.ndarray | pd.Series,\n    confidence_level: float = 0.95,\n) -> dict[str, float]:\n    \"\"\"Calcula intervalo de confiança bilateral t de Student para a média.\"\"\"\n    raise NotImplementedError(\"Implemente student_t_confidence_interval\")\n\n\ndef bootstrap_latency_ci(\n    sample: Sequence[float] | np.ndarray | pd.Series,\n    statistic: Literal[\"mean\", \"p95\"] = \"p95\",\n    n_resamples: int = 1000,\n    confidence_level: float = 0.95,\n    seed: int = 42,\n) -> dict[str, float]:\n    \"\"\"Calcula IC percentil via bootstrap não-paramétrico determinístico.\"\"\"\n    raise NotImplementedError(\"Implemente bootstrap_latency_ci\")\n",
+      "examples": [
+        {
+          "input": "bootstrap_latency_ci([2.0, 2.5, 3.0, 4.0, 12.0], statistic='p95', n_resamples=1000, seed=42)",
+          "output": "{'point_estimate': 10.4, ..., 'ci_low': ..., 'ci_high': 12.0, 'confidence_level': 0.95}",
+          "explanation": "Reproduz exatamente os mesmos limites quando executado novamente com seed=42."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Intervalo t de Student para a média e consistência com bootstrap(mean)",
+          "test_code": "import math\nimport numpy as np\nrng = np.random.default_rng(10)\nsample = rng.normal(loc=20.0, scale=4.0, size=80)\nt_ci = student_t_confidence_interval(sample, confidence_level=0.95)\nassert math.isclose(t_ci['mean'], float(np.mean(sample)), rel_tol=1e-9)\nassert t_ci['ci_low'] < t_ci['mean'] < t_ci['ci_high']\nb_ci = bootstrap_latency_ci(sample, statistic='mean', n_resamples=2000, confidence_level=0.95, seed=42)\nassert math.isclose(b_ci['point_estimate'], t_ci['mean'], rel_tol=1e-9)\nassert abs(b_ci['ci_low'] - t_ci['ci_low']) < 0.35\nassert abs(b_ci['ci_high'] - t_ci['ci_high']) < 0.35",
+          "hint_on_fail": "Em amostras normais com n=80, o IC bootstrap percentil da média deve ficar muito próximo do IC t de Student."
+        },
+        {
+          "id": "pub-02",
+          "name": "Determinismo por seed e IC bootstrap de P95",
+          "test_code": "import math\nimport numpy as np\nrng = np.random.default_rng(5)\nlat = rng.exponential(scale=5.0, size=120)\nr1 = bootstrap_latency_ci(lat, statistic='p95', n_resamples=1000, seed=123)\nr2 = bootstrap_latency_ci(lat, statistic='p95', n_resamples=1000, seed=123)\nr3 = bootstrap_latency_ci(lat, statistic='p95', n_resamples=1000, seed=999)\nassert r1 == r2\nassert math.isclose(r1['point_estimate'], float(np.quantile(lat, 0.95)), rel_tol=1e-9)\nassert r1['ci_low'] <= r1['point_estimate'] <= r1['ci_high']\nassert r1['ci_low'] != r3['ci_low'] or r1['ci_high'] != r3['ci_high']",
+          "hint_on_fail": "Inicialize np.random.default_rng(seed) dentro da função e não use random global."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Amostra constante e níveis de confiança distintos (90% vs 99%)",
+          "test_code": "import math\nimport numpy as np\nconst = [7.5] * 10\nt_c = student_t_confidence_interval(const)\nassert t_c['std_error'] == 0.0 and t_c['ci_low'] == 7.5 and t_c['ci_high'] == 7.5\nb_c = bootstrap_latency_ci(const, statistic='p95', n_resamples=200, seed=1)\nassert b_c['bootstrap_se'] == 0.0 and b_c['ci_low'] == 7.5 and b_c['ci_high'] == 7.5\nrng = np.random.default_rng(77)\nx = rng.lognormal(mean=1.0, sigma=0.5, size=100)\nci90 = bootstrap_latency_ci(x, statistic='p95', n_resamples=1000, confidence_level=0.90, seed=7)\nci99 = bootstrap_latency_ci(x, statistic='p95', n_resamples=1000, confidence_level=0.99, seed=7)\nassert (ci99['ci_high'] - ci99['ci_low']) >= (ci90['ci_high'] - ci90['ci_low'])",
+          "hint_on_fail": "Maior confiança (99% vs 90%) implica intervalo mais largo."
+        },
+        {
+          "id": "hid-02",
+          "name": "Valor analítico exato do IC t de Student",
+          "test_code": "import math\nfrom scipy import stats\nx = [10.0, 12.0, 14.0, 16.0]\nci = student_t_confidence_interval(x, confidence_level=0.95)\nexpected_se = math.sqrt(20.0 / 3.0) / 2.0\nexpected_moe = float(stats.t.ppf(0.975, df=3)) * expected_se\nassert math.isclose(ci['std_error'], expected_se, rel_tol=1e-9)\nassert math.isclose(ci['margin_of_error'], expected_moe, rel_tol=1e-9)\nassert math.isclose(ci['ci_low'], 13.0 - expected_moe, rel_tol=1e-9)",
+          "hint_on_fail": "Use ddof=1 para o desvio-padrão amostral e df = n - 1 em stats.t.ppf."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de entrada (len < 2, confiança fora de (0,1), seed negativa)",
+          "test_code": "for fn in [\n    lambda: student_t_confidence_interval([1.0]),\n    lambda: student_t_confidence_interval([1.0, float('nan')]),\n    lambda: student_t_confidence_interval([1.0, 2.0], confidence_level=1.0),\n    lambda: bootstrap_latency_ci([1.0], statistic='mean'),\n    lambda: bootstrap_latency_ci([1.0, 2.0], statistic='median'),\n    lambda: bootstrap_latency_ci([1.0, 2.0], n_resamples=50),\n    lambda: bootstrap_latency_ci([1.0, 2.0], seed=-1),\n    lambda: bootstrap_latency_ci([1.0, 2.0], seed=True),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Exija n >= 2, statistic in {'mean', 'p95'}, n_resamples >= 100 e seed int >= 0."
+        }
+      ],
+      "evaluation_criteria": [
+        "Implementação analítica correta do intervalo de confiança $t$ de Student.",
+        "Uso estrito de `np.random.default_rng(seed)` para reprodutibilidade.",
+        "Vetorização em blocos mantendo baixo consumo de memória e execução rápida."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Para o intervalo $t$, calcule `t_crit = float(stats.t.ppf(1.0 - (1.0 - confidence_level) / 2.0, df=n - 1))`."
+        },
+        {
+          "level": 2,
+          "text": "No bootstrap, sorteie índices inteiros com reposição usando `idx = rng.integers(0, n, size=(batch, n))` e indexe `resamples = arr[idx]`."
+        },
+        {
+          "level": 3,
+          "text": "Calcule `np.mean(resamples, axis=1)` ou `np.quantile(resamples, 0.95, axis=1)` em cada bloco, concatene as `n_resamples` réplicas e aplique `np.quantile(boot_stats, [alpha / 2.0, 1.0 - alpha / 2.0])`."
+        }
+      ],
+      "reference_solution": "\"\"\"Intervalos de confiança analítico (t de Student) e bootstrap determinístico.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Literal\nimport numpy as np\nimport pandas as pd\nfrom scipy import stats\n\n\ndef _validate_sample(sample: Sequence[float] | np.ndarray | pd.Series) -> np.ndarray:\n    if isinstance(sample, np.ndarray) and sample.ndim != 1:\n        raise ValueError(\"Amostra deve ser 1D.\")\n    raw = sample.tolist() if isinstance(sample, (np.ndarray, pd.Series)) else list(sample)\n    if len(raw) < 2:\n        raise ValueError(\"Amostra deve conter ao menos 2 observações.\")\n    for item in raw:\n        if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n            raise ValueError(\"Amostra deve conter apenas números (não-bool).\")\n    arr = np.asarray(raw, dtype=np.float64)\n    if not np.all(np.isfinite(arr)):\n        raise ValueError(\"Amostra contém NaN ou Inf.\")\n    return arr\n\n\ndef _validate_confidence(confidence_level: object) -> float:\n    if isinstance(confidence_level, bool) or not isinstance(confidence_level, (int, float, np.number)):\n        raise ValueError(\"confidence_level deve ser numérico.\")\n    cl = float(confidence_level)\n    if not math.isfinite(cl) or not (0.0 < cl < 1.0):\n        raise ValueError(\"confidence_level deve estar estritamente em (0.0, 1.0).\")\n    return cl\n\n\ndef student_t_confidence_interval(\n    sample: Sequence[float] | np.ndarray | pd.Series,\n    confidence_level: float = 0.95,\n) -> dict[str, float]:\n    \"\"\"Calcula intervalo de confiança bilateral t de Student para a média.\"\"\"\n    arr = _validate_sample(sample)\n    cl = _validate_confidence(confidence_level)\n    n = arr.size\n    mean_val = float(np.mean(arr))\n    se = float(np.std(arr, ddof=1) / math.sqrt(n))\n    t_crit = float(stats.t.ppf(1.0 - (1.0 - cl) / 2.0, df=n - 1))\n    moe = t_crit * se\n    return {\n        \"mean\": mean_val,\n        \"std_error\": se,\n        \"ci_low\": mean_val - moe,\n        \"ci_high\": mean_val + moe,\n        \"margin_of_error\": moe,\n    }\n\n\ndef bootstrap_latency_ci(\n    sample: Sequence[float] | np.ndarray | pd.Series,\n    statistic: Literal[\"mean\", \"p95\"] = \"p95\",\n    n_resamples: int = 1000,\n    confidence_level: float = 0.95,\n    seed: int = 42,\n) -> dict[str, float]:\n    \"\"\"Calcula IC percentil via bootstrap não-paramétrico determinístico.\"\"\"\n    arr = _validate_sample(sample)\n    cl = _validate_confidence(confidence_level)\n    if statistic not in {\"mean\", \"p95\"}:\n        raise ValueError(\"statistic deve ser 'mean' ou 'p95'.\")\n    if isinstance(n_resamples, bool) or not isinstance(n_resamples, int) or n_resamples < 100:\n        raise ValueError(\"n_resamples deve ser int >= 100.\")\n    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:\n        raise ValueError(\"seed deve ser int >= 0.\")\n\n    point_est = float(np.mean(arr)) if statistic == \"mean\" else float(np.quantile(arr, 0.95))\n    n = arr.size\n    rng = np.random.default_rng(seed)\n\n    batch_cap = max(1, min(n_resamples, 1_000_000 // max(1, n)))\n    chunks: list[np.ndarray] = []\n    remaining = n_resamples\n    while remaining > 0:\n        b = min(batch_cap, remaining)\n        idx = rng.integers(0, n, size=(b, n))\n        samples = arr[idx]\n        if statistic == \"mean\":\n            chunks.append(np.mean(samples, axis=1))\n        else:\n            chunks.append(np.quantile(samples, 0.95, axis=1))\n        remaining -= b\n\n    boot_stats = np.concatenate(chunks)\n    alpha = 1.0 - cl\n    ci_low, ci_high = np.quantile(boot_stats, [alpha / 2.0, 1.0 - alpha / 2.0])\n\n    return {\n        \"point_estimate\": point_est,\n        \"bootstrap_mean\": float(np.mean(boot_stats)),\n        \"bootstrap_se\": float(np.std(boot_stats, ddof=1)),\n        \"ci_low\": float(ci_low),\n        \"ci_high\": float(ci_high),\n        \"confidence_level\": cl,\n    }\n",
+      "solution_explanation": "A solução usa blocos vetorizados para limitar o pico de RAM mesmo com $N$ grande, mantendo total determinismo via `np.random.default_rng(seed)` e igualdade exata nas bordas em séries constantes.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m04-ex07",
+      "module_id": "mod-04-statistics-data-analysis",
+      "order": 7,
+      "title": "Comparador Estatístico de xApps A vs B (Welch, Mann-Whitney U e Efeito)",
+      "statement": "Ao testar um novo xApp candidato (`B`) contra o baseline (`A`), comparar apenas médias é insuficiente: distribuições de telemetria costumam ser assimétricas e ter variâncias diferentes. Além do $p$-valor, é indispensável reportar o **tamanho de efeito** para distinguir relevância prática de mera significância com $N$ grande.\n\nImplemente `compare_xapp_samples(baseline_a: Sequence[float] | np.ndarray | pd.Series, candidate_b: Sequence[float] | np.ndarray | pd.Series, *, metric_goal: Literal[\"higher_better\", \"lower_better\"] = \"higher_better\", alpha: float = 0.05) -> dict[str, Any]`:\n- Valide $n_A \\ge 2$, $n_B \\ge 2$, todos finitos (sem `NaN`/`Inf`/`bool`), `metric_goal in {\"higher_better\", \"lower_better\"}` e `0.0 < alpha < 1.0`.\n- Calcule:\n  - Teste $t$ de **Welch** bilateral (`B` vs `A`, `equal_var=False`, com `diff = mean(B) - mean(A)`).\n  - Teste não-paramétrico **Mann-Whitney $U$** bilateral (`mannwhitneyu(B, A, alternative=\"two-sided\")`), retornando $U_B$ e `mannwhitney_p_value`.\n  - **Cohen's $d$** com desvio-padrão combinado:\n    $$s_{\\text{pooled}} = \\sqrt{\\frac{(n_A - 1)s_A^2 + (n_B - 1)s_B^2}{n_A + n_B - 2}}, \\qquad d = \\frac{\\bar{X}_B - \\bar{X}_A}{s_{\\text{pooled}}}$$\n  - **Correlação rank-biserial** associada a $U_B$:\n    $$r_{rb} = \\frac{2 U_B}{n_A n_B} - 1 \\in [-1, 1]$$\n  - Trate amostras constantes idênticas sem `RuntimeWarning`/`NaN` (`t=0.0, p=1.0, d=0.0, r_rb=0.0`).\n- Regra de veredito `verdict`: retorne `\"candidate_better\"` se `welch_p_value < alpha` **e** `mannwhitney_p_value < alpha` **e** ambos `mean_diff_b_minus_a` e `rank_biserial_r` favorecem `B` segundo `metric_goal` (`> 0` para `higher_better`, `< 0` para `lower_better`); retorne `\"baseline_better\"` se ambos os testes forem significativos na direção oposta; caso contrário `\"inconclusive\"`.",
+      "context": "A combinação paramétrica (Welch) + não-paramétrica (Mann-Whitney U) com tamanhos de efeito ($d$ e $r_{rb}$) protege contra falsos positivos gerados por outliers extremos em experimentos Open RAN.",
+      "difficulty": "hard",
+      "xp": 50,
+      "concepts": [
+        "hypothesis_testing",
+        "qos_kpms_metrics",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "Sinal consistente: valores positivos de `mean_diff_b_minus_a`, `welch_t_stat`, `cohens_d` e `rank_biserial_r` indicam `B > A`.",
+        "Tratar explicitamente variância nula (todas observações constantes) evitando `NaN` de `scipy.stats.ttest_ind`/`mannwhitneyu`.",
+        "Retornar todas as chaves esperadas em tipos Python nativos (`float`, `bool`, `str`)."
+      ],
+      "starter_code": "\"\"\"Comparador estatístico A/B entre políticas xApp (Welch, Mann-Whitney U e efeito).\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Any, Literal\nimport numpy as np\nimport pandas as pd\nfrom scipy import stats\n\n\ndef compare_xapp_samples(\n    baseline_a: Sequence[float] | np.ndarray | pd.Series,\n    candidate_b: Sequence[float] | np.ndarray | pd.Series,\n    *,\n    metric_goal: Literal[\"higher_better\", \"lower_better\"] = \"higher_better\",\n    alpha: float = 0.05,\n) -> dict[str, Any]:\n    \"\"\"Compara baseline A vs candidato B com testes paramétrico, não-paramétrico e efeito.\"\"\"\n    raise NotImplementedError(\"Implemente compare_xapp_samples\")\n",
+      "examples": [
+        {
+          "input": "compare_xapp_samples([10, 12, 11, 13, 12], [20, 22, 21, 23, 22], metric_goal='higher_better')",
+          "output": "{'verdict': 'candidate_better', 'cohens_d': ~8.94, 'rank_biserial_r': 1.0, ...}",
+          "explanation": "O candidato B supera A em todos os pares (r_rb = 1.0) com p < 0.05 em ambos os testes."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Detecção de ganho significativo em throughput (higher_better)",
+          "test_code": "import math\nimport numpy as np\nrng = np.random.default_rng(11)\na = rng.normal(80.0, 5.0, size=40)\nb = rng.normal(92.0, 6.0, size=45)\nres = compare_xapp_samples(a, b, metric_goal='higher_better', alpha=0.05)\nassert res['verdict'] == 'candidate_better'\nassert res['significant_welch'] is True and res['significant_mannwhitney'] is True\nassert res['mean_diff_b_minus_a'] > 0 and res['cohens_d'] > 1.0 and res['rank_biserial_r'] > 0.5\nassert -1.0 <= res['rank_biserial_r'] <= 1.0",
+          "hint_on_fail": "Passe (b, a) nessa ordem para ttest_ind e mannwhitneyu para manter B - A positivo quando B > A."
+        },
+        {
+          "id": "pub-02",
+          "name": "Redução de latência (lower_better) e direção oposta",
+          "test_code": "import math\na = [15.0, 16.2, 14.8, 15.5, 17.0, 16.0]\nb = [8.1, 7.9, 8.5, 8.2, 7.8, 8.0]\nres = compare_xapp_samples(a, b, metric_goal='lower_better', alpha=0.05)\nassert res['verdict'] == 'candidate_better'\nassert res['mean_diff_b_minus_a'] < 0 and res['cohens_d'] < 0\nassert math.isclose(res['rank_biserial_r'], -1.0, abs_tol=1e-12)\nres_flip = compare_xapp_samples(b, a, metric_goal='lower_better', alpha=0.05)\nassert res_flip['verdict'] == 'baseline_better'",
+          "hint_on_fail": "Em 'lower_better', candidato é melhor quando mean_diff < 0 e rank_biserial_r < 0."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Amostras constantes idênticas sem NaN nem warnings",
+          "test_code": "import math\nres = compare_xapp_samples([5.0, 5.0, 5.0, 5.0], [5.0, 5.0, 5.0, 5.0])\nassert res['verdict'] == 'inconclusive'\nassert res['welch_t_stat'] == 0.0 and res['welch_p_value'] == 1.0\nassert res['mannwhitney_p_value'] == 1.0\nassert res['cohens_d'] == 0.0 and res['rank_biserial_r'] == 0.0",
+          "hint_on_fail": "Trate explicitamente amostras em que todos os valores de A e B são idênticos antes de chamar SciPy."
+        },
+        {
+          "id": "hid-02",
+          "name": "Consistência exata de Cohen's d e rank-biserial r",
+          "test_code": "import math\na = [1.0, 2.0, 3.0, 4.0]\nb = [3.0, 4.0, 5.0, 6.0]\nres = compare_xapp_samples(a, b, alpha=0.05)\ns_pooled = math.sqrt((3 * (5.0 / 3.0) + 3 * (5.0 / 3.0)) / 6.0)\nassert math.isclose(res['cohens_d'], 2.0 / s_pooled, rel_tol=1e-9)\nassert math.isclose(res['rank_biserial_r'], (2.0 * res['mannwhitney_u_b']) / 16.0 - 1.0, rel_tol=1e-9)",
+          "hint_on_fail": "Use var(ddof=1) na fórmula de s_pooled com denominador n_a + n_b - 2."
+        },
+        {
+          "id": "hid-03",
+          "name": "Caso inconclusivo e validação de parâmetros",
+          "test_code": "res = compare_xapp_samples([10.0, 11.0, 12.0, 13.0], [10.5, 11.2, 11.8, 12.9], alpha=0.05)\nassert res['verdict'] == 'inconclusive'\nfor fn in [\n    lambda: compare_xapp_samples([1.0], [2.0, 3.0]),\n    lambda: compare_xapp_samples([1.0, float('nan')], [2.0, 3.0]),\n    lambda: compare_xapp_samples([1.0, 2.0], [2.0, 3.0], metric_goal='invalid'),\n    lambda: compare_xapp_samples([1.0, 2.0], [2.0, 3.0], alpha=1.2),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide len >= 2 em ambas as amostras, metric_goal e 0 < alpha < 1."
+        }
+      ],
+      "evaluation_criteria": [
+        "Cálculo correto e consistente em sinal para Welch $t$, Mann-Whitney $U$, Cohen's $d$ e $r_{rb}$.",
+        "Tratamento seguro de amostras constantes sem propagação de `NaN`.",
+        "Decisão conservadora exigindo concordância paramétrica e não-paramétrica."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Verifique primeiro se `np.ptp(np.concatenate([a, b])) == 0.0` (amostras totalmente idênticas) e retorne `p=1.0`, `t=0.0`, `d=0.0`, `r_rb=0.0` diretamente."
+        },
+        {
+          "level": 2,
+          "text": "Use `stats.ttest_ind(b, a, equal_var=False, alternative='two-sided')` e `stats.mannwhitneyu(b, a, alternative='two-sided')` para que sinais positivos signifiquem `B > A`."
+        },
+        {
+          "level": 3,
+          "text": "Para Cohen's $d$, quando `s_pooled == 0.0` e `mean_b != mean_a`, atribua `math.copysign(math.inf, diff)` e `welch_p = 0.0`."
+        }
+      ],
+      "reference_solution": "\"\"\"Comparador estatístico A/B entre políticas xApp (Welch, Mann-Whitney U e efeito).\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Any, Literal\nimport numpy as np\nimport pandas as pd\nfrom scipy import stats\n\n\ndef _to_valid_array(values: Sequence[float] | np.ndarray | pd.Series, name: str) -> np.ndarray:\n    if isinstance(values, np.ndarray) and values.ndim != 1:\n        raise ValueError(f\"{name} deve ser 1D.\")\n    raw = values.tolist() if isinstance(values, (np.ndarray, pd.Series)) else list(values)\n    if len(raw) < 2:\n        raise ValueError(f\"{name} deve conter pelo menos 2 observações.\")\n    for item in raw:\n        if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n            raise ValueError(f\"{name} deve conter apenas números (não-bool).\")\n    arr = np.asarray(raw, dtype=np.float64)\n    if not np.all(np.isfinite(arr)):\n        raise ValueError(f\"{name} contém NaN ou Inf.\")\n    return arr\n\n\ndef compare_xapp_samples(\n    baseline_a: Sequence[float] | np.ndarray | pd.Series,\n    candidate_b: Sequence[float] | np.ndarray | pd.Series,\n    *,\n    metric_goal: Literal[\"higher_better\", \"lower_better\"] = \"higher_better\",\n    alpha: float = 0.05,\n) -> dict[str, Any]:\n    \"\"\"Compara baseline A vs candidato B com testes paramétrico, não-paramétrico e efeito.\"\"\"\n    a = _to_valid_array(baseline_a, \"baseline_a\")\n    b = _to_valid_array(candidate_b, \"candidate_b\")\n    if metric_goal not in {\"higher_better\", \"lower_better\"}:\n        raise ValueError(\"metric_goal deve ser 'higher_better' ou 'lower_better'.\")\n    if isinstance(alpha, bool) or not isinstance(alpha, (int, float, np.number)) or not (0.0 < float(alpha) < 1.0):\n        raise ValueError(\"alpha deve estar em (0.0, 1.0).\")\n    alpha_f = float(alpha)\n\n    na, nb = a.size, b.size\n    mean_a = float(np.mean(a))\n    mean_b = float(np.mean(b))\n    median_a = float(np.median(a))\n    median_b = float(np.median(b))\n    diff = mean_b - mean_a\n\n    if float(np.ptp(np.concatenate([a, b]))) == 0.0:\n        welch_t = 0.0\n        welch_p = 1.0\n        u_b = 0.5 * na * nb\n        mw_p = 1.0\n        cohens_d = 0.0\n        r_rb = 0.0\n    else:\n        var_a = float(np.var(a, ddof=1))\n        var_b = float(np.var(b, ddof=1))\n        if var_a == 0.0 and var_b == 0.0:\n            welch_t = math.copysign(math.inf, diff)\n            welch_p = 0.0\n            cohens_d = math.copysign(math.inf, diff)\n        else:\n            t_res = stats.ttest_ind(b, a, equal_var=False, alternative=\"two-sided\")\n            welch_t = float(t_res.statistic)\n            welch_p = float(t_res.pvalue)\n            s_pooled = math.sqrt(((na - 1) * var_a + (nb - 1) * var_b) / (na + nb - 2))\n            cohens_d = float(diff / s_pooled) if s_pooled > 0.0 else math.copysign(math.inf, diff)\n\n        u_res = stats.mannwhitneyu(b, a, alternative=\"two-sided\")\n        u_b = float(u_res.statistic)\n        mw_p = float(u_res.pvalue)\n        r_rb = float((2.0 * u_b) / (na * nb) - 1.0)\n\n    sig_welch = bool(welch_p < alpha_f)\n    sig_mw = bool(mw_p < alpha_f)\n\n    verdict = \"inconclusive\"\n    if sig_welch and sig_mw:\n        if metric_goal == \"higher_better\":\n            if diff > 0.0 and r_rb > 0.0:\n                verdict = \"candidate_better\"\n            elif diff < 0.0 and r_rb < 0.0:\n                verdict = \"baseline_better\"\n        else:\n            if diff < 0.0 and r_rb < 0.0:\n                verdict = \"candidate_better\"\n            elif diff > 0.0 and r_rb > 0.0:\n                verdict = \"baseline_better\"\n\n    return {\n        \"mean_a\": mean_a,\n        \"mean_b\": mean_b,\n        \"median_a\": median_a,\n        \"median_b\": median_b,\n        \"mean_diff_b_minus_a\": diff,\n        \"welch_t_stat\": welch_t,\n        \"welch_p_value\": welch_p,\n        \"mannwhitney_u_b\": u_b,\n        \"mannwhitney_p_value\": mw_p,\n        \"cohens_d\": cohens_d,\n        \"rank_biserial_r\": r_rb,\n        \"significant_welch\": sig_welch,\n        \"significant_mannwhitney\": sig_mw,\n        \"verdict\": verdict,\n    }\n",
+      "solution_explanation": "Proteger casos de variância nula antes de acionar `ttest_ind` e `mannwhitneyu` elimina `NaN` espúrios, enquanto a concordância entre Welch e Mann-Whitney U associada ao sinal de `mean_diff_b_minus_a` e $r_{rb}$ garante um veredito conservador.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m04-ex08",
+      "module_id": "mod-04-statistics-data-analysis",
+      "order": 8,
+      "title": "Correção de Múltiplas Hipóteses (Bonferroni & Benjamini-Hochberg FDR)",
+      "statement": "Monitorar simultaneamente $m$ células 5G testando $H_0$ ao nível $\\alpha = 0.05$ inflaciona falsos positivos: em 100 células saudáveis, espera-se 5 alarmes falsos por mero acaso. Para controlar a taxa de erro familiar (FWER) ou a taxa de falsas descobertas (FDR), ajustam-se os $p$-valores brutos:\n\n- **Bonferroni**: $p_i^{\\text{bonf}} = \\min(1.0,\\; m \\cdot p_i)$.\n- **Benjamini-Hochberg (BH)**: ordenando $p_{(1)} \\le \\dots \\le p_{(m)}$, aplica-se o mínimo cumulativo reverso:\n  $$q_{(m)} = \\min(1.0,\\; p_{(m)}), \\qquad q_{(k)} = \\min\\!\\left(q_{(k+1)},\\; \\frac{m}{k} p_{(k)},\\; 1.0\\right)$$\n  restaurando a ordem original.\n\nImplemente:\n1. `adjust_pvalues(p_values: Sequence[float] | np.ndarray, method: Literal[\"bonferroni\", \"bh\"] = \"bh\") -> np.ndarray`:\n   - Valida vetor 1D não vazio com valores finitos em $[0.0, 1.0]$ e `method in {\"bonferroni\", \"bh\"}`.\n2. `detect_degraded_cells(cell_tests_df: pd.DataFrame, alpha: float = 0.05) -> pd.DataFrame`:\n   - Recebe `DataFrame` com colunas `\"cell_id\"`, `\"mean_diff\"` (aumento de latência em ms; `> 0` indica degradação) e `\"p_value\"`.\n   - Valida `cell_id` único e não vazio, `mean_diff` finito, `p_value` em `[0.0, 1.0]` e `0 < alpha < 1`.\n   - Adiciona `p_bonferroni`, `q_bh`, `reject_raw` (`p_value < alpha`), `reject_bonferroni` (`p_bonferroni < alpha`), `reject_bh` (`q_bh < alpha`) e `flagged_degraded` (`(q_bh < alpha) & (mean_diff > 0)`).\n   - Ordena por `[\"q_bh\", \"p_value\", \"cell_id\"]` ascendente com `reset_index(drop=True)`.",
+      "context": "O controle de FDR via Benjamini-Hochberg preserva muito mais poder estatístico que Bonferroni em redes celulares densas (dezenas ou centenas de gNodeBs), evitando perda de detecções reais sem inundar operadores com alarmes falsos.",
+      "difficulty": "hard",
+      "xp": 50,
+      "concepts": [
+        "hypothesis_testing",
+        "pandas_dataframes",
+        "qos_kpms_metrics"
+      ],
+      "requirements": [
+        "Preservar a ordem original dos $p$-valores em `adjust_pvalues`.",
+        "Garantir monotonicidade do procedimento BH ($p_{(i)} \\le p_{(j)} \\implies q_{(i)} \\le q_{(j)}$) e limitação superior em `1.0`.",
+        "Em `detect_degraded_cells`, marcar `flagged_degraded=True` somente quando houver significância após BH **e** `mean_diff > 0` (melhorias com `mean_diff < 0` não são marcadas como degradação)."
+      ],
+      "starter_code": "\"\"\"Correção de múltiplas hipóteses (Bonferroni e Benjamini-Hochberg FDR).\"\"\"\n\nfrom collections.abc import Sequence\nfrom typing import Literal\nimport numpy as np\nimport pandas as pd\n\n\ndef adjust_pvalues(\n    p_values: Sequence[float] | np.ndarray,\n    method: Literal[\"bonferroni\", \"bh\"] = \"bh\",\n) -> np.ndarray:\n    \"\"\"Ajusta p-valores para testes múltiplos via Bonferroni ou Benjamini-Hochberg.\"\"\"\n    raise NotImplementedError(\"Implemente adjust_pvalues\")\n\n\ndef detect_degraded_cells(\n    cell_tests_df: pd.DataFrame,\n    alpha: float = 0.05,\n) -> pd.DataFrame:\n    \"\"\"Aplica Bonferroni e BH FDR e sinaliza células com degradação significativa.\"\"\"\n    raise NotImplementedError(\"Implemente detect_degraded_cells\")\n",
+      "examples": [
+        {
+          "input": "adjust_pvalues([0.001, 0.04, 0.03, 0.5, 0.045], method='bh')",
+          "output": "array([0.005, 0.05625, 0.05625, 0.5, 0.05625])",
+          "explanation": "O passo-reverso faz com que os postos 2, 3 e 4 compartilhem q = min(5/4 * 0.045) = 0.05625."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Ajuste Bonferroni e Benjamini-Hochberg comparado ao SciPy",
+          "test_code": "import numpy as np\nfrom scipy import stats\npvals = [0.001, 0.04, 0.03, 0.5, 0.045]\nbonf = adjust_pvalues(pvals, method='bonferroni')\nbh = adjust_pvalues(pvals, method='bh')\nassert np.allclose(bonf, [0.005, 0.2, 0.15, 1.0, 0.225])\nassert np.allclose(bh, stats.false_discovery_control(pvals, method='bh'))",
+          "hint_on_fail": "Em BH, ordene os p-valores, multiplique por m / rank (1..m), aplique minimum.accumulate de trás para frente e limite em 1.0."
+        },
+        {
+          "id": "pub-02",
+          "name": "Detecção de células degradadas vs melhoria com p pequeno",
+          "test_code": "import pandas as pd\ndf = pd.DataFrame([\n    {'cell_id': 'c1', 'mean_diff': 8.0, 'p_value': 0.002},\n    {'cell_id': 'c2', 'mean_diff': -6.0, 'p_value': 0.004},\n    {'cell_id': 'c3', 'mean_diff': 3.5, 'p_value': 0.020},\n    {'cell_id': 'c4', 'mean_diff': 1.0, 'p_value': 0.600},\n])\nout = detect_degraded_cells(df, alpha=0.05)\nassert list(out['cell_id']) == ['c1', 'c2', 'c3', 'c4']\nassert bool(out.loc[out['cell_id'] == 'c1', 'flagged_degraded'].iloc[0]) is True\nassert bool(out.loc[out['cell_id'] == 'c2', 'reject_bh'].iloc[0]) is True\nassert bool(out.loc[out['cell_id'] == 'c2', 'flagged_degraded'].iloc[0]) is False\nassert bool(out.loc[out['cell_id'] == 'c3', 'reject_bonferroni'].iloc[0]) is False\nassert bool(out.loc[out['cell_id'] == 'c3', 'flagged_degraded'].iloc[0]) is True",
+          "hint_on_fail": "c2 teve p baixo mas mean_diff=-6.0 (latência diminuiu), portanto não é degradação."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Preservação de ordem original e empates exatos em BH",
+          "test_code": "import numpy as np\nfrom scipy import stats\npvals = [0.20, 0.01, 0.01, 0.80, 0.03]\nbh = adjust_pvalues(pvals, method='bh')\nassert np.allclose(bh, stats.false_discovery_control(pvals, method='bh'))\nassert bh[1] == bh[2] and bh[1] < bh[4] < bh[0] < bh[3]",
+          "hint_on_fail": "Mapeie o resultado ordenado de volta aos índices originais com q[order] = q_sorted."
+        },
+        {
+          "id": "hid-02",
+          "name": "Controle de FWER vs FDR em cenário com muitos testes",
+          "test_code": "import numpy as np\nimport pandas as pd\npvals = [0.0005, 0.004, 0.006, 0.009] + [0.4 + 0.03 * i for i in range(16)]\ndf = pd.DataFrame({\n    'cell_id': [f'gNB-{i:02d}' for i in range(20)],\n    'mean_diff': [5.0] * 20,\n    'p_value': pvals,\n})\nout = detect_degraded_cells(df, alpha=0.05)\nassert out['reject_bonferroni'].sum() == 1\nassert out['reject_bh'].sum() == 4\nassert out['flagged_degraded'].sum() == 4",
+          "hint_on_fail": "Com m=20, apenas p=0.0005 passa Bonferroni (< 0.0025), enquanto os 4 primeiros passam BH."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de domínio [0, 1], duplicidade de cell_id e método inválido",
+          "test_code": "import pandas as pd\nfor bad_p in ([], [-0.01], [1.01], [float('nan')], [True]):\n    try:\n        adjust_pvalues(bad_p)\n        assert False\n    except ValueError:\n        pass\ntry:\n    adjust_pvalues([0.1], method='holm')\n    assert False\nexcept ValueError:\n    pass\nfor bad_df in [\n    pd.DataFrame(),\n    pd.DataFrame([{'cell_id': 'c1', 'mean_diff': 1.0, 'p_value': 0.1}, {'cell_id': 'c1', 'mean_diff': 2.0, 'p_value': 0.2}]),\n    pd.DataFrame([{'cell_id': 'c1', 'mean_diff': 1.0, 'p_value': 1.5}]),\n]:\n    try:\n        detect_degraded_cells(bad_df)\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide unicidade de cell_id e faixa [0.0, 1.0] de p_value."
+        }
+      ],
+      "evaluation_criteria": [
+        "Implementação correta do step-up Benjamini-Hochberg sem depender obrigatoriamente de wrappers externos.",
+        "Preservação rigorosa da correspondência índice-a-índice na saída.",
+        "Separação clara entre significância estatística (`reject_bh`) e direção do efeito (`flagged_degraded`)."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Para BH, `order = np.argsort(p)`, `ranked = p[order]` e `ranks = np.arange(1, m + 1, dtype=np.float64)`."
+        },
+        {
+          "level": 2,
+          "text": "Calcule `raw_bh = (m / ranks) * ranked`, inverta (`raw_bh[::-1]`), aplique `np.minimum.accumulate(...)`, reinverta e faça `np.minimum(..., 1.0)`."
+        },
+        {
+          "level": 3,
+          "text": "Restaure a ordem original fazendo `q = np.empty(m, dtype=np.float64); q[order] = q_sorted`."
+        }
+      ],
+      "reference_solution": "\"\"\"Correção de múltiplas hipóteses (Bonferroni e Benjamini-Hochberg FDR).\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Literal\nimport numpy as np\nimport pandas as pd\n\n\ndef adjust_pvalues(\n    p_values: Sequence[float] | np.ndarray,\n    method: Literal[\"bonferroni\", \"bh\"] = \"bh\",\n) -> np.ndarray:\n    \"\"\"Ajusta p-valores para testes múltiplos via Bonferroni ou Benjamini-Hochberg.\"\"\"\n    if method not in {\"bonferroni\", \"bh\"}:\n        raise ValueError(\"method deve ser 'bonferroni' ou 'bh'.\")\n    if isinstance(p_values, np.ndarray) and p_values.ndim != 1:\n        raise ValueError(\"p_values deve ser 1D.\")\n    raw = p_values.tolist() if isinstance(p_values, np.ndarray) else list(p_values)\n    if not raw:\n        raise ValueError(\"p_values não pode estar vazio.\")\n    for item in raw:\n        if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n            raise ValueError(\"p_values deve conter apenas números (não-bool).\")\n    arr = np.asarray(raw, dtype=np.float64)\n    if not np.all(np.isfinite(arr)) or np.any(arr < 0.0) or np.any(arr > 1.0):\n        raise ValueError(\"Todos os p-valores devem ser finitos em [0.0, 1.0].\")\n\n    m = arr.size\n    if method == \"bonferroni\":\n        return np.minimum(1.0, arr * float(m))\n\n    order = np.argsort(arr, kind=\"mergesort\")\n    ranked = arr[order]\n    ranks = np.arange(1, m + 1, dtype=np.float64)\n    scaled = (float(m) / ranks) * ranked\n    q_sorted = np.minimum.accumulate(scaled[::-1])[::-1]\n    q_sorted = np.minimum(1.0, q_sorted)\n    q = np.empty(m, dtype=np.float64)\n    q[order] = q_sorted\n    return q\n\n\ndef detect_degraded_cells(\n    cell_tests_df: pd.DataFrame,\n    alpha: float = 0.05,\n) -> pd.DataFrame:\n    \"\"\"Aplica Bonferroni e BH FDR e sinaliza células com degradação significativa.\"\"\"\n    if not isinstance(cell_tests_df, pd.DataFrame) or cell_tests_df.empty:\n        raise ValueError(\"cell_tests_df deve ser um DataFrame não vazio.\")\n    required = {\"cell_id\", \"mean_diff\", \"p_value\"}\n    if not required.issubset(cell_tests_df.columns):\n        raise ValueError(f\"Colunas obrigatórias ausentes: {sorted(required - set(cell_tests_df.columns))}.\")\n    if isinstance(alpha, bool) or not isinstance(alpha, (int, float, np.number)) or not (0.0 < float(alpha) < 1.0):\n        raise ValueError(\"alpha deve estar em (0.0, 1.0).\")\n    alpha_f = float(alpha)\n\n    work = cell_tests_df[[\"cell_id\", \"mean_diff\", \"p_value\"]].copy()\n    if work[\"cell_id\"].isna().any():\n        raise ValueError(\"cell_id não pode conter nulos.\")\n    work[\"cell_id\"] = work[\"cell_id\"].astype(str).str.strip()\n    if (work[\"cell_id\"] == \"\").any() or work[\"cell_id\"].duplicated().any():\n        raise ValueError(\"cell_id deve ser único e não vazio.\")\n\n    diff_arr = pd.to_numeric(work[\"mean_diff\"], errors=\"coerce\").to_numpy(dtype=np.float64)\n    if not np.all(np.isfinite(diff_arr)):\n        raise ValueError(\"mean_diff deve ser finito.\")\n    p_arr = pd.to_numeric(work[\"p_value\"], errors=\"coerce\").to_numpy(dtype=np.float64)\n    p_bonf = adjust_pvalues(p_arr, method=\"bonferroni\")\n    q_bh = adjust_pvalues(p_arr, method=\"bh\")\n\n    work[\"mean_diff\"] = diff_arr\n    work[\"p_value\"] = p_arr\n    work[\"p_bonferroni\"] = p_bonf\n    work[\"q_bh\"] = q_bh\n    work[\"reject_raw\"] = p_arr < alpha_f\n    work[\"reject_bonferroni\"] = p_bonf < alpha_f\n    work[\"reject_bh\"] = q_bh < alpha_f\n    work[\"flagged_degraded\"] = (q_bh < alpha_f) & (diff_arr > 0.0)\n\n    return work.sort_values([\"q_bh\", \"p_value\", \"cell_id\"], ascending=True).reset_index(drop=True)\n",
+      "solution_explanation": "O algoritmo ordena os $p$-valores com `mergesort`, aplica o mínimo cumulativo reverso sobre $\\frac{m}{k}p_{(k)}$ e reindexa de volta às posições originais antes de combinar a significância pós-FDR com a direção positiva da degradação.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m04-ex09",
+      "module_id": "mod-04-statistics-data-analysis",
+      "order": 9,
+      "title": "Regressão Linear OLS com Erros-Padrão Robustos (HC0 e HC3)",
+      "statement": "Em enlaces 5G, a variância da latência cresce fortemente com a ocupação de PRBs e interferência intercelular (**heteroscedasticidade**). Sob heteroscedasticidade, os coeficientes OLS $\\hat{\\boldsymbol{\\beta}}$ permanecem não-viesados, mas os erros-padrão clássicos distorcem testes $t$ e $p$-valores.\n\nImplemente `fit_ols_robust(X: np.ndarray | pd.DataFrame, y: Sequence[float] | np.ndarray | pd.Series, *, cov_type: Literal[\"ols\", \"hc0\", \"hc3\"] = \"hc3\", add_intercept: bool = True) -> dict[str, Any]` usando álgebra linear NumPy/SciPy:\n- Se `add_intercept=True`, prependa uma coluna de `1.0` como índice `0` de `X_design` (totalizando $p = k + 1$ parâmetros; exija $n > p$ e posto completo `rank == p`, lançando `ValueError` caso contrário).\n- Estime $\\hat{\\boldsymbol{\\beta}}$ via mínimos quadrados (`np.linalg.lstsq`), $\\hat{\\mathbf{y}} = \\mathbf{X}\\hat{\\boldsymbol{\\beta}}$, resíduos $\\mathbf{e} = \\mathbf{y} - \\hat{\\mathbf{y}}$ e alavancagens $h_i = \\mathbf{x}_i^T (\\mathbf{X}^T\\mathbf{X})^{-1}\\mathbf{x}_i$ (valide $\\max_i h_i < 1 - 10^{-12}$).\n- Calcule as três matrizes de covariância:\n  - **OLS clássico**: $\\hat{V}_{\\text{OLS}} = \\frac{\\mathbf{e}^T\\mathbf{e}}{n - p}(\\mathbf{X}^T\\mathbf{X})^{-1}$\n  - **White HC0**: $\\hat{V}_{\\text{HC0}} = (\\mathbf{X}^T\\mathbf{X})^{-1}\\left(\\sum_{i=1}^n e_i^2 \\mathbf{x}_i\\mathbf{x}_i^T\\right)(\\mathbf{X}^T\\mathbf{X})^{-1}$\n  - **MacKinnon-White HC3**: $\\hat{V}_{\\text{HC3}} = (\\mathbf{X}^T\\mathbf{X})^{-1}\\left(\\sum_{i=1}^n \\frac{e_i^2}{(1 - h_i)^2} \\mathbf{x}_i\\mathbf{x}_i^T\\right)(\\mathbf{X}^T\\mathbf{X})^{-1}$\n- Retorne dicionário com: `coef`, `se_ols`, `se_hc0`, `se_hc3`, `se_selected`, `t_stats` ($\\hat{\\beta}_j / \\text{SE}_{\\text{selected}, j}$), `p_values` (teste bilateral $t_{n-p}$), `residuals`, `fitted`, `leverage`, `r2` (`float`), `adj_r2` (`float`) e `df_resid` (`int`, $n - p$).",
+      "context": "Estimadores sanduíche HC3 corrigem tanto a heteroscedasticidade quanto pontos de alta alavancagem $h_i$, sendo o padrão ouro em regressão aplicada quando `statsmodels` não está presente ou em pipelines numéricos enxutos.",
+      "difficulty": "advanced",
+      "xp": 75,
+      "concepts": [
+        "correlation_regression",
+        "linear_algebra",
+        "hypothesis_testing",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "Computar $(\\mathbf{X}^T\\mathbf{X})^{-1}$ de forma numericamente estável (ex.: via fatoração QR `R^{-1} R^{-T}` ou inversa pós-checagem de posto).",
+        "Rejeitar matriz com colinearidade exata (`rank < p`), `n <= p`, `NaN`/`Inf`, ou observação com `h_i >= 1 - 1e-12`.",
+        "Não usar `statsmodels` (não disponível no sandbox); implementar integralmente via NumPy/SciPy."
+      ],
+      "starter_code": "\"\"\"Regressão OLS com estimadores de covariância sanduíche robustos (HC0 e HC3).\"\"\"\n\nfrom collections.abc import Sequence\nfrom typing import Any, Literal\nimport numpy as np\nimport pandas as pd\nfrom scipy import stats\n\n\ndef fit_ols_robust(\n    X: np.ndarray | pd.DataFrame,\n    y: Sequence[float] | np.ndarray | pd.Series,\n    *,\n    cov_type: Literal[\"ols\", \"hc0\", \"hc3\"] = \"hc3\",\n    add_intercept: bool = True,\n) -> dict[str, Any]:\n    \"\"\"Ajusta regressão linear OLS e computa erros-padrão OLS, HC0 e HC3.\"\"\"\n    raise NotImplementedError(\"Implemente fit_ols_robust\")\n",
+      "examples": [
+        {
+          "input": "fit_ols_robust(df[['prb_load', 'interference_dbm']], df['latency_ms'], cov_type='hc3')",
+          "output": "{'coef': array([b0, b1, b2]), 'se_hc3': ..., 'r2': ..., 'df_resid': n-3}",
+          "explanation": "Estima os efeitos da carga de PRB e interferência sobre a latência com inferência robusta HC3."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Recuperação de coeficientes e hierarquia HC3 > HC0 > OLS sob heteroscedasticidade",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(2026)\nn = 120\nprb = rng.uniform(0.1, 0.95, size=n)\ninterf = rng.normal(-95.0, 4.0, size=n)\neps = rng.normal(0.0, 0.2 + 6.0 * (prb ** 2), size=n)\ny = 3.0 + 18.0 * prb + 0.5 * (interf + 95.0) + eps\nX = np.column_stack([prb, interf + 95.0])\nres = fit_ols_robust(X, y, cov_type='hc3', add_intercept=True)\nassert res['df_resid'] == n - 3\nassert abs(res['coef'][0] - 3.0) < 0.8\nassert abs(res['coef'][1] - 18.0) < 1.5\nassert abs(res['coef'][2] - 0.5) < 0.3\nassert res['se_hc3'][1] > res['se_hc0'][1] > res['se_ols'][1]\nassert np.allclose(res['se_selected'], res['se_hc3'])\nassert abs(float(np.sum(res['residuals']))) < 1e-9",
+          "hint_on_fail": "Sob variância crescente com prb^2, HC0 supera OLS no regressor heteroscedástico e HC3 inflaciona por 1/(1-h_i)^2."
+        },
+        {
+          "id": "pub-02",
+          "name": "Fórmula exata sem intercepto e soma das alavancagens igual a p",
+          "test_code": "import math\nimport numpy as np\nimport pandas as pd\nX_df = pd.DataFrame({'x1': [1.0, 2.0, 3.0, 4.0, 5.0], 'x2': [1.0, 0.0, 2.0, 1.0, 3.0]})\ny = pd.Series([3.1, 2.9, 7.2, 6.8, 11.0])\nres = fit_ols_robust(X_df, y, cov_type='hc0', add_intercept=False)\nassert res['coef'].shape == (2,)\nassert math.isclose(float(np.sum(res['leverage'])), 2.0, rel_tol=1e-9)\nassert np.allclose(res['se_selected'], res['se_hc0'])\nassert np.allclose(res['t_stats'], res['coef'] / res['se_hc0'])",
+          "hint_on_fail": "O traço da matriz chapéu H = X (X^T X)^(-1) X^T é sempre igual a p = X_design.shape[1]."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Verificação explícita contra soma matricial direta HC0/HC3 e R2 ajustado",
+          "test_code": "import math\nimport numpy as np\nfrom scipy import stats\nX = np.array([[0.2], [0.4], [0.6], [0.8], [1.0], [1.2]])\ny = np.array([1.5, 2.1, 2.4, 3.5, 3.8, 5.2])\nres = fit_ols_robust(X, y, cov_type='hc3', add_intercept=True)\nXd = np.column_stack([np.ones(6), X])\nB = np.linalg.inv(Xd.T @ Xd)\ne = res['residuals']\nh = res['leverage']\nvcov3 = B @ sum(((e[i] / (1.0 - h[i])) ** 2) * np.outer(Xd[i], Xd[i]) for i in range(6)) @ B\nassert np.allclose(res['se_hc3'], np.sqrt(np.diag(vcov3)), rtol=1e-9)\nexpected_p = 2.0 * stats.t.sf(np.abs(res['t_stats']), df=4)\nassert np.allclose(res['p_values'], expected_p, rtol=1e-9)\nss_res = float(np.sum(e ** 2))\nss_tot = float(np.sum((y - np.mean(y)) ** 2))\nr2_exp = 1.0 - ss_res / ss_tot\nadj_exp = 1.0 - (1.0 - r2_exp) * (5.0 / 4.0)\nassert math.isclose(res['r2'], r2_exp, rel_tol=1e-9)\nassert math.isclose(res['adj_r2'], adj_exp, rel_tol=1e-9)",
+          "hint_on_fail": "Confira a fórmula de adj_r2 = 1 - (1 - r2) * (n - 1) / (n - p) e p-valores bilaterais em df = n - p."
+        },
+        {
+          "id": "hid-02",
+          "name": "Rejeição de matriz colinear, n <= p e alavancagem unitária",
+          "test_code": "import numpy as np\nX_col = np.array([[1.0, 2.0], [2.0, 4.0], [3.0, 6.0], [4.0, 8.0]])\ny_col = np.array([1.0, 2.0, 3.0, 4.0])\ntry:\n    fit_ols_robust(X_col, y_col)\n    assert False\nexcept ValueError:\n    pass\ntry:\n    fit_ols_robust(np.array([[1.0, 0.0], [0.0, 1.0]]), [1.0, 2.0], add_intercept=True)\n    assert False\nexcept ValueError:\n    pass\nX_lev = np.array([[0.0], [0.0], [0.0], [1.0]])\ny_lev = np.array([1.0, 2.0, 1.5, 10.0])\ntry:\n    fit_ols_robust(X_lev, y_lev, cov_type='hc3')\n    assert False\nexcept ValueError:\n    pass",
+          "hint_on_fail": "Em X_lev com última linha isolada em 1.0 e demais 0.0, h_3 == 1.0 e 1 - h_3 == 0; lance ValueError."
+        },
+        {
+          "id": "hid-03",
+          "name": "Ajuste exato sem resíduos (R2 = 1.0, SEs = 0.0)",
+          "test_code": "import math\nimport numpy as np\nX = np.array([[1.0], [2.0], [3.0], [4.0]])\ny = np.array([5.0, 8.0, 11.0, 14.0])\nres = fit_ols_robust(X, y, cov_type='ols')\nassert np.allclose(res['coef'], [2.0, 3.0], atol=1e-9)\nassert math.isclose(res['r2'], 1.0, abs_tol=1e-12)\nassert np.allclose(res['se_ols'], [0.0, 0.0], atol=1e-12)",
+          "hint_on_fail": "Quando todos os resíduos são 0, t_stats e p_values não devem quebrar (use 0.0 / inf de forma segura)."
+        }
+      ],
+      "evaluation_criteria": [
+        "Implementação matricial correta e vetorizada de OLS, alavancagens $h_i$, White HC0 e MacKinnon-White HC3.",
+        "Estabilidade numérica na inversão de $\\mathbf{X}^T\\mathbf{X}$ via QR/lstsq.",
+        "Proteções explícitas contra colinearidade, graus de liberdade insuficientes e $h_i \\to 1$."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Fatore $\\mathbf{X} = \\mathbf{Q}\\mathbf{R}$ com `Q, R = np.linalg.qr(X_design, mode='reduced')`. Então $\\mathbf{h}_i = \\|\\mathbf{Q}_{i,\\cdot}\\|_2^2$ diretamente, sem nem inverter matriz ainda!"
+        },
+        {
+          "level": 2,
+          "text": "Com `R_inv = scipy.linalg.solve_triangular(R, np.eye(p))` (ou `np.linalg.inv(R)`), o inverso $(\\mathbf{X}^T\\mathbf{X})^{-1} = \\mathbf{R}^{-1}(\\mathbf{R}^{-1})^T$ é garantidamente simétrico e mais bem-condicionado."
+        },
+        {
+          "level": 3,
+          "text": "Para o miolo do sanduíche $\\sum w_i \\mathbf{x}_i\\mathbf{x}_i^T$, faça `(X_design * weights[:, None]).T @ X_design`, onde `weights = resid**2` (HC0) ou `(resid / (1.0 - h))**2` (HC3)."
+        }
+      ],
+      "reference_solution": "\"\"\"Regressão OLS com estimadores de covariância sanduíche robustos (HC0 e HC3).\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Any, Literal\nimport numpy as np\nimport pandas as pd\nfrom scipy import stats\n\n\ndef fit_ols_robust(\n    X: np.ndarray | pd.DataFrame,\n    y: Sequence[float] | np.ndarray | pd.Series,\n    *,\n    cov_type: Literal[\"ols\", \"hc0\", \"hc3\"] = \"hc3\",\n    add_intercept: bool = True,\n) -> dict[str, Any]:\n    \"\"\"Ajusta regressão linear OLS e computa erros-padrão OLS, HC0 e HC3.\"\"\"\n    if cov_type not in {\"ols\", \"hc0\", \"hc3\"}:\n        raise ValueError(\"cov_type deve ser 'ols', 'hc0' ou 'hc3'.\")\n\n    if isinstance(X, pd.DataFrame):\n        if X.empty:\n            raise ValueError(\"X não pode ser vazio.\")\n        X_arr = X.to_numpy(dtype=np.float64)\n    else:\n        X_arr = np.asarray(X, dtype=np.float64)\n\n    if X_arr.ndim != 2 or X_arr.shape[0] == 0 or X_arr.shape[1] == 0:\n        raise ValueError(\"X deve ser matriz 2D não vazia.\")\n    if not np.all(np.isfinite(X_arr)):\n        raise ValueError(\"X contém NaN ou Inf.\")\n\n    y_raw = y.tolist() if isinstance(y, (np.ndarray, pd.Series)) else list(y)\n    for item in y_raw:\n        if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n            raise ValueError(\"y deve conter apenas números (não-bool).\")\n    y_arr = np.asarray(y_raw, dtype=np.float64)\n    if y_arr.ndim != 1 or y_arr.size != X_arr.shape[0]:\n        raise ValueError(\"y deve ser vetor 1D compatível com o número de linhas de X.\")\n    if not np.all(np.isfinite(y_arr)):\n        raise ValueError(\"y contém NaN ou Inf.\")\n\n    n = X_arr.shape[0]\n    X_design = np.column_stack([np.ones(n, dtype=np.float64), X_arr]) if add_intercept else X_arr.copy()\n    p = X_design.shape[1]\n    if n <= p:\n        raise ValueError(f\"Número insuficiente de observações (n={n} <= p={p}).\")\n\n    rank = int(np.linalg.matrix_rank(X_design))\n    if rank < p:\n        raise ValueError(\"Matriz de projeto possui colinearidade exata (posto incompleto).\")\n\n    coef, _, _, _ = np.linalg.lstsq(X_design, y_arr, rcond=None)\n    fitted = X_design @ coef\n    resid = y_arr - fitted\n\n    q_mat, r_mat = np.linalg.qr(X_design, mode=\"reduced\")\n    leverage = np.sum(q_mat * q_mat, axis=1)\n    if float(np.max(leverage)) >= 1.0 - 1e-12:\n        raise ValueError(\"Alavancagem unitária (h_i >= 1) impede estimador HC3.\")\n\n    r_inv = np.linalg.inv(r_mat)\n    bread = r_inv @ r_inv.T\n\n    df_resid = n - p\n    sigma2 = float(np.dot(resid, resid) / df_resid)\n    vcov_ols = sigma2 * bread\n\n    w_hc0 = resid * resid\n    meat_hc0 = (X_design * w_hc0[:, None]).T @ X_design\n    vcov_hc0 = bread @ meat_hc0 @ bread\n\n    scaled_e = resid / (1.0 - leverage)\n    w_hc3 = scaled_e * scaled_e\n    meat_hc3 = (X_design * w_hc3[:, None]).T @ X_design\n    vcov_hc3 = bread @ meat_hc3 @ bread\n\n    se_ols = np.sqrt(np.maximum(0.0, np.diag(vcov_ols)))\n    se_hc0 = np.sqrt(np.maximum(0.0, np.diag(vcov_hc0)))\n    se_hc3 = np.sqrt(np.maximum(0.0, np.diag(vcov_hc3)))\n\n    se_map = {\"ols\": se_ols, \"hc0\": se_hc0, \"hc3\": se_hc3}\n    se_sel = se_map[cov_type]\n\n    t_stats = np.zeros(p, dtype=np.float64)\n    p_values = np.ones(p, dtype=np.float64)\n    for j in range(p):\n        if se_sel[j] > 1e-15:\n            t_stats[j] = coef[j] / se_sel[j]\n            p_values[j] = float(2.0 * stats.t.sf(abs(t_stats[j]), df=df_resid))\n        elif abs(coef[j]) > 1e-15:\n            t_stats[j] = math.copysign(math.inf, coef[j])\n            p_values[j] = 0.0\n        else:\n            t_stats[j] = 0.0\n            p_values[j] = 1.0\n\n    ss_res = float(np.dot(resid, resid))\n    if add_intercept:\n        y_centered = y_arr - float(np.mean(y_arr))\n        ss_tot = float(np.dot(y_centered, y_centered))\n    else:\n        ss_tot = float(np.dot(y_arr, y_arr))\n    r2 = 1.0 if ss_tot == 0.0 else float(1.0 - ss_res / ss_tot)\n    adj_r2 = 1.0 - (1.0 - r2) * ((n - 1) / df_resid) if add_intercept else 1.0 - (1.0 - r2) * (n / df_resid)\n\n    return {\n        \"coef\": coef,\n        \"se_ols\": se_ols,\n        \"se_hc0\": se_hc0,\n        \"se_hc3\": se_hc3,\n        \"se_selected\": se_sel,\n        \"t_stats\": t_stats,\n        \"p_values\": p_values,\n        \"residuals\": resid,\n        \"fitted\": fitted,\n        \"leverage\": leverage,\n        \"r2\": float(r2),\n        \"adj_r2\": float(adj_r2),\n        \"df_resid\": int(df_resid),\n    }\n",
+      "solution_explanation": "A fatoração QR fornece simultaneamente as alavancagens $h_i = \\|\\mathbf{q}_i\\|_2^2$ e a matriz pão $(\\mathbf{X}^T\\mathbf{X})^{-1} = \\mathbf{R}^{-1}(\\mathbf{R}^{-1})^T$ com melhor condicionamento numérico, permitindo computar OLS, HC0 e HC3 em uma única passada matricial.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m04-ex10",
+      "module_id": "mod-04-statistics-data-analysis",
+      "order": 10,
+      "title": "Ajuste MLE/MoM (Exponencial e Log-Normal) e Detecção Robusta de Anomalias",
+      "statement": "Tempos entre chegadas e latências de cauda pesada em redes 5G costumam seguir distribuições assimétricas positivas (Exponencial ou Log-Normal), enquanto falhas de hardware/interferência geram **anomalias multivariadas** que quebram correlações entre KPMs ou picos abruptos em janelas temporais.\n\nImplemente três funções científicas puras (NumPy/SciPy/Pandas, sem `sklearn`):\n\n1. `fit_and_select_distribution(sample: Sequence[float] | np.ndarray | pd.Series) -> dict[str, Any]`:\n   - Valida amostra 1D finita estritamente positiva ($x_i > 0$), $n \\ge 5$ e variância $> 0$.\n   - **Exponencial** ($f(x)=\\lambda e^{-\\lambda x}$): $\\hat{\\lambda}_{\\text{MLE}} = \\hat{\\lambda}_{\\text{MoM}} = 1/\\bar{x}$, `scale = 1/lambda`, log-verossimilhança $\\ell_{\\text{exp}}$, $\\text{AIC}_{\\text{exp}} = 2 - 2\\ell_{\\text{exp}}$ e teste KS (`scipy.stats.kstest`).\n   - **Log-Normal** ($\\ln X \\sim \\mathcal{N}(\\mu,\\sigma^2)$): MLE ($\\hat{\\mu}_{\\text{MLE}} = \\overline{\\ln X}$, $\\hat{\\sigma}_{\\text{MLE}} = \\operatorname{std}(\\ln X,\\; \\text{ddof}=0)$), MoM ($\\hat{\\sigma}^2_{\\text{MoM}} = \\ln(1 + \\operatorname{var}(X,\\; \\text{ddof}=0)/\\bar{X}^2)$, $\\hat{\\mu}_{\\text{MoM}} = \\ln \\bar{X} - \\hat{\\sigma}^2_{\\text{MoM}}/2$), log-verossimilhança na MLE $\\ell_{\\text{ln}}$, $\\text{AIC}_{\\text{ln}} = 4 - 2\\ell_{\\text{ln}}$ e teste KS com `lognorm(s=sigma_mle, loc=0, scale=exp(mu_mle))`.\n   - Retorne `{\"exponential\": {...}, \"lognormal\": {...}, \"best_model\": \"exponential\" | \"lognormal\"}` escolhendo o menor AIC.\n\n2. `detect_robust_mahalanobis_anomalies(X: np.ndarray | pd.DataFrame, *, alpha: float = 0.01, trim_fraction: float = 0.75) -> dict[str, Any]`:\n   - Valida matriz 2D finita $(n, d)$ com $d \\ge 2$, $n \\ge d + 3$, $0 < \\alpha < 1$, $0.5 \\le \\text{trim\\_fraction} \\le 1.0$.\n   - Estime centro inicial robusto (mediana) e escala ($1.4826 \\cdot \\text{MAD}$, piso $10^{-9}$), calcule distância diagonal inicial $z_i$, selecione os $h = \\max(d+2, \\lfloor \\text{trim\\_fraction}\\cdot n \\rfloor)$ pontos centrais de menor $z_i$ para estimar $\\hat{\\boldsymbol{\\mu}}_{\\text{rob}}$ e $\\hat{\\boldsymbol{\\Sigma}}_{\\text{rob}}$ (+ $10^{-9}\\mathbf{I}$ se necessário), recalibre $d^2$ pelo fator de consistência $\\text{median}(d^2)/\\chi^2_{d,\\,0.5}$ e sinalize anomalias com $D_{\\text{rob}}(i) > \\sqrt{\\chi^2_{d,\\,1-\\alpha}}$.\n   - Retorne `{\"distances\", \"threshold\", \"anomalies\", \"anomaly_indices\", \"robust_mean\", \"robust_cov\"}`.\n\n3. `detect_window_iqr_anomalies(series: Sequence[float] | np.ndarray | pd.Series, *, window: int = 10, k: float = 1.5, min_periods: int = 4) -> dict[str, Any]`:\n   - Aplique janela móvel causal (`rolling(window, min_periods=min_periods)`) calculando $Q_{0.25}, Q_{0.75}, \\text{IQR} = Q_{0.75} - Q_{0.25}$, limites $[Q_{0.25} - k\\cdot\\text{IQR},\\; Q_{0.75} + k\\cdot\\text{IQR}]$ e sinalize pontos estritamente fora da faixa (`False` antes de `min_periods`).",
+      "context": "Estimadores clássicos de média e covariância sofrem efeito de mascaramento (*masking*) quando poucos outliers extremos inflam a matriz de covariância; a estimação robusta em subconjunto central e o IQR por janela evitam esse colapso.",
+      "difficulty": "advanced",
+      "xp": 75,
+      "concepts": [
+        "probability_distributions",
+        "empirical_cdf_outliers",
+        "hypothesis_testing",
+        "linear_algebra"
+      ],
+      "requirements": [
+        "Implementar analiticamente MLE e MoM de Exponencial e Log-Normal com AIC ($k=1$ vs $k=2$) e teste KS.",
+        "Detecção via Mahalanobis robusto deve detectar anomalias fora da diagonal correlacionada mesmo quando nenhuma variável marginal ultrapassa limites extremos.",
+        "`detect_window_iqr_anomalies` deve operar causalmente por janela móvel sem olhar amostras futuras."
+      ],
+      "starter_code": "\"\"\"Ajuste MLE/MoM de distribuições (Exponencial/Log-Normal) e detecção robusta de anomalias.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Any\nimport numpy as np\nimport pandas as pd\nfrom scipy import stats\n\n\ndef fit_and_select_distribution(\n    sample: Sequence[float] | np.ndarray | pd.Series,\n) -> dict[str, Any]:\n    \"\"\"Ajusta Exponencial e Log-Normal (MLE/MoM), testa aderência KS e seleciona por AIC.\"\"\"\n    raise NotImplementedError(\"Implemente fit_and_select_distribution\")\n\n\ndef detect_robust_mahalanobis_anomalies(\n    X: np.ndarray | pd.DataFrame,\n    *,\n    alpha: float = 0.01,\n    trim_fraction: float = 0.75,\n) -> dict[str, Any]:\n    \"\"\"Detecta anomalias multivariadas via Mahalanobis robusto calibrado por qui-quadrado.\"\"\"\n    raise NotImplementedError(\"Implemente detect_robust_mahalanobis_anomalies\")\n\n\ndef detect_window_iqr_anomalies(\n    series: Sequence[float] | np.ndarray | pd.Series,\n    *,\n    window: int = 10,\n    k: float = 1.5,\n    min_periods: int = 4,\n) -> dict[str, Any]:\n    \"\"\"Detecta anomalias pontuais por IQR em janela móvel causal.\"\"\"\n    raise NotImplementedError(\"Implemente detect_window_iqr_anomalies\")\n",
+      "examples": [
+        {
+          "input": "fit_and_select_distribution(rng.lognormal(1.2, 0.7, size=300))['best_model']",
+          "output": "'lognormal'",
+          "explanation": "A distribuição Log-Normal obtém maior verossimilhança e menor AIC que a Exponencial."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Ajuste MLE/MoM e seleção de modelo via AIC/KS (Log-Normal vs Exponencial)",
+          "test_code": "import math\nimport numpy as np\nrng = np.random.default_rng(7)\nx_ln = rng.lognormal(mean=1.5, sigma=0.6, size=300)\nres_ln = fit_and_select_distribution(x_ln)\nassert res_ln['best_model'] == 'lognormal'\nassert abs(res_ln['lognormal']['mu_mle'] - 1.5) < 0.15\nassert abs(res_ln['lognormal']['sigma_mle'] - 0.6) < 0.1\nassert res_ln['lognormal']['ks_p_value'] > 0.05\nassert res_ln['lognormal']['aic'] < res_ln['exponential']['aic']\nx_exp = rng.exponential(scale=4.0, size=300)\nres_exp = fit_and_select_distribution(x_exp)\nassert abs(res_exp['exponential']['lambda_mle'] - 0.25) < 0.05\nassert res_exp['exponential']['ks_p_value'] > 0.05",
+          "hint_on_fail": "Para Log-Normal MLE use ddof=0 em np.std(np.log(x)); para AIC conte k=1 na Exponencial e k=2 na Log-Normal."
+        },
+        {
+          "id": "pub-02",
+          "name": "Detecção de anomalias correlacionadas via Mahalanobis robusto e IQR em janela",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(17)\ncov = np.array([[1.0, 0.9], [0.9, 1.0]])\ninliers = rng.multivariate_normal([10.0, 20.0], cov, size=150)\noutliers = np.array([[8.2, 22.0], [11.8, 18.0], [8.5, 21.5]])\nX = np.vstack([inliers, outliers])\nm_res = detect_robust_mahalanobis_anomalies(X, alpha=0.01, trim_fraction=0.75)\nassert all(m_res['anomalies'][-3:])\nassert int(np.sum(m_res['anomalies'][:-3])) <= 8\niqr_res = detect_window_iqr_anomalies([10.0, 10.1, 9.9, 10.0, 10.2, 9.8, 22.0, 10.1, 9.9], window=6, k=1.5, min_periods=4)\nassert iqr_res['anomaly_indices'] == [6]",
+          "hint_on_fail": "Os outliers [8.2, 22.0] possuem marginais normais mas violam a correlação positiva 0.9."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Fórmulas analíticas exatas de MoM, MLE, log-verossimilhança e AIC",
+          "test_code": "import math\nimport numpy as np\nx = np.array([1.0, 2.0, 3.0, 5.0, 8.0, 13.0])\nres = fit_and_select_distribution(x)\nlam = 1.0 / np.mean(x)\nll_exp = len(x) * math.log(lam) - lam * float(np.sum(x))\nassert math.isclose(res['exponential']['lambda_mle'], lam, rel_tol=1e-9)\nassert math.isclose(res['exponential']['aic'], 2.0 - 2.0 * ll_exp, rel_tol=1e-9)\nmu_mle = float(np.mean(np.log(x)))\nsig_mle = float(np.std(np.log(x), ddof=0))\nassert math.isclose(res['lognormal']['mu_mle'], mu_mle, rel_tol=1e-9)\nassert math.isclose(res['lognormal']['sigma_mle'], sig_mle, rel_tol=1e-9)\nm = float(np.mean(x))\nv = float(np.var(x, ddof=0))\ns2_mom = math.log(1.0 + v / (m * m))\nassert math.isclose(res['lognormal']['sigma_mom'], math.sqrt(s2_mom), rel_tol=1e-9)\nassert math.isclose(res['lognormal']['mu_mom'], math.log(m) - 0.5 * s2_mom, rel_tol=1e-9)",
+          "hint_on_fail": "Confira a relação MoM da Log-Normal: sigma^2 = ln(1 + Var(X)/E[X]^2) e mu = ln(E[X]) - sigma^2/2."
+        },
+        {
+          "id": "hid-02",
+          "name": "Resistência ao mascaramento (15% de contaminação extrema no Mahalanobis robusto)",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(404)\ninliers = rng.multivariate_normal([0.0, 0.0, 0.0], np.eye(3), size=85)\nextreme_outliers = np.full((15, 3), 25.0) + rng.normal(0.0, 0.2, size=(15, 3))\nX = np.vstack([inliers, extreme_outliers])\nres = detect_robust_mahalanobis_anomalies(X, alpha=0.01, trim_fraction=0.75)\nassert all(res['anomalies'][85:])\nassert float(np.linalg.norm(res['robust_mean'])) < 0.6",
+          "hint_on_fail": "O subconjunto central trim_fraction=0.75 exclui os 15% extremos antes de estimar média e covariância."
+        },
+        {
+          "id": "hid-03",
+          "name": "Causalidade da janela IQR e validações defensivas nas três funções",
+          "test_code": "import numpy as np\nr_iqr = detect_window_iqr_anomalies([100.0, 1.0, 1.0, 1.0, 1.0, 10.0], window=4, min_periods=4)\nassert not any(r_iqr['anomalies'][:3])\nassert r_iqr['anomaly_indices'] == [5]\nfor fn in [\n    lambda: fit_and_select_distribution([1.0, 2.0, 3.0, 4.0]),\n    lambda: fit_and_select_distribution([0.0, 1.0, 2.0, 3.0, 4.0]),\n    lambda: fit_and_select_distribution([5.0, 5.0, 5.0, 5.0, 5.0]),\n    lambda: detect_robust_mahalanobis_anomalies(np.ones((10, 1))),\n    lambda: detect_robust_mahalanobis_anomalies(np.ones((4, 2))),\n    lambda: detect_window_iqr_anomalies([1.0, 2.0], window=1),\n    lambda: detect_window_iqr_anomalies([1.0, 2.0, 3.0], window=3, min_periods=4),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Nunca sinalize índices antes de min_periods e valide todas as dimensões mínimas."
+        }
+      ],
+      "evaluation_criteria": [
+        "Derivação analítica correta de MLE, MoM, log-verossimilhança, AIC e teste KS.",
+        "Estimação robusta de localização/dispersão imune a mascaramento em alta contaminação.",
+        "Controle causal em janela móvel IQR sem vazamento de observações futuras."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Para `fit_and_select_distribution`, use `stats.expon.logpdf(arr, loc=0.0, scale=scale)` e `stats.lognorm.logpdf(arr, s=sigma_mle, loc=0.0, scale=math.exp(mu_mle))` e some com `np.sum`."
+        },
+        {
+          "level": 2,
+          "text": "Em `detect_robust_mahalanobis_anomalies`, ordene pela distância inicial `z0` baseada em mediana e `1.4826 * MAD`, pegue os `h` menores e adicione `1e-9 * np.eye(d)` à covariância para garantir inversibilidade."
+        },
+        {
+          "level": 3,
+          "text": "Calibre as distâncias brutas `d2` multiplicando por `chi2.ppf(0.5, df=d) / max(np.median(d2), 1e-12)` e compare com `math.sqrt(chi2.ppf(1.0 - alpha, df=d))`."
+        }
+      ],
+      "reference_solution": "\"\"\"Ajuste MLE/MoM de distribuições (Exponencial/Log-Normal) e detecção robusta de anomalias.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Any\nimport numpy as np\nimport pandas as pd\nfrom scipy import stats\n\n\ndef _to_1d_finite(values: Sequence[float] | np.ndarray | pd.Series, name: str) -> np.ndarray:\n    if isinstance(values, np.ndarray) and values.ndim != 1:\n        raise ValueError(f\"{name} deve ser 1D.\")\n    raw = values.tolist() if isinstance(values, (np.ndarray, pd.Series)) else list(values)\n    if not raw:\n        raise ValueError(f\"{name} não pode ser vazio.\")\n    for item in raw:\n        if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n            raise ValueError(f\"{name} deve conter apenas números (não-bool).\")\n    arr = np.asarray(raw, dtype=np.float64)\n    if not np.all(np.isfinite(arr)):\n        raise ValueError(f\"{name} contém NaN ou Inf.\")\n    return arr\n\n\ndef fit_and_select_distribution(\n    sample: Sequence[float] | np.ndarray | pd.Series,\n) -> dict[str, Any]:\n    \"\"\"Ajusta Exponencial e Log-Normal (MLE/MoM), testa aderência KS e seleciona por AIC.\"\"\"\n    arr = _to_1d_finite(sample, \"sample\")\n    if arr.size < 5:\n        raise ValueError(\"sample deve ter ao menos 5 observações.\")\n    if np.any(arr <= 0.0):\n        raise ValueError(\"Todas as observações devem ser estritamente > 0.0.\")\n    if float(np.std(arr)) == 0.0:\n        raise ValueError(\"Amostra constante possui variância zero.\")\n\n    mean_x = float(np.mean(arr))\n    var_x = float(np.var(arr, ddof=0))\n\n    # Exponencial (MLE == MoM)\n    lam = 1.0 / mean_x\n    scale_exp = mean_x\n    ll_exp = float(np.sum(stats.expon.logpdf(arr, loc=0.0, scale=scale_exp)))\n    aic_exp = float(2.0 * 1 - 2.0 * ll_exp)\n    ks_exp = stats.kstest(arr, \"expon\", args=(0.0, scale_exp))\n\n    # Log-Normal MLE e MoM\n    log_x = np.log(arr)\n    mu_mle = float(np.mean(log_x))\n    sigma_mle = float(np.std(log_x, ddof=0))\n    sigma2_mom = math.log(1.0 + var_x / (mean_x * mean_x))\n    sigma_mom = math.sqrt(sigma2_mom)\n    mu_mom = math.log(mean_x) - 0.5 * sigma2_mom\n\n    ll_ln = float(np.sum(stats.lognorm.logpdf(arr, s=sigma_mle, loc=0.0, scale=math.exp(mu_mle))))\n    aic_ln = float(2.0 * 2 - 2.0 * ll_ln)\n    ks_ln = stats.kstest(arr, \"lognorm\", args=(sigma_mle, 0.0, math.exp(mu_mle)))\n\n    best = \"exponential\" if aic_exp <= aic_ln else \"lognormal\"\n    return {\n        \"exponential\": {\n            \"lambda_mle\": float(lam),\n            \"lambda_mom\": float(lam),\n            \"scale\": float(scale_exp),\n            \"log_likelihood\": ll_exp,\n            \"aic\": aic_exp,\n            \"ks_statistic\": float(ks_exp.statistic),\n            \"ks_p_value\": float(ks_exp.pvalue),\n        },\n        \"lognormal\": {\n            \"mu_mle\": mu_mle,\n            \"sigma_mle\": sigma_mle,\n            \"mu_mom\": float(mu_mom),\n            \"sigma_mom\": float(sigma_mom),\n            \"log_likelihood\": ll_ln,\n            \"aic\": aic_ln,\n            \"ks_statistic\": float(ks_ln.statistic),\n            \"ks_p_value\": float(ks_ln.pvalue),\n        },\n        \"best_model\": best,\n    }\n\n\ndef detect_robust_mahalanobis_anomalies(\n    X: np.ndarray | pd.DataFrame,\n    *,\n    alpha: float = 0.01,\n    trim_fraction: float = 0.75,\n) -> dict[str, Any]:\n    \"\"\"Detecta anomalias multivariadas via Mahalanobis robusto calibrado por qui-quadrado.\"\"\"\n    if isinstance(X, pd.DataFrame):\n        X_arr = X.to_numpy(dtype=np.float64)\n    else:\n        X_arr = np.asarray(X, dtype=np.float64)\n\n    if X_arr.ndim != 2:\n        raise ValueError(\"X deve ser matriz 2D.\")\n    n, d = X_arr.shape\n    if d < 2 or n < d + 3:\n        raise ValueError(\"X deve ter d >= 2 colunas e n >= d + 3 linhas.\")\n    if not np.all(np.isfinite(X_arr)):\n        raise ValueError(\"X contém NaN ou Inf.\")\n    if isinstance(alpha, bool) or not isinstance(alpha, (int, float, np.number)) or not (0.0 < float(alpha) < 1.0):\n        raise ValueError(\"alpha deve estar em (0.0, 1.0).\")\n    if (\n        isinstance(trim_fraction, bool)\n        or not isinstance(trim_fraction, (int, float, np.number))\n        or not (0.5 <= float(trim_fraction) <= 1.0)\n    ):\n        raise ValueError(\"trim_fraction deve estar em [0.5, 1.0].\")\n\n    med = np.median(X_arr, axis=0)\n    mad = 1.4826 * np.median(np.abs(X_arr - med), axis=0)\n    scale = np.maximum(mad, 1e-9)\n    z0 = np.sqrt(np.sum(((X_arr - med) / scale) ** 2, axis=1))\n\n    h = max(d + 2, min(n, int(math.floor(float(trim_fraction) * n))))\n    core_idx = np.argsort(z0, kind=\"mergesort\")[:h]\n    core = X_arr[core_idx]\n\n    mu_rob = np.mean(core, axis=0)\n    cov_rob = np.cov(core, rowvar=False, ddof=1) + 1e-9 * np.eye(d, dtype=np.float64)\n    inv_cov = np.linalg.inv(cov_rob)\n\n    diff = X_arr - mu_rob\n    d2_raw = np.sum((diff @ inv_cov) * diff, axis=1)\n    chi2_med = float(stats.chi2.ppf(0.5, df=d))\n    med_d2 = float(np.median(d2_raw))\n    calib = (med_d2 / chi2_med) if med_d2 > 1e-12 else 1.0\n    distances = np.sqrt(np.maximum(0.0, d2_raw / calib))\n\n    threshold = math.sqrt(float(stats.chi2.ppf(1.0 - float(alpha), df=d)))\n    anomalies = (distances > threshold).astype(bool)\n    anomaly_indices = [int(i) for i in np.flatnonzero(anomalies)]\n\n    return {\n        \"distances\": distances,\n        \"threshold\": float(threshold),\n        \"anomalies\": anomalies,\n        \"anomaly_indices\": anomaly_indices,\n        \"robust_mean\": mu_rob,\n        \"robust_cov\": cov_rob,\n    }\n\n\ndef detect_window_iqr_anomalies(\n    series: Sequence[float] | np.ndarray | pd.Series,\n    *,\n    window: int = 10,\n    k: float = 1.5,\n    min_periods: int = 4,\n) -> dict[str, Any]:\n    \"\"\"Detecta anomalias pontuais por IQR em janela móvel causal.\"\"\"\n    arr = _to_1d_finite(series, \"series\")\n    if isinstance(window, bool) or not isinstance(window, int) or window < 2:\n        raise ValueError(\"window deve ser int >= 2.\")\n    if isinstance(min_periods, bool) or not isinstance(min_periods, int) or not (1 <= min_periods <= window):\n        raise ValueError(\"min_periods deve estar em [1, window].\")\n    if isinstance(k, bool) or not isinstance(k, (int, float, np.number)) or not math.isfinite(float(k)) or float(k) <= 0.0:\n        raise ValueError(\"k deve ser finito > 0.\")\n\n    s = pd.Series(arr, dtype=np.float64)\n    q25 = s.rolling(window=window, min_periods=min_periods).quantile(0.25)\n    q75 = s.rolling(window=window, min_periods=min_periods).quantile(0.75)\n    iqr = q75 - q25\n    k_f = float(k)\n    lower = q25 - k_f * iqr\n    upper = q75 + k_f * iqr\n    anomalies = ((s < lower) | (s > upper)).fillna(False).to_numpy(dtype=bool)\n    anomaly_indices = [int(i) for i in np.flatnonzero(anomalies)]\n\n    return {\n        \"anomalies\": anomalies,\n        \"anomaly_indices\": anomaly_indices,\n        \"lower_bound\": lower.to_numpy(dtype=np.float64),\n        \"upper_bound\": upper.to_numpy(dtype=np.float64),\n    }\n",
+      "solution_explanation": "As estimativas analíticas MLE e MoM evitam otimização iterativa desnecessária, a seleção central por mediana/MAD + calibração qui-quadrada evita o mascaramento de covariância na distância de Mahalanobis, e a janela móvel causal aplica IQR estritamente sobre o histórico recente.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    }
+  ]
+}

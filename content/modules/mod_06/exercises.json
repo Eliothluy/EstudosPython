@@ -1,0 +1,861 @@
+{
+  "module_id": "mod-06-deep-learning",
+  "exercises": [
+    {
+      "id": "m06-ex01",
+      "module_id": "mod-06-deep-learning",
+      "order": 1,
+      "title": "Gradientes via Autograd em Perda de Alocação de Potência e Capacidade",
+      "statement": "Na otimização diferenciável de potência em subportadoras 5G, maximizamos a capacidade somada de Shannon sujeita a um orçamento máximo de potência $P_{\\max}$. Em forma de função de perda diferenciável com penalidade quadrática de orçamento, definimos:\n\n$$\\mathcal{L}(\\mathbf{p}) = -\\sum_{k=1}^{K} \\ln\\left(1 + \\gamma_k p_k\\right) + \\frac{\\lambda}{2}\\left(\\sum_{k=1}^{K} p_k - P_{\\max}\\right)^2$$\n\nonde $\\mathbf{p} \\in \\mathbb{R}_{\\ge 0}^K$ são as potências alocadas, $\\boldsymbol{\\gamma} \\in \\mathbb{R}_{>0}^K$ são os ganhos SNR por canal e $\\lambda \\ge 0$ é o peso da penalidade.\n\nImplemente duas funções em PyTorch:\n\n1. `power_channel_loss(powers: torch.Tensor, channel_snr_gains: torch.Tensor, p_max: float, penalty_weight: float = 1.0) -> torch.Tensor`:\n   - Valida tensores 1D não vazios de mesmo tamanho, `powers` em ponto flutuante e $\\ge 0$, `channel_snr_gains > 0`, `p_max > 0`, `penalty_weight >= 0` e ausência de `NaN`/`Inf`.\n   - Calcula $\\mathcal{L}(\\mathbf{p})$ preservando o grafo computacional (use `torch.log1p` para estabilidade numérica).\n\n2. `compare_autograd_and_analytic_gradients(powers: torch.Tensor, channel_snr_gains: torch.Tensor, p_max: float, penalty_weight: float = 1.0) -> dict[str, Any]`:\n   - Cria uma cópia folha isolada `p_leaf = powers.detach().clone().requires_grad_(True)` (sem mutar `powers`), calcula `loss = power_channel_loss(...)` e executa `loss.backward()`.\n   - Sob `torch.no_grad()`, calcula o gradiente analítico exato:\n     $$\\frac{\\partial \\mathcal{L}}{\\partial p_k} = -\\frac{\\gamma_k}{1 + \\gamma_k p_k} + \\lambda\\left(\\sum_{j=1}^{K} p_j - P_{\\max}\\right)$$\n   - Retorna `{\"loss\": float, \"autograd_grad\": torch.Tensor, \"analytic_grad\": torch.Tensor, \"max_abs_error\": float}`.",
+      "context": "Validar gradientes obtidos por `autograd` contra derivadas analíticas ou diferenças finitas é uma prática fundamental antes de treinar controladores neurais de potência e escalonamento em redes sem fio.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "pytorch_tensors_autograd",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "`power_channel_loss` deve retornar um tensor escalar PyTorch (0-D) conectado ao grafo de diferenciação de `powers`.",
+        "`compare_autograd_and_analytic_gradients` nunca deve mutar ou preencher `.grad` no tensor original passado pelo chamador.",
+        "`max_abs_error` deve ser próximo de zero (`< 1e-6` em `float32` e `< 1e-12` em `float64`).",
+        "Entradas inválidas (potência negativa, ganho nulo/negativo, tensor inteiro, dimensões incompatíveis ou `NaN`) devem lançar `ValueError`."
+      ],
+      "starter_code": "\"\"\"Gradientes via autograd e comparação analítica para alocação de potência.\"\"\"\n\nfrom typing import Any\n\nimport torch\n\n\ndef power_channel_loss(\n    powers: torch.Tensor,\n    channel_snr_gains: torch.Tensor,\n    p_max: float,\n    penalty_weight: float = 1.0,\n) -> torch.Tensor:\n    \"\"\"Calcula a perda escalar L(p) combinando capacidade negativa e penalidade de orçamento.\"\"\"\n    raise NotImplementedError(\"Implemente power_channel_loss\")\n\n\ndef compare_autograd_and_analytic_gradients(\n    powers: torch.Tensor,\n    channel_snr_gains: torch.Tensor,\n    p_max: float,\n    penalty_weight: float = 1.0,\n) -> dict[str, Any]:\n    \"\"\"Compara o gradiente obtido via .backward() com a derivada analítica fechada.\"\"\"\n    raise NotImplementedError(\"Implemente compare_autograd_and_analytic_gradients\")\n",
+      "examples": [
+        {
+          "input": "powers=[0.5, 0.5], gains=[2.0, 4.0], p_max=1.0, penalty_weight=1.0",
+          "output": "loss=-1.7918, grad=[-1.0, -1.3333], max_abs_error < 1e-7",
+          "explanation": "Como sum(p)=1.0=p_max, o termo de penalidade é nulo e o gradiente reduz-se a -gamma/(1+gamma*p)."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Exatidão da perda e correspondência autograd vs. gradiente analítico",
+          "test_code": "import math\nimport torch\np = torch.tensor([0.5, 0.5], dtype=torch.float32)\ng = torch.tensor([2.0, 4.0], dtype=torch.float32)\nres = compare_autograd_and_analytic_gradients(p, g, p_max=1.0, penalty_weight=2.0)\nexpected_loss = -(math.log(2.0) + math.log(3.0))\nassert math.isclose(res['loss'], expected_loss, rel_tol=1e-6)\nassert p.grad is None and not p.requires_grad\nassert torch.allclose(res['autograd_grad'], torch.tensor([-1.0, -4.0 / 3.0]), atol=1e-6)\nassert res['max_abs_error'] < 1e-6",
+          "hint_on_fail": "Use powers.detach().clone().requires_grad_(True) e torch.log1p(gains * p) para calcular a perda e comparar com -g/(1+g*p) + lam*(sum(p)-p_max)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Passo de descida pelo gradiente reduz estritamente a perda",
+          "test_code": "import torch\np = torch.tensor([0.2, 0.3, 1.4], dtype=torch.float64)\ng = torch.tensor([3.0, 1.5, 0.8], dtype=torch.float64)\nres = compare_autograd_and_analytic_gradients(p, g, p_max=1.5, penalty_weight=1.5)\np_next = torch.clamp(p - 0.05 * res['autograd_grad'], min=0.0)\nloss_next = float(power_channel_loss(p_next, g, p_max=1.5, penalty_weight=1.5).item())\nassert loss_next < res['loss']\nassert res['max_abs_error'] < 1e-12",
+          "hint_on_fail": "Verifique se o sinal negativo na capacidade e o fator 0.5*lam*(sum(p)-p_max)**2 estão corretos."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Precisão em float64 com penalty_weight=0 e penalidade forte",
+          "test_code": "import torch\ntorch.manual_seed(42)\np = torch.rand(8, dtype=torch.float64) + 0.1\ng = torch.rand(8, dtype=torch.float64) * 5.0 + 0.2\nfor lam in (0.0, 3.25):\n    res = compare_autograd_and_analytic_gradients(p, g, p_max=2.0, penalty_weight=lam)\n    assert res['max_abs_error'] < 1e-12\n    assert res['autograd_grad'].dtype == torch.float64",
+          "hint_on_fail": "Preserva o dtype de powers ao converter channel_snr_gains e calcular o gradiente analítico."
+        },
+        {
+          "id": "hid-02",
+          "name": "Auditoria por diferenças finitas centradas contra power_channel_loss",
+          "test_code": "import torch\np = torch.tensor([0.4, 0.9, 0.15], dtype=torch.float64)\ng = torch.tensor([2.5, 0.9, 4.2], dtype=torch.float64)\nres = compare_autograd_and_analytic_gradients(p, g, p_max=1.2, penalty_weight=2.0)\neps = 1e-6\nfd_grad = torch.zeros_like(p)\nfor i in range(p.numel()):\n    e = torch.zeros_like(p); e[i] = eps\n    lp = float(power_channel_loss(p + e, g, 1.2, 2.0).item())\n    lm = float(power_channel_loss(p - e, g, 1.2, 2.0).item())\n    fd_grad[i] = (lp - lm) / (2.0 * eps)\nassert torch.allclose(res['autograd_grad'], fd_grad, atol=1e-7)",
+          "hint_on_fail": "O gradiente de autograd deve concordar com diferenças finitas centradas de power_channel_loss."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações defensivas de tensores, domínios e NaN/Inf",
+          "test_code": "import torch\np_ok = torch.tensor([0.5, 0.5])\ng_ok = torch.tensor([1.0, 2.0])\nbad_calls = [\n    lambda: power_channel_loss(torch.tensor([]), torch.tensor([]), 1.0),\n    lambda: power_channel_loss(torch.tensor([1, 2]), g_ok, 1.0),\n    lambda: power_channel_loss(torch.tensor([-0.1, 0.5]), g_ok, 1.0),\n    lambda: power_channel_loss(p_ok, torch.tensor([0.0, 1.0]), 1.0),\n    lambda: power_channel_loss(p_ok, torch.tensor([1.0, 2.0, 3.0]), 1.0),\n    lambda: power_channel_loss(p_ok, g_ok, p_max=0.0),\n    lambda: power_channel_loss(p_ok, g_ok, p_max=1.0, penalty_weight=-0.5),\n    lambda: power_channel_loss(torch.tensor([float('nan'), 0.5]), g_ok, 1.0),\n    lambda: compare_autograd_and_analytic_gradients(p_ok.unsqueeze(0), g_ok.unsqueeze(0), 1.0),\n]\nfor fn in bad_calls:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide ndim==1, dtype float, não-negatividade de powers, positividade de ganhos e p_max, e finitude."
+        }
+      ],
+      "evaluation_criteria": [
+        "Cálculo correto e numericamente estável (`log1p`) da perda de capacidade com penalidade quadrática.",
+        "Uso isolado de `requires_grad_(True)` e `.backward()` sem poluir tensores de entrada.",
+        "Correspondência exata entre `autograd` e derivada analítica fechada."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Valide as dimensões e restrições dos tensores antes de construir o grafo; use `torch.log1p(gains * p)` no lugar de `torch.log(1 + gains * p)`."
+        },
+        {
+          "level": 2,
+          "text": "Em `compare_autograd_and_analytic_gradients`, clone com `p_leaf = powers.detach().clone().requires_grad_(True)`, chame `loss.backward()` e leia `p_leaf.grad`."
+        },
+        {
+          "level": 3,
+          "text": "Dentro de `with torch.no_grad():`, calcule `analytic_grad = -gains / (1.0 + gains * p) + penalty_weight * (torch.sum(p) - p_max)`."
+        }
+      ],
+      "reference_solution": "\"\"\"Gradientes via autograd e comparação analítica para alocação de potência.\"\"\"\n\nimport math\nfrom typing import Any\n\nimport torch\n\n\ndef _validate_inputs(\n    powers: torch.Tensor,\n    channel_snr_gains: torch.Tensor,\n    p_max: float,\n    penalty_weight: float,\n) -> tuple[torch.Tensor, torch.Tensor, float, float]:\n    if not isinstance(powers, torch.Tensor) or not isinstance(channel_snr_gains, torch.Tensor):\n        raise ValueError(\"powers e channel_snr_gains devem ser torch.Tensor.\")\n    if powers.ndim != 1 or channel_snr_gains.ndim != 1 or powers.numel() == 0:\n        raise ValueError(\"powers e channel_snr_gains devem ser tensores 1D não vazios.\")\n    if powers.shape != channel_snr_gains.shape:\n        raise ValueError(\"powers e channel_snr_gains devem ter o mesmo comprimento.\")\n    if not powers.is_floating_point():\n        raise ValueError(\"powers deve possuir dtype de ponto flutuante.\")\n    if not torch.isfinite(powers).all() or not torch.isfinite(channel_snr_gains).all():\n        raise ValueError(\"powers e channel_snr_gains devem conter apenas valores finitos.\")\n    if (powers < 0).any():\n        raise ValueError(\"powers não pode conter potências negativas.\")\n    if (channel_snr_gains <= 0).any():\n        raise ValueError(\"channel_snr_gains deve ser estritamente positivo (> 0).\")\n    if isinstance(p_max, bool) or not isinstance(p_max, (int, float)) or not math.isfinite(float(p_max)) or float(p_max) <= 0.0:\n        raise ValueError(\"p_max deve ser escalar finito > 0.\")\n    if (\n        isinstance(penalty_weight, bool)\n        or not isinstance(penalty_weight, (int, float))\n        or not math.isfinite(float(penalty_weight))\n        or float(penalty_weight) < 0.0\n    ):\n        raise ValueError(\"penalty_weight deve ser escalar finito >= 0.\")\n\n    gains = channel_snr_gains.to(dtype=powers.dtype, device=powers.device)\n    return powers, gains, float(p_max), float(penalty_weight)\n\n\ndef power_channel_loss(\n    powers: torch.Tensor,\n    channel_snr_gains: torch.Tensor,\n    p_max: float,\n    penalty_weight: float = 1.0,\n) -> torch.Tensor:\n    \"\"\"Calcula a perda escalar L(p) combinando capacidade negativa e penalidade de orçamento.\"\"\"\n    p, gains, p_max_f, lam = _validate_inputs(powers, channel_snr_gains, p_max, penalty_weight)\n    capacity_term = -torch.sum(torch.log1p(gains * p))\n    budget_diff = torch.sum(p) - p_max_f\n    penalty_term = 0.5 * lam * (budget_diff * budget_diff)\n    return capacity_term + penalty_term\n\n\ndef compare_autograd_and_analytic_gradients(\n    powers: torch.Tensor,\n    channel_snr_gains: torch.Tensor,\n    p_max: float,\n    penalty_weight: float = 1.0,\n) -> dict[str, Any]:\n    \"\"\"Compara o gradiente obtido via .backward() com a derivada analítica fechada.\"\"\"\n    p_in, gains_in, p_max_f, lam = _validate_inputs(powers, channel_snr_gains, p_max, penalty_weight)\n\n    p_leaf = p_in.detach().clone().requires_grad_(True)\n    loss = power_channel_loss(p_leaf, gains_in.detach(), p_max_f, lam)\n    loss.backward()\n    if p_leaf.grad is None:\n        raise RuntimeError(\"Gradiente não foi populado por autograd.\")\n    autograd_grad = p_leaf.grad.detach().clone()\n\n    with torch.no_grad():\n        p_val = p_in.detach()\n        gains_val = gains_in.detach()\n        budget_diff = torch.sum(p_val) - p_max_f\n        analytic_grad = -gains_val / (1.0 + gains_val * p_val) + lam * budget_diff\n\n    max_abs_error = float(torch.max(torch.abs(autograd_grad - analytic_grad)).item())\n    return {\n        \"loss\": float(loss.detach().item()),\n        \"autograd_grad\": autograd_grad,\n        \"analytic_grad\": analytic_grad,\n        \"max_abs_error\": max_abs_error,\n    }\n",
+      "solution_explanation": "O uso de `torch.log1p` evita perda de precisão quando $\\gamma_k p_k$ é pequeno. Clonar `powers` com `.detach().clone().requires_grad_(True)` cria um nó folha independente para o `autograd`, garantindo que o tensor do chamador não seja alterado.",
+      "timeout_seconds": 15,
+      "memory_limit_mb": 768
+    },
+    {
+      "id": "m06-ex02",
+      "module_id": "mod-06-deep-learning",
+      "order": 2,
+      "title": "Janelas Causais 3D (B, T, F) e Normalização Z-Score Sem Vazamento",
+      "statement": "Modelos temporais profundos (`Conv1d`, `LSTM`, `Transformer`) operam sobre lotes tridimensionais $(B, T, F)$ representando $B$ janelas de comprimento $T$ com $F$ canais/atributos de telemetria. Normalizar toda a série antes do split vaza média e variância futuras para o treino.\n\nImplemente duas funções determinísticas em PyTorch:\n\n1. `create_causal_windows(series: torch.Tensor, targets: torch.Tensor, window_size: int, horizon: int = 1) -> tuple[torch.Tensor, torch.Tensor]`:\n   - Recebe `series` $(N, F)$ e `targets` $(N,)$ ou $(N, D)$, `window_size >= 1` e `horizon >= 1` (exigindo $N \\ge \\text{window\\_size} + \\text{horizon}$).\n   - Cada amostra $i \\in \\{0, \\dots, B-1\\}$ (com $B = N - \\text{window\\_size} - \\text{horizon} + 1$) extrai a janela `series[i : i + window_size]` e o alvo futuro estritamente após a janela: `targets[i + window_size - 1 + horizon]`.\n   - Retorna `(X, y)` em `torch.float32` com `X.shape == (B, window_size, F)` e `y.shape == (B,)` ou `(B, D)`.\n\n2. `fit_transform_zscore_3d(X_train: torch.Tensor, X_eval: torch.Tensor | None = None, eps: float = 1e-6) -> dict[str, torch.Tensor | None]`:\n   - Calcula média $\\boldsymbol{\\mu} \\in \\mathbb{R}^F$ e desvio-padrão populacional $\\boldsymbol{\\sigma} \\in \\mathbb{R}^F$ (`unbiased=False`) sobre as dimensões `(0, 1)` **exclusivamente de `X_train`**, aplicando piso de estabilidade `scale = torch.clamp(std, min=eps)`.\n   - Aplica $\\tilde{X} = (X - \\boldsymbol{\\mu}) / \\text{scale}$ via broadcasting `(1, 1, F)` em `X_train` e (se fornecido) em `X_eval`.\n   - Retorna `{\"X_train_norm\": ..., \"X_eval_norm\": ..., \"mean\": ..., \"scale\": ...}`.",
+      "context": "Separar o janelamento causal e o ajuste das estatísticas z-score exclusivamente no conjunto de treino garante que nenhum dado futuro influencie o escalonamento das séries de validação e teste.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "pytorch_tensors_autograd",
+        "numerical_stability",
+        "regularization_training_loops"
+      ],
+      "requirements": [
+        "Cada janela `X[i]` deve conter exatamente `window_size` passos consecutivos sem incluir o instante do alvo `y[i]`.",
+        "`mean` e `scale` em `fit_transform_zscore_3d` devem depender exclusivamente de `X_train` (nunca de `X_eval`).",
+        "Features constantes em `X_train` (`std == 0`) devem ser protegidas por `eps` sem gerar `NaN` ou `Inf`.",
+        "Lançar `ValueError` para dimensões inválidas, comprimento insuficiente, mismatch de `F` ou valores não finitos."
+      ],
+      "starter_code": "\"\"\"Construção de janelas causais 3D (B, T, F) e normalização z-score sem leakage.\"\"\"\n\nimport torch\n\n\ndef create_causal_windows(\n    series: torch.Tensor,\n    targets: torch.Tensor,\n    window_size: int,\n    horizon: int = 1,\n) -> tuple[torch.Tensor, torch.Tensor]:\n    \"\"\"Cria tensor 3D (B, T, F) de janelas deslizantes causais e alvos alinhados ao horizonte.\"\"\"\n    raise NotImplementedError(\"Implemente create_causal_windows\")\n\n\ndef fit_transform_zscore_3d(\n    X_train: torch.Tensor,\n    X_eval: torch.Tensor | None = None,\n    eps: float = 1e-6,\n) -> dict[str, torch.Tensor | None]:\n    \"\"\"Ajusta média e desvio-padrão por feature apenas em X_train e normaliza treino/avaliação.\"\"\"\n    raise NotImplementedError(\"Implemente fit_transform_zscore_3d\")\n",
+      "examples": [
+        {
+          "input": "series shape=(10, 3), targets shape=(10,), window_size=4, horizon=2",
+          "output": "X shape=(5, 4, 3), y shape=(5,), y[0] == targets[5]",
+          "explanation": "A primeira janela cobre índices 0..3 e prevê o alvo 2 passos após o índice 3, isto é, índice 5."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Alinhamento causal das janelas 3D e estatísticas normalizadas no treino",
+          "test_code": "import torch\nseries = torch.arange(30, dtype=torch.float32).reshape(10, 3)\ntargets = torch.arange(10, dtype=torch.float32) * 2.0\nX, y = create_causal_windows(series, targets, window_size=4, horizon=1)\nassert X.shape == (6, 4, 3) and y.shape == (6,)\nassert torch.equal(X[0], series[:4])\nassert float(y[0].item()) == float(targets[4].item())\nres = fit_transform_zscore_3d(X[:4], X[4:])\nassert res['X_train_norm'].shape == (4, 4, 3)\nassert res['X_eval_norm'].shape == (2, 4, 3)\nassert torch.allclose(res['X_train_norm'].mean(dim=(0, 1)), torch.zeros(3), atol=1e-5)\nassert torch.allclose(res['X_train_norm'].std(dim=(0, 1), unbiased=False), torch.ones(3), atol=1e-5)",
+          "hint_on_fail": "Verifique os índices i:i+window_size e i+window_size-1+horizon, além da redução em dim=(0, 1)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Invariância absoluta de mean/scale a perturbações em X_eval (sem leakage)",
+          "test_code": "import torch\ntorch.manual_seed(42)\nX_tr = torch.randn(12, 5, 4) * 3.0 + 10.0\nX_ev_a = torch.randn(6, 5, 4)\nX_ev_b = X_ev_a * 1000.0 + 9999.0\nr_a = fit_transform_zscore_3d(X_tr, X_ev_a)\nr_b = fit_transform_zscore_3d(X_tr, X_ev_b)\nassert torch.equal(r_a['mean'], r_b['mean'])\nassert torch.equal(r_a['scale'], r_b['scale'])\nassert torch.equal(r_a['X_train_norm'], r_b['X_train_norm'])",
+          "hint_on_fail": "Nunca concatene X_train e X_eval ao calcular mean e std."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Suporte a múltiplos horizontes (horizon > 1) e targets 2D",
+          "test_code": "import torch\nseries = torch.arange(24, dtype=torch.float32).reshape(12, 2)\ntargets = torch.stack([torch.arange(12, dtype=torch.float32), -torch.arange(12, dtype=torch.float32)], dim=1)\nX, y = create_causal_windows(series, targets, window_size=3, horizon=3)\nassert X.shape == (7, 3, 2) and y.shape == (7, 2)\nassert torch.equal(y[0], targets[5]) and torch.equal(y[-1], targets[-1])",
+          "hint_on_fail": "Para janela i..i+W-1, o alvo em horizonte H fica no índice i + W - 1 + H."
+        },
+        {
+          "id": "hid-02",
+          "name": "Estabilidade com feature constante (std == 0) e X_eval=None",
+          "test_code": "import torch\nX_tr = torch.ones(5, 4, 2)\nX_tr[:, :, 1] = torch.arange(20, dtype=torch.float32).reshape(5, 4)\nres = fit_transform_zscore_3d(X_tr, X_eval=None, eps=1e-5)\nassert res['X_eval_norm'] is None\nassert torch.isfinite(res['X_train_norm']).all()\nassert torch.allclose(res['X_train_norm'][:, :, 0], torch.zeros(5, 4))\nassert abs(float(res['scale'][0].item()) - 1e-5) < 1e-9",
+          "hint_on_fail": "Aplique torch.clamp(std, min=eps) antes de dividir."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações defensivas de dimensões, horizonte e não-finitude",
+          "test_code": "import torch\ns_ok = torch.ones(8, 2)\nt_ok = torch.ones(8)\nfor fn in [\n    lambda: create_causal_windows(torch.ones(8), t_ok, 3, 1),\n    lambda: create_causal_windows(s_ok, torch.ones(7), 3, 1),\n    lambda: create_causal_windows(s_ok, t_ok, window_size=0, horizon=1),\n    lambda: create_causal_windows(s_ok, t_ok, window_size=6, horizon=3),\n    lambda: create_causal_windows(torch.tensor([[1.0, float('nan')]] * 6), torch.ones(6), 2, 1),\n    lambda: fit_transform_zscore_3d(torch.ones(4, 3)),\n    lambda: fit_transform_zscore_3d(torch.ones(4, 3, 2), torch.ones(2, 3, 3)),\n    lambda: fit_transform_zscore_3d(torch.ones(4, 3, 2), eps=0.0),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Verifique ndim, N >= window_size + horizon, correspondência de F e eps > 0."
+        }
+      ],
+      "evaluation_criteria": [
+        "Alinhamento exato entre janelas causais passadas e alvos futuros sem sobreposição.",
+        "Normalização z-score ajustada exclusivamente em `X_train` com proteção `eps`.",
+        "Validações completas de shape, horizonte e valores não finitos."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "O número de janelas válidas é `B = N - window_size - horizon + 1`; cada janela `i` usa `series[i : i + window_size]`."
+        },
+        {
+          "level": 2,
+          "text": "Calcule `mean = X_train.mean(dim=(0, 1))` e `std = X_train.std(dim=(0, 1), unbiased=False)` apenas no treino."
+        },
+        {
+          "level": 3,
+          "text": "Faça broadcasting com `.view(1, 1, -1)` após `scale = torch.clamp(std, min=eps)`."
+        }
+      ],
+      "reference_solution": "\"\"\"Construção de janelas causais 3D (B, T, F) e normalização z-score sem leakage.\"\"\"\n\nimport math\n\nimport torch\n\n\ndef create_causal_windows(\n    series: torch.Tensor,\n    targets: torch.Tensor,\n    window_size: int,\n    horizon: int = 1,\n) -> tuple[torch.Tensor, torch.Tensor]:\n    \"\"\"Cria tensor 3D (B, T, F) de janelas deslizantes causais e alvos alinhados ao horizonte.\"\"\"\n    if not isinstance(series, torch.Tensor) or not isinstance(targets, torch.Tensor):\n        raise ValueError(\"series e targets devem ser torch.Tensor.\")\n    if series.ndim != 2 or series.shape[0] < 2 or series.shape[1] < 1:\n        raise ValueError(\"series deve ter formato 2D (N, F) com N >= 2 e F >= 1.\")\n    if targets.ndim not in (1, 2) or targets.shape[0] != series.shape[0]:\n        raise ValueError(\"targets deve ter formato (N,) ou (N, D) com mesmo N de series.\")\n    if targets.ndim == 2 and targets.shape[1] < 1:\n        raise ValueError(\"targets 2D deve ter pelo menos 1 coluna.\")\n    if not torch.isfinite(series).all() or not torch.isfinite(targets).all():\n        raise ValueError(\"series e targets devem conter apenas valores finitos.\")\n    if isinstance(window_size, bool) or not isinstance(window_size, int) or window_size < 1:\n        raise ValueError(\"window_size deve ser inteiro >= 1.\")\n    if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:\n        raise ValueError(\"horizon deve ser inteiro >= 1.\")\n\n    n_steps = series.shape[0]\n    if n_steps < window_size + horizon:\n        raise ValueError(\"Comprimento da série insuficiente para window_size + horizon.\")\n\n    s_f = series.to(dtype=torch.float32)\n    t_f = targets.to(dtype=torch.float32)\n\n    n_windows = n_steps - window_size - horizon + 1\n    x_list = [s_f[i : i + window_size] for i in range(n_windows)]\n    y_idx = [i + window_size - 1 + horizon for i in range(n_windows)]\n\n    X = torch.stack(x_list, dim=0)\n    y = t_f[y_idx].clone()\n    return X, y\n\n\ndef _validate_3d(t: torch.Tensor, name: str) -> torch.Tensor:\n    if not isinstance(t, torch.Tensor) or t.ndim != 3:\n        raise ValueError(f\"{name} deve ser um tensor 3D (B, T, F).\")\n    if t.shape[0] < 1 or t.shape[1] < 1 or t.shape[2] < 1:\n        raise ValueError(f\"{name} deve possuir todas as dimensões >= 1.\")\n    if not torch.isfinite(t).all():\n        raise ValueError(f\"{name} deve conter apenas valores finitos.\")\n    return t.to(dtype=torch.float32)\n\n\ndef fit_transform_zscore_3d(\n    X_train: torch.Tensor,\n    X_eval: torch.Tensor | None = None,\n    eps: float = 1e-6,\n) -> dict[str, torch.Tensor | None]:\n    \"\"\"Ajusta média e desvio-padrão por feature apenas em X_train e normaliza treino/avaliação.\"\"\"\n    if isinstance(eps, bool) or not isinstance(eps, (int, float)) or not math.isfinite(float(eps)) or float(eps) <= 0.0:\n        raise ValueError(\"eps deve ser finito e > 0.\")\n\n    x_tr = _validate_3d(X_train, \"X_train\")\n    mean = x_tr.mean(dim=(0, 1))\n    std = x_tr.std(dim=(0, 1), unbiased=False)\n    scale = torch.clamp(std, min=float(eps))\n\n    mean_bc = mean.view(1, 1, -1)\n    scale_bc = scale.view(1, 1, -1)\n    x_tr_norm = (x_tr - mean_bc) / scale_bc\n\n    x_ev_norm: torch.Tensor | None = None\n    if X_eval is not None:\n        x_ev = _validate_3d(X_eval, \"X_eval\")\n        if x_ev.shape[2] != x_tr.shape[2]:\n            raise ValueError(\"X_eval deve possuir o mesmo número de features F de X_train.\")\n        x_ev_norm = (x_ev - mean_bc) / scale_bc\n\n    return {\n        \"X_train_norm\": x_tr_norm,\n        \"X_eval_norm\": x_ev_norm,\n        \"mean\": mean,\n        \"scale\": scale,\n    }\n",
+      "solution_explanation": "Indexar o alvo em `i + window_size - 1 + horizon` garante que toda a janela `[i, i + window_size - 1]` seja estritamente anterior ao instante previsto. A redução em `dim=(0, 1)` calcula um par `(mean, scale)` por atributo sem vazar estatísticas de `X_eval`.",
+      "timeout_seconds": 15,
+      "memory_limit_mb": 768
+    },
+    {
+      "id": "m06-ex03",
+      "module_id": "mod-06-deep-learning",
+      "order": 3,
+      "title": "Arquitetura ChannelMLP (Linear + LayerNorm + GELU + Dropout) e Contagem de Parâmetros",
+      "statement": "Para mapear vetores de atributos de canal (SINR, CQI, BLER, carga PRB) para qualidade de enlace ou embeddings latentes, arquiteturas modernas combinam `Linear`, `LayerNorm`, ativação suave `GELU` e regularização `Dropout`.\n\nImplemente:\n\n1. `class ChannelMLP(nn.Module)`:\n   - `__init__(self, in_features: int, hidden_dims: Sequence[int], out_features: int, dropout: float = 0.1, use_layernorm: bool = True)`:\n     - Para cada largura $h$ em `hidden_dims`, empilha `nn.Linear(prev_dim, h)`, `nn.LayerNorm(h)` (apenas quando `use_layernorm=True`), `nn.GELU()` e `nn.Dropout(p=dropout)`.\n     - Finaliza com uma camada de projeção linear `nn.Linear(hidden_dims[-1], out_features)` (sem ativação, norm ou dropout após a saída).\n   - `forward(self, x: torch.Tensor) -> torch.Tensor`: aceita tensores 2D `(B, in_features)` ou 3D `(B, T, in_features)` e devolve respectivamente `(B, out_features)` ou `(B, T, out_features)`.\n\n2. `count_trainable_parameters(model: nn.Module) -> dict[str, int]`:\n   - Retorna `{\"total_params\": int, \"trainable_params\": int, \"frozen_params\": int}` contando `p.numel()` de acordo com `p.requires_grad`.",
+      "context": "Ao contrário de `BatchNorm1d`, `LayerNorm` normaliza ao longo da dimensão de atributos de cada amostra individualmente, funcionando de modo idêntico em lotes pequenos ou sequências 3D `(B, T, F)`.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "mlp_activations",
+        "regularization_training_loops"
+      ],
+      "requirements": [
+        "Suportar entradas 2D `(B, F)` e 3D `(B, T, F)` mantendo exatamente as dimensões iniciais e substituindo `F` por `out_features`.",
+        "Não aplicar `LayerNorm`, `GELU` ou `Dropout` após a camada linear final de saída.",
+        "Calcular exatamente a contagem de parâmetros treináveis vs. congelados quando pesos tiverem `requires_grad = False`.",
+        "Validar `in_features >= 1`, `out_features >= 1`, `hidden_dims` não vazio, `0.0 <= dropout < 1.0` e formato de `x`."
+      ],
+      "starter_code": "\"\"\"Arquitetura ChannelMLP (Linear + LayerNorm + GELU + Dropout) e contagem de parâmetros.\"\"\"\n\nfrom collections.abc import Sequence\n\nimport torch\nimport torch.nn as nn\n\n\nclass ChannelMLP(nn.Module):\n    \"\"\"MLP tabular/por-passo com blocos Linear -> LayerNorm (opcional) -> GELU -> Dropout.\"\"\"\n\n    def __init__(\n        self,\n        in_features: int,\n        hidden_dims: Sequence[int],\n        out_features: int,\n        dropout: float = 0.1,\n        use_layernorm: bool = True,\n    ) -> None:\n        super().__init__()\n        raise NotImplementedError(\"Implemente ChannelMLP.__init__\")\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        raise NotImplementedError(\"Implemente ChannelMLP.forward\")\n\n\ndef count_trainable_parameters(model: nn.Module) -> dict[str, int]:\n    \"\"\"Conta parâmetros totais, treináveis e congelados de um nn.Module.\"\"\"\n    raise NotImplementedError(\"Implemente count_trainable_parameters\")\n",
+      "examples": [
+        {
+          "input": "ChannelMLP(in_features=6, hidden_dims=[32, 16], out_features=2, use_layernorm=True)",
+          "output": "total_params=882, trainable_params=882, frozen_params=0",
+          "explanation": "(6*32+32) + (2*32) + (32*16+16) + (2*16) + (16*2+2) = 224 + 64 + 528 + 32 + 34 = 882."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Formas 2D/3D e presença dos submódulos Linear, LayerNorm, GELU e Dropout",
+          "test_code": "import torch\nimport torch.nn as nn\ntorch.manual_seed(42)\nmlp = ChannelMLP(in_features=8, hidden_dims=[16, 8], out_features=3, dropout=0.1, use_layernorm=True)\nmods = list(mlp.modules())\nassert sum(isinstance(m, nn.Linear) for m in mods) == 3\nassert sum(isinstance(m, nn.LayerNorm) for m in mods) == 2\nassert sum(isinstance(m, nn.GELU) for m in mods) == 2\nassert sum(isinstance(m, nn.Dropout) for m in mods) == 2\ny2 = mlp(torch.randn(10, 8))\ny3 = mlp(torch.randn(4, 12, 8))\nassert y2.shape == (10, 3) and y3.shape == (4, 12, 3)",
+          "hint_on_fail": "Empilhe Linear -> LayerNorm -> GELU -> Dropout para cada hidden_dim e finalize com Linear(..., out_features)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Contagem analítica de parâmetros treináveis e congelamento parcial",
+          "test_code": "import torch.nn as nn\nmlp = ChannelMLP(in_features=6, hidden_dims=[32, 16], out_features=2, use_layernorm=True)\nc1 = count_trainable_parameters(mlp)\nassert c1 == {'total_params': 882, 'trainable_params': 882, 'frozen_params': 0}\nfirst_linear = next(m for m in mlp.modules() if isinstance(m, nn.Linear))\nfor p in first_linear.parameters():\n    p.requires_grad = False\nc2 = count_trainable_parameters(mlp)\nassert c2 == {'total_params': 882, 'trainable_params': 658, 'frozen_params': 224}",
+          "hint_on_fail": "Some p.numel() sobre model.parameters() separando p.requires_grad True e False."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Determinismo em eval() vs. estocasticidade de Dropout em train()",
+          "test_code": "import torch\ntorch.manual_seed(42)\nmlp = ChannelMLP(in_features=6, hidden_dims=[24], out_features=2, dropout=0.5)\nx = torch.randn(8, 6)\nmlp.eval()\nassert torch.equal(mlp(x), mlp(x))\nmlp.train()\nassert not torch.equal(mlp(x), mlp(x))",
+          "hint_on_fail": "Garanta que nn.Dropout faça parte da arquitetura sequencial sem interferir no modo eval()."
+        },
+        {
+          "id": "hid-02",
+          "name": "Fluxo de gradientes até a primeira camada e opção use_layernorm=False",
+          "test_code": "import torch\nimport torch.nn as nn\ntorch.manual_seed(42)\nmlp = ChannelMLP(in_features=4, hidden_dims=[12, 8], out_features=1, dropout=0.0, use_layernorm=False)\nassert sum(isinstance(m, nn.LayerNorm) for m in mlp.modules()) == 0\ncounts = count_trainable_parameters(mlp)\nassert counts['total_params'] == (4*12+12) + (12*8+8) + (8*1+1)\nx = torch.randn(5, 4)\nmlp(x).sum().backward()\nfirst_lin = next(m for m in mlp.modules() if isinstance(m, nn.Linear))\nassert first_lin.weight.grad is not None and torch.abs(first_lin.weight.grad).sum() > 0",
+          "hint_on_fail": "Quando use_layernorm=False, omita apenas as camadas nn.LayerNorm mantendo Linear, GELU e Dropout."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações defensivas de hiperparâmetros e tensores",
+          "test_code": "import torch\nfor fn in [\n    lambda: ChannelMLP(0, [8], 1),\n    lambda: ChannelMLP(4, [], 1),\n    lambda: ChannelMLP(4, [8, 0], 1),\n    lambda: ChannelMLP(4, [8], 0),\n    lambda: ChannelMLP(4, [8], 1, dropout=1.0),\n    lambda: ChannelMLP(4, [8], 1, dropout=-0.1),\n    lambda: count_trainable_parameters('nao_modulo'),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass\nmlp = ChannelMLP(4, [8], 2)\nfor bad_x in [torch.ones(4), torch.ones(2, 5), torch.tensor([[1.0, 2.0, 3.0, float('nan')]])]:\n    try:\n        mlp(bad_x)\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide dimensões de entrada, hidden_dims não vazio e 0.0 <= dropout < 1.0."
+        }
+      ],
+      "evaluation_criteria": [
+        "Construção limpa de `nn.Sequential` com blocos `Linear -> LayerNorm -> GELU -> Dropout`.",
+        "Compatibilidade com tensores 2D `(B, F)` e 3D `(B, T, F)`.",
+        "Contagem exata de parâmetros totais, treináveis e congelados."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Construa uma lista `layers = []` em um laço sobre `hidden_dims`, mantendo `prev_dim` atualizado e encerrando com `nn.Linear(prev_dim, out_features)`."
+        },
+        {
+          "level": 2,
+          "text": "Tanto `nn.Linear` quanto `nn.LayerNorm` atuam sobre a última dimensão, então `self.net(x)` funciona nativamente para 2D e 3D."
+        },
+        {
+          "level": 3,
+          "text": "Em `count_trainable_parameters`, some `p.numel()` para todos os parâmetros e separadamente para `if p.requires_grad`."
+        }
+      ],
+      "reference_solution": "\"\"\"Arquitetura ChannelMLP (Linear + LayerNorm + GELU + Dropout) e contagem de parâmetros.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\n\nimport torch\nimport torch.nn as nn\n\n\nclass ChannelMLP(nn.Module):\n    \"\"\"MLP tabular/por-passo com blocos Linear -> LayerNorm (opcional) -> GELU -> Dropout.\"\"\"\n\n    def __init__(\n        self,\n        in_features: int,\n        hidden_dims: Sequence[int],\n        out_features: int,\n        dropout: float = 0.1,\n        use_layernorm: bool = True,\n    ) -> None:\n        super().__init__()\n        if isinstance(in_features, bool) or not isinstance(in_features, int) or in_features < 1:\n            raise ValueError(\"in_features deve ser inteiro >= 1.\")\n        if isinstance(out_features, bool) or not isinstance(out_features, int) or out_features < 1:\n            raise ValueError(\"out_features deve ser inteiro >= 1.\")\n        if isinstance(hidden_dims, (str, bytes)) or not isinstance(hidden_dims, Sequence) or len(hidden_dims) == 0:\n            raise ValueError(\"hidden_dims deve ser sequência não vazia de inteiros >= 1.\")\n        clean_hidden: list[int] = []\n        for h in hidden_dims:\n            if isinstance(h, bool) or not isinstance(h, int) or h < 1:\n                raise ValueError(f\"Dimensão oculta inválida: {h!r}.\")\n            clean_hidden.append(h)\n        if (\n            isinstance(dropout, bool)\n            or not isinstance(dropout, (int, float))\n            or not math.isfinite(float(dropout))\n            or not (0.0 <= float(dropout) < 1.0)\n        ):\n            raise ValueError(\"dropout deve ser finito e estar em [0.0, 1.0).\")\n        if not isinstance(use_layernorm, bool):\n            raise ValueError(\"use_layernorm deve ser bool.\")\n\n        self.in_features = in_features\n        self.hidden_dims = tuple(clean_hidden)\n        self.out_features = out_features\n        self.dropout_p = float(dropout)\n        self.use_layernorm = use_layernorm\n\n        layers: list[nn.Module] = []\n        prev_dim = in_features\n        for h_dim in clean_hidden:\n            layers.append(nn.Linear(prev_dim, h_dim))\n            if use_layernorm:\n                layers.append(nn.LayerNorm(h_dim))\n            layers.append(nn.GELU())\n            layers.append(nn.Dropout(p=self.dropout_p))\n            prev_dim = h_dim\n        layers.append(nn.Linear(prev_dim, out_features))\n        self.net = nn.Sequential(*layers)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        if not isinstance(x, torch.Tensor):\n            raise ValueError(\"x deve ser um torch.Tensor.\")\n        if x.ndim not in (2, 3) or x.shape[-1] != self.in_features:\n            raise ValueError(\n                f\"Esperado tensor 2D ou 3D com última dimensão {self.in_features}, recebido {tuple(x.shape)}.\"\n            )\n        if not torch.isfinite(x).all():\n            raise ValueError(\"x deve conter apenas valores finitos.\")\n        return self.net(x)\n\n\ndef count_trainable_parameters(model: nn.Module) -> dict[str, int]:\n    \"\"\"Conta parâmetros totais, treináveis e congelados de um nn.Module.\"\"\"\n    if not isinstance(model, nn.Module):\n        raise ValueError(\"model deve ser uma instância de torch.nn.Module.\")\n    total = int(sum(p.numel() for p in model.parameters()))\n    trainable = int(sum(p.numel() for p in model.parameters() if p.requires_grad))\n    return {\n        \"total_params\": total,\n        \"trainable_params\": trainable,\n        \"frozen_params\": total - trainable,\n    }\n",
+      "solution_explanation": "Ao posicionar `LayerNorm` antes da ativação não linear `GELU` e do `Dropout`, a arquitetura estabiliza a variância das ativações ao longo dos atributos em cada amostra, suportando tanto lotes tabulares `(B, F)` quanto sequências temporais `(B, T, F)`.",
+      "timeout_seconds": 15,
+      "memory_limit_mb": 768
+    },
+    {
+      "id": "m06-ex04",
+      "module_id": "mod-06-deep-learning",
+      "order": 4,
+      "title": "Passo de Otimização Seguro com AdamW, Huber/MSE e Gradient Clipping",
+      "statement": "O ciclo canônico de atualização em PyTorch exige zerar gradientes acumulados, retropropagar a perda, limitar a norma global dos gradientes (`clip_grad_norm_`) contra explosões causadas por outliers e aplicar o passo de `AdamW` com decaimento de pesos desacoplado.\n\nImplemente duas funções:\n\n1. `train_step(model, optimizer, loss_fn, x_batch, y_batch, max_grad_norm=1.0) -> dict[str, float]`:\n   - Valida entradas (`max_grad_norm > 0`, batches compatíveis e finitos).\n   - Coloca `model.train()`, executa `optimizer.zero_grad(set_to_none=True)`, calcula `preds = model(x_batch)` e `loss = loss_fn(preds, y_batch)`, chama `loss.backward()`, aplica `torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=max_grad_norm)`, mede a norma L2 pós-clipping e executa `optimizer.step()`.\n   - Retorna `{\"loss\": float, \"grad_norm_before_clip\": float, \"grad_norm_after_clip\": float}`.\n\n2. `run_adamw_training(model, x_train, y_train, steps=40, lr=1e-2, weight_decay=1e-4, max_grad_norm=1.0, loss_type=\"huber\") -> dict[str, Any]`:\n   - Aceita `loss_type in {\"mse\", \"huber\"}` (`nn.MSELoss()` ou `nn.HuberLoss(delta=1.0)`), instancia `torch.optim.AdamW`, mede `initial_loss` em modo `eval()`, executa `steps` chamadas a `train_step`, e mede `final_loss` em `eval()`.\n   - Retorna `{\"loss_history\", \"grad_norms_before_clip\", \"grad_norms_after_clip\", \"initial_loss\", \"final_loss\"}`.",
+      "context": "Em telemetria real de rede, picos anômalos de latência geram gradientes grandes; combinar `HuberLoss` com `clip_grad_norm_` e `AdamW` mantém a otimização suave e estável.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "loss_functions_optimizers",
+        "pytorch_tensors_autograd",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "`train_step` deve chamar `optimizer.zero_grad(set_to_none=True)` antes de `loss.backward()`.",
+        "`grad_norm_after_clip` deve respeitar `<= max_grad_norm + 1e-5` mesmo sob gradientes inicialmente gigantes.",
+        "`run_adamw_training` deve reduzir significativamente a perda entre `initial_loss` e `final_loss`.",
+        "Avaliar `initial_loss` e `final_loss` sob `model.eval()` e `torch.no_grad()`."
+      ],
+      "starter_code": "\"\"\"Passo completo de otimização AdamW com gradient clipping e Huber/MSE.\"\"\"\n\nfrom collections.abc import Callable\nfrom typing import Any\n\nimport torch\nimport torch.nn as nn\n\n\ndef train_step(\n    model: nn.Module,\n    optimizer: torch.optim.Optimizer,\n    loss_fn: Callable[[torch.Tensor, torch.Tensor], torch.Tensor],\n    x_batch: torch.Tensor,\n    y_batch: torch.Tensor,\n    max_grad_norm: float = 1.0,\n) -> dict[str, float]:\n    \"\"\"Executa zero_grad -> forward -> loss -> backward -> clip_grad_norm_ -> step.\"\"\"\n    raise NotImplementedError(\"Implemente train_step\")\n\n\ndef run_adamw_training(\n    model: nn.Module,\n    x_train: torch.Tensor,\n    y_train: torch.Tensor,\n    steps: int = 40,\n    lr: float = 1e-2,\n    weight_decay: float = 1e-4,\n    max_grad_norm: float = 1.0,\n    loss_type: str = \"huber\",\n) -> dict[str, Any]:\n    \"\"\"Executa múltiplos passos de otimização com AdamW e verifica convergência.\"\"\"\n    raise NotImplementedError(\"Implemente run_adamw_training\")\n",
+      "examples": [
+        {
+          "input": "y_batch gigante (=1e4), max_grad_norm=0.5",
+          "output": "grad_norm_before_clip >> 0.5, grad_norm_after_clip <= 0.5",
+          "explanation": "clip_grad_norm_ reescala o vetor global de gradientes para norma L2 máxima de 0.5."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Limitador de norma global e atualização efetiva dos parâmetros",
+          "test_code": "import torch\nimport torch.nn as nn\ntorch.manual_seed(42)\nmodel = nn.Sequential(nn.Linear(3, 8), nn.GELU(), nn.Linear(8, 1))\nw_before = model[0].weight.detach().clone()\nopt = torch.optim.AdamW(model.parameters(), lr=1e-2)\nx = torch.ones(4, 3)\ny = torch.full((4, 1), 1e4)\nrep = train_step(model, opt, nn.MSELoss(), x, y, max_grad_norm=0.5)\nassert rep['grad_norm_before_clip'] > 10.0\nassert rep['grad_norm_after_clip'] <= 0.5 + 1e-5\nassert not torch.equal(w_before, model[0].weight.detach())",
+          "hint_on_fail": "Chame clip_grad_norm_ após backward() e antes de optimizer.step(), e recalcule a norma L2 após o corte."
+        },
+        {
+          "id": "pub-02",
+          "name": "Convergência de run_adamw_training em regressão não linear sintética",
+          "test_code": "import torch\nimport torch.nn as nn\ntorch.manual_seed(42)\nx = torch.linspace(-2.0, 2.0, 64).unsqueeze(1)\ny = 2.0 * x + torch.sin(2.0 * x)\nmodel = nn.Sequential(nn.Linear(1, 24), nn.GELU(), nn.Linear(24, 1))\nres = run_adamw_training(model, x, y, steps=60, lr=0.05, max_grad_norm=1.0, loss_type='huber')\nassert len(res['loss_history']) == 60\nassert res['final_loss'] < 0.15 * res['initial_loss']\nassert max(res['grad_norms_after_clip']) <= 1.0 + 1e-5",
+          "hint_on_fail": "Verifique o loop de steps chamando train_step e AdamW com lr e weight_decay passados."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Ausência de acúmulo residual de gradientes entre chamadas consecutivas",
+          "test_code": "import torch\nimport torch.nn as nn\ntorch.manual_seed(7)\nm1 = nn.Linear(2, 1)\nm2 = nn.Linear(2, 1)\nm2.load_state_dict(m1.state_dict())\nopt1 = torch.optim.AdamW(m1.parameters(), lr=1e-2)\nopt2 = torch.optim.AdamW(m2.parameters(), lr=1e-2)\n_ = train_step(m1, opt1, nn.MSELoss(), torch.ones(2, 2), torch.full((2, 1), 1e3), max_grad_norm=1000.0)\nr1 = train_step(m1, opt1, nn.MSELoss(), torch.zeros(2, 2), torch.zeros(2, 1), max_grad_norm=100.0)\nr2 = train_step(m2, opt2, nn.MSELoss(), torch.zeros(2, 2), torch.zeros(2, 1), max_grad_norm=100.0)\nassert r1['grad_norm_before_clip'] < 5.0 and r2['grad_norm_before_clip'] < 5.0",
+          "hint_on_fail": "Chamar optimizer.zero_grad(set_to_none=True) no início de train_step limpa gradientes do passo anterior."
+        },
+        {
+          "id": "hid-02",
+          "name": "Suporte a loss_type='mse' e robustez superior de 'huber' sob outlier",
+          "test_code": "import torch\nimport torch.nn as nn\ntorch.manual_seed(42)\nx = torch.linspace(-1.0, 1.0, 32).unsqueeze(1)\ny = 3.0 * x + 1.0\ny_out = y.clone(); y_out[0] = 80.0\nm_mse = nn.Linear(1, 1); m_hub = nn.Linear(1, 1)\nm_hub.load_state_dict(m_mse.state_dict())\nr_mse = run_adamw_training(m_mse, x, y, steps=80, lr=0.1, loss_type='mse')\nr_hub = run_adamw_training(m_hub, x, y_out, steps=80, lr=0.1, max_grad_norm=1.0, loss_type='huber')\nassert r_mse['final_loss'] < 1e-2\nassert r_hub['final_loss'] < r_hub['initial_loss']",
+          "hint_on_fail": "Mapeie 'mse' -> nn.MSELoss() e 'huber' -> nn.HuberLoss(delta=1.0)."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações defensivas de parâmetros, NaNs e tipos",
+          "test_code": "import torch\nimport torch.nn as nn\nm = nn.Linear(2, 1)\nopt = torch.optim.AdamW(m.parameters())\nfor fn in [\n    lambda: train_step(m, opt, nn.MSELoss(), torch.ones(2, 2), torch.ones(2, 1), max_grad_norm=0.0),\n    lambda: train_step(m, opt, nn.MSELoss(), torch.ones(3, 2), torch.ones(2, 1)),\n    lambda: train_step(m, opt, nn.MSELoss(), torch.tensor([[1.0, float('nan')]]), torch.ones(1, 1)),\n    lambda: run_adamw_training(m, torch.ones(4, 2), torch.ones(4, 1), steps=0),\n    lambda: run_adamw_training(m, torch.ones(4, 2), torch.ones(4, 1), lr=-1e-3),\n    lambda: run_adamw_training(m, torch.ones(4, 2), torch.ones(4, 1), weight_decay=-0.1),\n    lambda: run_adamw_training(m, torch.ones(4, 2), torch.ones(4, 1), loss_type='l1'),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide max_grad_norm > 0, steps >= 1, lr > 0, weight_decay >= 0, loss_type e finitude."
+        }
+      ],
+      "evaluation_criteria": [
+        "Ordem rigorosa do passo de treinamento PyTorch (`zero_grad`, `forward`, `backward`, `clip_grad_norm_`, `step`).",
+        "Garantia de norma pós-clipping limitada por `max_grad_norm`.",
+        "Convergência estável e reproduzível com `AdamW`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Lembre-se de que `torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm)` modifica os `.grad` in-place e retorna a norma TOTAL ANTES do corte."
+        },
+        {
+          "level": 2,
+          "text": "Para obter `grad_norm_after_clip`, calcule a raiz da soma dos quadrados de `p.grad` após chamar `clip_grad_norm_`."
+        },
+        {
+          "level": 3,
+          "text": "Em `run_adamw_training`, meça `initial_loss` e `final_loss` dentro de `model.eval()` e `with torch.no_grad():`."
+        }
+      ],
+      "reference_solution": "\"\"\"Passo completo de otimização AdamW com gradient clipping e Huber/MSE.\"\"\"\n\nfrom collections.abc import Callable\nimport math\nfrom typing import Any\n\nimport torch\nimport torch.nn as nn\n\n\ndef _compute_grad_l2_norm(model: nn.Module) -> float:\n    grads = [p.grad.detach() for p in model.parameters() if p.grad is not None]\n    if not grads:\n        return 0.0\n    sq_sum = sum(float(torch.sum(g * g).item()) for g in grads)\n    return math.sqrt(sq_sum)\n\n\ndef _validate_positive_float(val: float, name: str, allow_zero: bool = False) -> float:\n    if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)):\n        raise ValueError(f\"{name} deve ser número finito.\")\n    fval = float(val)\n    if allow_zero:\n        if fval < 0.0:\n            raise ValueError(f\"{name} deve ser >= 0.\")\n    elif fval <= 0.0:\n        raise ValueError(f\"{name} deve ser > 0.\")\n    return fval\n\n\ndef train_step(\n    model: nn.Module,\n    optimizer: torch.optim.Optimizer,\n    loss_fn: Callable[[torch.Tensor, torch.Tensor], torch.Tensor],\n    x_batch: torch.Tensor,\n    y_batch: torch.Tensor,\n    max_grad_norm: float = 1.0,\n) -> dict[str, float]:\n    \"\"\"Executa zero_grad -> forward -> loss -> backward -> clip_grad_norm_ -> step.\"\"\"\n    if not isinstance(model, nn.Module):\n        raise ValueError(\"model deve ser nn.Module.\")\n    if not isinstance(optimizer, torch.optim.Optimizer):\n        raise ValueError(\"optimizer deve ser torch.optim.Optimizer.\")\n    if not callable(loss_fn):\n        raise ValueError(\"loss_fn deve ser chamável.\")\n    max_norm_f = _validate_positive_float(max_grad_norm, \"max_grad_norm\", allow_zero=False)\n\n    if not isinstance(x_batch, torch.Tensor) or not isinstance(y_batch, torch.Tensor):\n        raise ValueError(\"x_batch e y_batch devem ser torch.Tensor.\")\n    if x_batch.ndim < 1 or y_batch.ndim < 1 or x_batch.shape[0] == 0 or x_batch.shape[0] != y_batch.shape[0]:\n        raise ValueError(\"x_batch e y_batch devem possuir mesma dimensão de batch >= 1.\")\n    if not torch.isfinite(x_batch).all() or not torch.isfinite(y_batch).all():\n        raise ValueError(\"x_batch e y_batch devem conter apenas valores finitos.\")\n\n    model.train()\n    optimizer.zero_grad(set_to_none=True)\n    preds = model(x_batch)\n    loss = loss_fn(preds, y_batch)\n    if not torch.isfinite(loss):\n        raise ValueError(\"Perda não finita detectada durante train_step.\")\n\n    loss.backward()\n    raw_norm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=max_norm_f).item())\n    clipped_norm = _compute_grad_l2_norm(model)\n    optimizer.step()\n\n    return {\n        \"loss\": float(loss.detach().item()),\n        \"grad_norm_before_clip\": raw_norm,\n        \"grad_norm_after_clip\": clipped_norm,\n    }\n\n\ndef run_adamw_training(\n    model: nn.Module,\n    x_train: torch.Tensor,\n    y_train: torch.Tensor,\n    steps: int = 40,\n    lr: float = 1e-2,\n    weight_decay: float = 1e-4,\n    max_grad_norm: float = 1.0,\n    loss_type: str = \"huber\",\n) -> dict[str, Any]:\n    \"\"\"Executa múltiplos passos de otimização com AdamW e verifica convergência.\"\"\"\n    if not isinstance(model, nn.Module):\n        raise ValueError(\"model deve ser nn.Module.\")\n    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:\n        raise ValueError(\"steps deve ser inteiro >= 1.\")\n    lr_f = _validate_positive_float(lr, \"lr\", allow_zero=False)\n    wd_f = _validate_positive_float(weight_decay, \"weight_decay\", allow_zero=True)\n    max_norm_f = _validate_positive_float(max_grad_norm, \"max_grad_norm\", allow_zero=False)\n    if loss_type not in {\"mse\", \"huber\"}:\n        raise ValueError(\"loss_type deve ser 'mse' ou 'huber'.\")\n\n    if not isinstance(x_train, torch.Tensor) or not isinstance(y_train, torch.Tensor):\n        raise ValueError(\"x_train e y_train devem ser torch.Tensor.\")\n    if x_train.shape[0] < 1 or x_train.shape[0] != y_train.shape[0]:\n        raise ValueError(\"x_train e y_train devem ter mesmo tamanho de batch >= 1.\")\n    if not torch.isfinite(x_train).all() or not torch.isfinite(y_train).all():\n        raise ValueError(\"x_train e y_train devem ser finitos.\")\n\n    loss_fn: nn.Module = nn.MSELoss() if loss_type == \"mse\" else nn.HuberLoss(delta=1.0)\n    optimizer = torch.optim.AdamW(model.parameters(), lr=lr_f, weight_decay=wd_f)\n\n    model.eval()\n    with torch.no_grad():\n        initial_loss = float(loss_fn(model(x_train), y_train).item())\n\n    loss_history: list[float] = []\n    norms_before: list[float] = []\n    norms_after: list[float] = []\n\n    for _ in range(steps):\n        step_rep = train_step(\n            model=model,\n            optimizer=optimizer,\n            loss_fn=loss_fn,\n            x_batch=x_train,\n            y_batch=y_train,\n            max_grad_norm=max_norm_f,\n        )\n        loss_history.append(step_rep[\"loss\"])\n        norms_before.append(step_rep[\"grad_norm_before_clip\"])\n        norms_after.append(step_rep[\"grad_norm_after_clip\"])\n\n    model.eval()\n    with torch.no_grad():\n        final_loss = float(loss_fn(model(x_train), y_train).item())\n\n    return {\n        \"loss_history\": loss_history,\n        \"grad_norms_before_clip\": norms_before,\n        \"grad_norms_after_clip\": norms_after,\n        \"initial_loss\": initial_loss,\n        \"final_loss\": final_loss,\n    }\n",
+      "solution_explanation": "`clip_grad_norm_` retorna a norma L2 original dos gradientes antes de reescalá-los. Medir a norma antes e depois confirma o funcionamento do corte, enquanto `zero_grad(set_to_none=True)` evita contaminação entre passos.",
+      "timeout_seconds": 15,
+      "memory_limit_mb": 768
+    },
+    {
+      "id": "m06-ex05",
+      "module_id": "mod-06-deep-learning",
+      "order": 5,
+      "title": "Convolução Temporal Causal Dilatada 1D (CausalDilatedConv1d)",
+      "statement": "O `nn.Conv1d(..., padding=p)` padrão do PyTorch adiciona zeros simetricamente à esquerda e à direita, vazando amostras futuras $x_{t+1}, x_{t+2}, \\dots$ para a saída no instante $t$. Para garantir causalidade estrita em séries 5G com kernel $K$ e dilatação $d$, aplicamos `padding` exclusivamente à esquerda de tamanho:\n\n$$p_{\\text{esq}} = (K - 1) \\cdot d$$\n\ne mantemos `padding=0` na convolução, garantindo $(x *_{d} w)[t] = \\sum_{k=0}^{K-1} x[t - d \\cdot k]\\, w[K-1-k]$ sem qualquer dependência para $t' > t$.\n\nImplemente duas classes no formato padrão de convolução PyTorch `(B, C, T)`:\n\n1. `class CausalDilatedConv1d(nn.Module)`:\n   - `__init__(self, in_channels: int, out_channels: int, kernel_size: int, dilation: int = 1, bias: bool = True)`\n   - Armazena `self.left_padding = (kernel_size - 1) * dilation` e `self.conv = nn.Conv1d(..., padding=0)`.\n   - Em `forward(x)`, aplica `F.pad(x, (self.left_padding, 0))` antes de `self.conv`, preservando comprimento temporal `T`.\n\n2. `class CausalTCNStack(nn.Module)`:\n   - `__init__(self, in_channels: int, hidden_channels: int, out_channels: int, num_layers: int = 3, kernel_size: int = 3)`\n   - Empilha `num_layers` blocos residuais com dilatação $d_i = 2^i$ ($i = 0, \\dots, L-1$), onde cada bloco calcula `GELU(CausalDilatedConv1d(x)) + skip(x)` (`skip` é `Identity` quando `in_c == out_c` ou convolução causal `1x1`), finalizado por `nn.Conv1d(hidden_channels, out_channels, kernel_size=1)`.\n   - Expõe o atributo `self.receptive_field = 1 + sum((kernel_size - 1) * (2 ** i) for i in range(num_layers))`.",
+      "context": "Redes Convolucionais Temporais Causais (TCNs) expandem exponencialmente o campo receptivo histórico mantendo paralelismo total no treinamento e garantia matemática de zero vazamento do futuro.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "conv1d_temporal",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "Preservar o comprimento temporal exato: entrada `(B, C_in, T)` produz saída `(B, C_out, T)`.",
+        "Perturbar `x[:, :, t > T0]` nunca pode alterar nenhum valor de `y[:, :, :T0 + 1]` (invariância estrita ao futuro).",
+        "Perturbar `x[:, :, T0]` deve propagar apenas para `y[:, :, T0 : T0 + receptive_field]`.",
+        "Calcular `receptive_field` exatamente e validar entradas não finitas ou dimensões incorretas."
+      ],
+      "starter_code": "\"\"\"Convoluções temporais causais dilatadas 1D com padding exclusivamente à esquerda.\"\"\"\n\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n\nclass CausalDilatedConv1d(nn.Module):\n    \"\"\"Camada Conv1d estritamente causal via padding unilateral à esquerda.\"\"\"\n\n    def __init__(\n        self,\n        in_channels: int,\n        out_channels: int,\n        kernel_size: int,\n        dilation: int = 1,\n        bias: bool = True,\n    ) -> None:\n        super().__init__()\n        raise NotImplementedError(\"Implemente CausalDilatedConv1d.__init__\")\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        raise NotImplementedError(\"Implemente CausalDilatedConv1d.forward\")\n\n\nclass CausalTCNStack(nn.Module):\n    \"\"\"Pilha TCN residual com dilatações exponenciais d = 2^i e causalidade estrita.\"\"\"\n\n    def __init__(\n        self,\n        in_channels: int,\n        hidden_channels: int,\n        out_channels: int,\n        num_layers: int = 3,\n        kernel_size: int = 3,\n    ) -> None:\n        super().__init__()\n        raise NotImplementedError(\"Implemente CausalTCNStack.__init__\")\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        raise NotImplementedError(\"Implemente CausalTCNStack.forward\")\n",
+      "examples": [
+        {
+          "input": "CausalDilatedConv1d(1, 1, kernel_size=3, dilation=2) em x=(1, 1, 8)",
+          "output": "left_padding=4, saída shape=(1, 1, 8), y[:,:,:5] invariante a alterações em x[:,:,5:]",
+          "explanation": "O padding à esquerda de 4 passos desloca o kernel inteiramente para o passado e o presente."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Dimensões, left_padding e saída exata de convolução causal dilatada",
+          "test_code": "import torch\nconv = CausalDilatedConv1d(1, 1, kernel_size=3, dilation=2, bias=False)\nassert conv.left_padding == 4\nwith torch.no_grad():\n    conv.conv.weight.copy_(torch.tensor([[[1.0, 2.0, 3.0]]]))\nx = torch.tensor([[[1.0, 0.0, 0.0, 0.0, 0.0, 0.0]]])\ny = conv(x)\nassert y.shape == (1, 1, 6)\nassert torch.allclose(y[0, 0], torch.tensor([3.0, 0.0, 2.0, 0.0, 1.0, 0.0]))",
+          "hint_on_fail": "Em F.pad(x, (left_padding, 0)), o padding ocorre só à esquerda da última dimensão temporal."
+        },
+        {
+          "id": "pub-02",
+          "name": "Invariância estrita ao futuro (t > T0) em CausalDilatedConv1d e CausalTCNStack",
+          "test_code": "import torch\ntorch.manual_seed(42)\nx1 = torch.randn(2, 4, 20)\nx2 = x1.clone()\nT0 = 9\nx2[:, :, T0 + 1 :] += 1e4\nlayer = CausalDilatedConv1d(4, 6, kernel_size=3, dilation=4)\ntcn = CausalTCNStack(4, 8, 2, num_layers=3, kernel_size=3)\nassert tcn.receptive_field == 15\nwith torch.no_grad():\n    y1_l, y2_l = layer(x1), layer(x2)\n    y1_s, y2_s = tcn(x1), tcn(x2)\nassert torch.allclose(y1_l[:, :, : T0 + 1], y2_l[:, :, : T0 + 1], atol=0.0)\nassert torch.allclose(y1_s[:, :, : T0 + 1], y2_s[:, :, : T0 + 1], atol=0.0)\nassert not torch.allclose(y1_s[:, :, T0 + 1 :], y2_s[:, :, T0 + 1 :])",
+          "hint_on_fail": "Nunca use padding>0 dentro de nn.Conv1d; aplique apenas F.pad(x, ((kernel_size - 1) * dilation, 0))."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Limite exato do campo receptivo em CausalTCNStack",
+          "test_code": "import torch\ntorch.manual_seed(42)\ntcn = CausalTCNStack(2, 6, 2, num_layers=3, kernel_size=3)\nR = tcn.receptive_field\nassert R == 15\nx1 = torch.randn(1, 2, 22)\nx2 = x1.clone(); x2[:, :, 0] += 50.0\nwith torch.no_grad():\n    diff = torch.abs(tcn(x1) - tcn(x2)).max(dim=1).values[0]\nassert diff[R - 1] > 1e-4\nassert torch.allclose(diff[R:], torch.zeros_like(diff[R:]), atol=1e-6)",
+          "hint_on_fail": "Com L=3, K=3 e d=(1,2,4), x[:,:,0] alcança até t=14 (R-1) e não deve afetar t >= 15."
+        },
+        {
+          "id": "hid-02",
+          "name": "Causalidade de gradientes: d y[T0] / d x[t > T0] == 0",
+          "test_code": "import torch\ntorch.manual_seed(42)\ntcn = CausalTCNStack(3, 8, 1, num_layers=2, kernel_size=3)\nx = torch.randn(1, 3, 12, requires_grad=True)\ny = tcn(x)\ny[0, 0, 5].backward()\nassert torch.equal(x.grad[:, :, 6:], torch.zeros_like(x.grad[:, :, 6:]))\nassert torch.abs(x.grad[:, :, :6]).sum() > 0",
+          "hint_on_fail": "Qualquer operação não causal vazaria gradientes para x.grad[:, :, 6:]."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações defensivas de parâmetros e tensores 3D",
+          "test_code": "import torch\nfor fn in [\n    lambda: CausalDilatedConv1d(0, 2, 3),\n    lambda: CausalDilatedConv1d(2, 2, 0),\n    lambda: CausalDilatedConv1d(2, 2, 3, dilation=0),\n    lambda: CausalTCNStack(2, 4, 2, num_layers=0),\n    lambda: CausalTCNStack(2, 4, 2, kernel_size=1),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass\nc = CausalDilatedConv1d(3, 2, 3)\nfor bad_x in [torch.ones(2, 3), torch.ones(2, 4, 10), torch.tensor([[[1., float('inf')]]]*3).transpose(0, 1)]:\n    try:\n        c(bad_x)\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide ndim==3, canal de entrada exato, T>=1 e parâmetros inteiros positivos."
+        }
+      ],
+      "evaluation_criteria": [
+        "Implementação exata de padding unilateral à esquerda `(kernel_size - 1) * dilation`.",
+        "Invariância absoluta de passado/presente perante perturbações futuras na saída e nos gradientes.",
+        "Construção correta da pilha residual TCN e cálculo de `receptive_field`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Em `F.pad(x, (pad_left, pad_right))`, a última dimensão do tensor recebe `(self.left_padding, 0)` mantendo `padding=0` em `nn.Conv1d`."
+        },
+        {
+          "level": 2,
+          "text": "Na pilha TCN, quando `in_channels != hidden_channels`, use `nn.Conv1d(in_channels, hidden_channels, kernel_size=1)` no atalho residual (operação estritamente instantânea/causal)."
+        },
+        {
+          "level": 3,
+          "text": "O campo receptivo após `num_layers` camadas de kernel $K$ e dilatações $2^i$ é `1 + sum((kernel_size - 1) * (2**i) for i in range(num_layers))`."
+        }
+      ],
+      "reference_solution": "\"\"\"Convoluções temporais causais dilatadas 1D com padding exclusivamente à esquerda.\"\"\"\n\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n\nclass CausalDilatedConv1d(nn.Module):\n    \"\"\"Camada Conv1d estritamente causal via padding unilateral à esquerda.\"\"\"\n\n    def __init__(\n        self,\n        in_channels: int,\n        out_channels: int,\n        kernel_size: int,\n        dilation: int = 1,\n        bias: bool = True,\n    ) -> None:\n        super().__init__()\n        for name, val in (\n            (\"in_channels\", in_channels),\n            (\"out_channels\", out_channels),\n            (\"kernel_size\", kernel_size),\n            (\"dilation\", dilation),\n        ):\n            if isinstance(val, bool) or not isinstance(val, int) or val < 1:\n                raise ValueError(f\"{name} deve ser inteiro >= 1.\")\n        if not isinstance(bias, bool):\n            raise ValueError(\"bias deve ser bool.\")\n\n        self.in_channels = in_channels\n        self.out_channels = out_channels\n        self.kernel_size = kernel_size\n        self.dilation = dilation\n        self.left_padding = (kernel_size - 1) * dilation\n        self.conv = nn.Conv1d(\n            in_channels=in_channels,\n            out_channels=out_channels,\n            kernel_size=kernel_size,\n            dilation=dilation,\n            padding=0,\n            bias=bias,\n        )\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        if not isinstance(x, torch.Tensor) or x.ndim != 3:\n            raise ValueError(\"x deve ser tensor 3D no formato (B, C_in, T).\")\n        if x.shape[1] != self.in_channels or x.shape[2] < 1:\n            raise ValueError(\n                f\"Esperado formato (B, {self.in_channels}, T>=1), recebido {tuple(x.shape)}.\"\n            )\n        if not torch.isfinite(x).all():\n            raise ValueError(\"x deve conter apenas valores finitos.\")\n\n        if self.left_padding > 0:\n            x = F.pad(x, (self.left_padding, 0))\n        return self.conv(x)\n\n\nclass _CausalResidualBlock(nn.Module):\n    def __init__(self, in_c: int, out_c: int, kernel_size: int, dilation: int) -> None:\n        super().__init__()\n        self.conv = CausalDilatedConv1d(in_c, out_c, kernel_size=kernel_size, dilation=dilation)\n        self.act = nn.GELU()\n        self.skip: nn.Module = nn.Identity() if in_c == out_c else nn.Conv1d(in_c, out_c, kernel_size=1)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        return self.act(self.conv(x)) + self.skip(x)\n\n\nclass CausalTCNStack(nn.Module):\n    \"\"\"Pilha TCN residual com dilatações exponenciais d = 2^i e causalidade estrita.\"\"\"\n\n    def __init__(\n        self,\n        in_channels: int,\n        hidden_channels: int,\n        out_channels: int,\n        num_layers: int = 3,\n        kernel_size: int = 3,\n    ) -> None:\n        super().__init__()\n        for name, val, min_v in (\n            (\"in_channels\", in_channels, 1),\n            (\"hidden_channels\", hidden_channels, 1),\n            (\"out_channels\", out_channels, 1),\n            (\"num_layers\", num_layers, 1),\n            (\"kernel_size\", kernel_size, 2),\n        ):\n            if isinstance(val, bool) or not isinstance(val, int) or val < min_v:\n                raise ValueError(f\"{name} deve ser inteiro >= {min_v}.\")\n\n        self.in_channels = in_channels\n        self.hidden_channels = hidden_channels\n        self.out_channels = out_channels\n        self.num_layers = num_layers\n        self.kernel_size = kernel_size\n        self.receptive_field = 1 + sum((kernel_size - 1) * (2**i) for i in range(num_layers))\n\n        blocks: list[nn.Module] = []\n        curr_c = in_channels\n        for i in range(num_layers):\n            blocks.append(_CausalResidualBlock(curr_c, hidden_channels, kernel_size=kernel_size, dilation=2**i))\n            curr_c = hidden_channels\n        self.blocks = nn.Sequential(*blocks)\n        self.head = nn.Conv1d(hidden_channels, out_channels, kernel_size=1)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        if not isinstance(x, torch.Tensor) or x.ndim != 3:\n            raise ValueError(\"x deve ser tensor 3D no formato (B, C_in, T).\")\n        if x.shape[1] != self.in_channels or x.shape[2] < 1:\n            raise ValueError(\n                f\"Esperado formato (B, {self.in_channels}, T>=1), recebido {tuple(x.shape)}.\"\n            )\n        if not torch.isfinite(x).all():\n            raise ValueError(\"x deve conter apenas valores finitos.\")\n        return self.head(self.blocks(x))\n",
+      "solution_explanation": "Deslocar o preenchimento exclusivamente para a esquerda força cada filtro de tamanho $K$ e dilatação $d$ a olhar apenas para $t, t-d, \\dots, t-(K-1)d$. Conexões residuais 1x1 operam passo a passo, preservando a causalidade perfeita através de toda a pilha TCN.",
+      "timeout_seconds": 15,
+      "memory_limit_mb": 768
+    },
+    {
+      "id": "m06-ex06",
+      "module_id": "mod-06-deep-learning",
+      "order": 6,
+      "title": "Loop de Treinamento Completo com CosineAnnealingLR, Early Stopping e Restauração de State Dict",
+      "statement": "Sem um loop estruturado de treinamento, redes profundas continuam memorizando ruído após atingir seu mínimo de generalização e devolvem os pesos do *último* passo em vez dos pesos do *melhor* passo.\n\nImplemente `train_with_cosine_and_early_stopping(model, train_loader, val_loader, loss_fn, epochs=30, lr=1e-2, weight_decay=1e-4, patience=5, min_delta=1e-4, eta_min=1e-5, max_grad_norm=1.0) -> dict[str, Any]`:\n- Instancia `AdamW(lr=lr, weight_decay=weight_decay)` e `CosineAnnealingLR(optimizer, T_max=epochs, eta_min=eta_min)`.\n- Em cada época ($1 \\dots \\text{epochs}$):\n  1. Treina em `train_loader` com `model.train()`, `zero_grad(set_to_none=True)`, `backward()`, clipping opcional (`max_grad_norm`), `optimizer.step()`, computando a perda média ponderada pelo tamanho do batch.\n  2. Avalia em `val_loader` sob `model.eval()` e `torch.no_grad()`.\n  3. Registra o `lr` vigente antes de `scheduler.step()`.\n  4. Atualiza o checkpoint usando `copy.deepcopy(model.state_dict())` sempre que `val_loss < best_val_loss - min_delta` (ou na 1ª época). Se `patience` épocas consecutivas não melhorarem por ao menos `min_delta`, interrompe com `stopped_early=True`.\n- Ao final, restaura o melhor checkpoint via `model.load_state_dict(best_state)` e coloca `model.eval()`.\n- Retorna `{\"model\", \"train_losses\", \"val_losses\", \"lr_history\", \"best_epoch\", \"best_val_loss\", \"epochs_run\", \"stopped_early\"}`.",
+      "context": "No PyTorch, `model.state_dict()` retorna referências aos tensores internos; sem `copy.deepcopy`, os passos posteriores sobrescreveriam silenciosamente o melhor checkpoint salvo.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "regularization_training_loops",
+        "loss_functions_optimizers"
+      ],
+      "requirements": [
+        "Salvar o melhor `state_dict` via `copy.deepcopy` e restaurá-lo obrigatoriamente em `model` antes de retornar.",
+        "Garantir que `lr_history` acompanhe o agendamento cosseno de `CosineAnnealingLR` até `eta_min`.",
+        "Interromper exatamente quando `no_improve >= patience`, atribuindo `stopped_early=True`.",
+        "Validar carregadores vazios, `epochs >= 1`, `patience >= 1`, `eta_min <= lr` e parâmetros positivos."
+      ],
+      "starter_code": "\"\"\"Loop de treinamento completo com CosineAnnealingLR, Early Stopping e deepcopy.\"\"\"\n\nfrom collections.abc import Callable, Iterable\nfrom typing import Any\n\nimport torch\nimport torch.nn as nn\n\n\ndef train_with_cosine_and_early_stopping(\n    model: nn.Module,\n    train_loader: Iterable[tuple[torch.Tensor, torch.Tensor]],\n    val_loader: Iterable[tuple[torch.Tensor, torch.Tensor]],\n    loss_fn: Callable[[torch.Tensor, torch.Tensor], torch.Tensor],\n    epochs: int = 30,\n    lr: float = 1e-2,\n    weight_decay: float = 1e-4,\n    patience: int = 5,\n    min_delta: float = 1e-4,\n    eta_min: float = 1e-5,\n    max_grad_norm: float | None = 1.0,\n) -> dict[str, Any]:\n    \"\"\"Treina o modelo com CosineAnnealingLR, early stopping e restauração do melhor state_dict.\"\"\"\n    raise NotImplementedError(\"Implemente train_with_cosine_and_early_stopping\")\n",
+      "examples": [
+        {
+          "input": "epochs=40, patience=4, min_delta=1e-4 em modelo propenso a overfitting",
+          "output": "stopped_early=True, best_epoch < epochs_run, loss(val_loader) == best_val_loss",
+          "explanation": "O loop detecta piora na validação, encerra mais cedo e restaura exatamente os pesos de best_epoch."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Convergência e decaimento cosseno de taxa de aprendizado",
+          "test_code": "import torch\nimport torch.nn as nn\nfrom torch.utils.data import DataLoader, TensorDataset\ntorch.manual_seed(42)\nX = torch.randn(80, 4)\ny = (2.0 * X[:, 0] - 1.5 * X[:, 1] + 0.5 * torch.sin(X[:, 2])).unsqueeze(1)\ntr_ld = DataLoader(TensorDataset(X[:60], y[:60]), batch_size=16, shuffle=False)\nva_ld = DataLoader(TensorDataset(X[60:], y[60:]), batch_size=20, shuffle=False)\nmodel = nn.Sequential(nn.Linear(4, 24), nn.GELU(), nn.Linear(24, 1))\nrep = train_with_cosine_and_early_stopping(model, tr_ld, va_ld, nn.MSELoss(), epochs=25, lr=2e-2, patience=25, min_delta=0.0, eta_min=1e-4)\nassert rep['epochs_run'] == 25 and rep['stopped_early'] is False\nassert rep['lr_history'][0] > rep['lr_history'][-1] >= 1e-4\nassert rep['val_losses'][-1] < 0.1 * rep['val_losses'][0]\nwith torch.no_grad():\n    restored_val = float(nn.MSELoss()(model(X[60:]), y[60:]).item())\nassert abs(restored_val - rep['best_val_loss']) < 1e-5",
+          "hint_on_fail": "Registre lr_history antes de scheduler.step(), avalie val_loader sem gradientes e restaure best_state ao final."
+        },
+        {
+          "id": "pub-02",
+          "name": "Ativação de Early Stopping e restauração fiel via deepcopy",
+          "test_code": "import torch\nimport torch.nn as nn\nfrom torch.utils.data import DataLoader, TensorDataset\ntorch.manual_seed(42)\nX_tr = torch.randn(16, 8)\ny_tr = (X_tr[:, :2].sum(dim=1, keepdim=True)) + 1.4 * torch.randn(16, 1)\nX_va = torch.randn(48, 8)\ny_va = X_va[:, :2].sum(dim=1, keepdim=True)\ntr_ld = DataLoader(TensorDataset(X_tr, y_tr), batch_size=16)\nva_ld = DataLoader(TensorDataset(X_va, y_va), batch_size=48)\nmodel = nn.Sequential(nn.Linear(8, 64), nn.GELU(), nn.Linear(64, 64), nn.GELU(), nn.Linear(64, 1))\nrep = train_with_cosine_and_early_stopping(model, tr_ld, va_ld, nn.MSELoss(), epochs=80, lr=0.05, weight_decay=0.0, patience=4, min_delta=1e-4)\nassert rep['stopped_early'] is True\nassert rep['best_epoch'] < rep['epochs_run'] < 80\nassert rep['val_losses'][-1] > rep['best_val_loss']\nwith torch.no_grad():\n    actual_val = float(nn.MSELoss()(model(X_va), y_va).item())\nassert abs(actual_val - rep['best_val_loss']) < 1e-6",
+          "hint_on_fail": "Use copy.deepcopy(model.state_dict()) ao salvar o melhor estado e model.load_state_dict(best_state) após o loop."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Restauração do melhor state_dict mesmo quando stopped_early=False",
+          "test_code": "import torch\nimport torch.nn as nn\ntorch.manual_seed(7)\nX_tr = torch.randn(14, 6); y_tr = X_tr[:, :1] + 1.2 * torch.randn(14, 1)\nX_va = torch.randn(40, 6); y_va = X_va[:, :1]\nmodel = nn.Sequential(nn.Linear(6, 48), nn.GELU(), nn.Linear(48, 1))\nrep = train_with_cosine_and_early_stopping(model, [(X_tr, y_tr)], [(X_va, y_va)], nn.MSELoss(), epochs=20, lr=0.06, weight_decay=0.0, patience=30)\nassert rep['stopped_early'] is False and rep['epochs_run'] == 20\nwith torch.no_grad():\n    val_now = float(nn.MSELoss()(model(X_va), y_va).item())\nassert abs(val_now - rep['best_val_loss']) < 1e-6\nassert rep['best_val_loss'] <= rep['val_losses'][-1] + 1e-7",
+          "hint_on_fail": "Sempre chame model.load_state_dict(best_state) ao concluir o loop, com ou sem parada antecipada."
+        },
+        {
+          "id": "hid-02",
+          "name": "Fórmula exata de CosineAnnealingLR e comportamento com patience=1",
+          "test_code": "import math\nimport torch\nimport torch.nn as nn\ntorch.manual_seed(42)\nm = nn.Linear(2, 1)\nx = torch.randn(10, 2); y = torch.zeros(10, 1)\nrep = train_with_cosine_and_early_stopping(m, [(x, y)], [(x, y)], nn.MSELoss(), epochs=10, lr=0.1, eta_min=0.01, patience=10, min_delta=0.0)\nfor idx, lr_v in enumerate(rep['lr_history']):\n    expected = 0.01 + 0.5 * (0.1 - 0.01) * (1.0 + math.cos(math.pi * idx / 10))\n    assert math.isclose(lr_v, expected, rel_tol=1e-6)\nm2 = nn.Linear(2, 1)\nrep_p1 = train_with_cosine_and_early_stopping(m2, [(x, y)], [(x, y + 100.0)], nn.MSELoss(), epochs=10, lr=0.05, patience=1, min_delta=10.0)\nassert rep_p1['epochs_run'] <= 3",
+          "hint_on_fail": "Chame scheduler.step() uma única vez por época com T_max=epochs e eta_min=eta_min."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações defensivas de loaders vazios e hiperparâmetros inválidos",
+          "test_code": "import torch\nimport torch.nn as nn\nm = nn.Linear(2, 1)\nld = [(torch.ones(4, 2), torch.ones(4, 1))]\nfor fn in [\n    lambda: train_with_cosine_and_early_stopping(m, [], ld, nn.MSELoss()),\n    lambda: train_with_cosine_and_early_stopping(m, ld, [], nn.MSELoss()),\n    lambda: train_with_cosine_and_early_stopping(m, ld, ld, nn.MSELoss(), epochs=0),\n    lambda: train_with_cosine_and_early_stopping(m, ld, ld, nn.MSELoss(), patience=0),\n    lambda: train_with_cosine_and_early_stopping(m, ld, ld, nn.MSELoss(), lr=1e-3, eta_min=1e-2),\n    lambda: train_with_cosine_and_early_stopping(m, ld, ld, nn.MSELoss(), min_delta=-1e-4),\n    lambda: train_with_cosine_and_early_stopping(m, ld, ld, nn.MSELoss(), max_grad_norm=0.0),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide loaders não vazios, epochs >= 1, patience >= 1, 0 <= eta_min <= lr e min_delta >= 0."
+        }
+      ],
+      "evaluation_criteria": [
+        "Integração correta entre `AdamW`, `CosineAnnealingLR` e critério de `early_stopping`.",
+        "Preservação e restauração exata do melhor estado via `copy.deepcopy`.",
+        "Cálculo de perda média ponderada por tamanho de batch tanto em treino quanto em validação."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Materialize `list(train_loader)` e `list(val_loader)` uma vez para reutilizar os lotes entre épocas sem esgotar geradores."
+        },
+        {
+          "level": 2,
+          "text": "Salve `best_state = copy.deepcopy(model.state_dict())` na 1ª época e sempre que `val_epoch_loss < best_val_loss - min_delta`."
+        },
+        {
+          "level": 3,
+          "text": "Ao sair do laço (por término normal ou `break`), execute `model.load_state_dict(best_state)` e `model.eval()`."
+        }
+      ],
+      "reference_solution": "\"\"\"Loop de treinamento completo com CosineAnnealingLR, Early Stopping e deepcopy.\"\"\"\n\nfrom collections.abc import Callable, Iterable\nimport copy\nimport math\nfrom typing import Any\n\nimport torch\nimport torch.nn as nn\n\n\ndef _check_finite_float(val: float, name: str, *, min_val: float, strict_min: bool = False) -> float:\n    if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)):\n        raise ValueError(f\"{name} deve ser número finito.\")\n    fval = float(val)\n    if strict_min and fval <= min_val:\n        raise ValueError(f\"{name} deve ser > {min_val}.\")\n    if not strict_min and fval < min_val:\n        raise ValueError(f\"{name} deve ser >= {min_val}.\")\n    return fval\n\n\ndef _evaluate_loader(\n    model: nn.Module,\n    loader: Iterable[tuple[torch.Tensor, torch.Tensor]],\n    loss_fn: Callable[[torch.Tensor, torch.Tensor], torch.Tensor],\n) -> float:\n    model.eval()\n    total_loss = 0.0\n    total_samples = 0\n    with torch.no_grad():\n        for xb, yb in loader:\n            if xb.shape[0] == 0:\n                continue\n            preds = model(xb)\n            loss = loss_fn(preds, yb)\n            bs = int(xb.shape[0])\n            total_loss += float(loss.item()) * bs\n            total_samples += bs\n    if total_samples == 0:\n        raise ValueError(\"val_loader não pode estar vazio.\")\n    return total_loss / total_samples\n\n\ndef train_with_cosine_and_early_stopping(\n    model: nn.Module,\n    train_loader: Iterable[tuple[torch.Tensor, torch.Tensor]],\n    val_loader: Iterable[tuple[torch.Tensor, torch.Tensor]],\n    loss_fn: Callable[[torch.Tensor, torch.Tensor], torch.Tensor],\n    epochs: int = 30,\n    lr: float = 1e-2,\n    weight_decay: float = 1e-4,\n    patience: int = 5,\n    min_delta: float = 1e-4,\n    eta_min: float = 1e-5,\n    max_grad_norm: float | None = 1.0,\n) -> dict[str, Any]:\n    \"\"\"Treina o modelo com CosineAnnealingLR, early stopping e restauração do melhor state_dict.\"\"\"\n    if not isinstance(model, nn.Module):\n        raise ValueError(\"model deve ser nn.Module.\")\n    if not callable(loss_fn):\n        raise ValueError(\"loss_fn deve ser chamável.\")\n    if isinstance(epochs, bool) or not isinstance(epochs, int) or epochs < 1:\n        raise ValueError(\"epochs deve ser inteiro >= 1.\")\n    if isinstance(patience, bool) or not isinstance(patience, int) or patience < 1:\n        raise ValueError(\"patience deve ser inteiro >= 1.\")\n\n    lr_f = _check_finite_float(lr, \"lr\", min_val=0.0, strict_min=True)\n    wd_f = _check_finite_float(weight_decay, \"weight_decay\", min_val=0.0, strict_min=False)\n    min_delta_f = _check_finite_float(min_delta, \"min_delta\", min_val=0.0, strict_min=False)\n    eta_min_f = _check_finite_float(eta_min, \"eta_min\", min_val=0.0, strict_min=False)\n    if eta_min_f > lr_f:\n        raise ValueError(\"eta_min não pode exceder lr.\")\n    max_norm_f = (\n        None\n        if max_grad_norm is None\n        else _check_finite_float(max_grad_norm, \"max_grad_norm\", min_val=0.0, strict_min=True)\n    )\n\n    train_batches = list(train_loader)\n    val_batches = list(val_loader)\n    if not train_batches or not val_batches:\n        raise ValueError(\"train_loader e val_loader não podem estar vazios.\")\n\n    optimizer = torch.optim.AdamW(model.parameters(), lr=lr_f, weight_decay=wd_f)\n    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=eta_min_f)\n\n    train_losses: list[float] = []\n    val_losses: list[float] = []\n    lr_history: list[float] = []\n\n    best_val_loss = float(\"inf\")\n    best_epoch = 0\n    best_state = copy.deepcopy(model.state_dict())\n    no_improve = 0\n    stopped_early = False\n\n    for epoch in range(1, epochs + 1):\n        model.train()\n        tr_sum = 0.0\n        tr_count = 0\n        for xb, yb in train_batches:\n            if xb.shape[0] == 0:\n                continue\n            optimizer.zero_grad(set_to_none=True)\n            preds = model(xb)\n            loss = loss_fn(preds, yb)\n            if not torch.isfinite(loss):\n                raise ValueError(\"Perda de treino não finita.\")\n            loss.backward()\n            if max_norm_f is not None:\n                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=max_norm_f)\n            optimizer.step()\n            bs = int(xb.shape[0])\n            tr_sum += float(loss.detach().item()) * bs\n            tr_count += bs\n\n        if tr_count == 0:\n            raise ValueError(\"train_loader não contém amostras.\")\n\n        train_epoch_loss = tr_sum / tr_count\n        val_epoch_loss = _evaluate_loader(model, val_batches, loss_fn)\n        lr_current = float(optimizer.param_groups[0][\"lr\"])\n\n        train_losses.append(train_epoch_loss)\n        val_losses.append(val_epoch_loss)\n        lr_history.append(lr_current)\n\n        scheduler.step()\n\n        if best_epoch == 0 or val_epoch_loss < best_val_loss - min_delta_f:\n            best_val_loss = val_epoch_loss\n            best_epoch = epoch\n            best_state = copy.deepcopy(model.state_dict())\n            no_improve = 0\n        else:\n            no_improve += 1\n            if no_improve >= patience:\n                stopped_early = True\n                break\n\n    model.load_state_dict(best_state)\n    model.eval()\n\n    return {\n        \"model\": model,\n        \"train_losses\": train_losses,\n        \"val_losses\": val_losses,\n        \"lr_history\": lr_history,\n        \"best_epoch\": best_epoch,\n        \"best_val_loss\": float(best_val_loss),\n        \"epochs_run\": len(train_losses),\n        \"stopped_early\": stopped_early,\n    }\n",
+      "solution_explanation": "`copy.deepcopy(model.state_dict())` garante uma fotografia imutável dos pesos na melhor época de validação. Ponderar a perda pelo número de amostras de cada batch evita distorções quando o último lote é menor.",
+      "timeout_seconds": 15,
+      "memory_limit_mb": 768
+    },
+    {
+      "id": "m06-ex07",
+      "module_id": "mod-06-deep-learning",
+      "order": 7,
+      "title": "Previsor Multi-Horizonte de Carga PRB com LSTM (LSTMKpmPredictor)",
+      "statement": "Controladores preditivos de *Radio Resource Management* (RRM) no Near-RT RIC precisam antecipar a carga PRB em múltiplos passos futuros ($t+1, \\dots, t+H$) a partir do histórico recente $(B, T, F)$ para realizar balanceamento proativo de carga.\n\nImplemente:\n\n1. `class LSTMKpmPredictor(nn.Module)`:\n   - `__init__(self, input_size: int, hidden_size: int = 32, num_layers: int = 2, horizon: int = 4, dropout: float = 0.1)`:\n     - Configura `nn.LSTM(..., batch_first=True, dropout=dropout if num_layers > 1 else 0.0)` (evitando aviso do PyTorch quando `num_layers == 1`), `nn.LayerNorm(hidden_size)`, `nn.Dropout(dropout)` e `nn.Linear(hidden_size, horizon)`.\n   - `forward(self, x: torch.Tensor) -> torch.Tensor`: recebe `(B, T, input_size)` e projeta o último estado oculto `out[:, -1, :]` para devolver previsões de formato `(B, horizon)`.\n\n2. `train_lstm_kpm_predictor(X_train, y_train, X_val, y_val, hidden_size=32, num_layers=1, epochs=45, lr=1.5e-2, seed=42) -> dict[str, Any]`:\n   - Fixa `torch.manual_seed(seed)`, ajusta média/desvio z-score exclusivamente em `X_train` (com piso `1e-6`), treina `LSTMKpmPredictor` com `AdamW`, `CosineAnnealingLR` e `clip_grad_norm_`, restaurando o melhor `state_dict` pela menor perda de validação.\n   - Retorna `{\"model\", \"x_mean\", \"x_scale\", \"train_losses\", \"val_losses\", \"best_val_loss\", \"val_rmse\", \"val_mae\"}`.",
+      "context": "As portas de esquecimento e entrada da LSTM mantêm memória seletiva de regimes de tráfego e tendências ao longo da janela, permitindo projeção direta para todos os $H$ horizontes futuros em uma única passagem.",
+      "difficulty": "hard",
+      "xp": 50,
+      "concepts": [
+        "lstm_sequence_modeling",
+        "loss_functions_optimizers",
+        "regularization_training_loops"
+      ],
+      "requirements": [
+        "`LSTMKpmPredictor` deve mapear `(B, T, F)` para `(B, horizon)` para `num_layers == 1` e `num_layers > 1`.",
+        "Normalização z-score em `train_lstm_kpm_predictor` não pode vazar informações de `X_val`.",
+        "Deve convergir em séries sintéticas multi-horizonte com erro inferior ao baseline de persistência.",
+        "Deve restaurar o melhor checkpoint de validação e garantir reprodutibilidade sob `seed`."
+      ],
+      "starter_code": "\"\"\"Modelagem sequencial multi-horizonte de carga PRB com LSTM.\"\"\"\n\nfrom typing import Any\n\nimport torch\nimport torch.nn as nn\n\n\nclass LSTMKpmPredictor(nn.Module):\n    \"\"\"Rede recorrente LSTM (batch_first=True) para previsão multi-horizonte de KPMs.\"\"\"\n\n    def __init__(\n        self,\n        input_size: int,\n        hidden_size: int = 32,\n        num_layers: int = 2,\n        horizon: int = 4,\n        dropout: float = 0.1,\n    ) -> None:\n        super().__init__()\n        raise NotImplementedError(\"Implemente LSTMKpmPredictor.__init__\")\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        raise NotImplementedError(\"Implemente LSTMKpmPredictor.forward\")\n\n\ndef train_lstm_kpm_predictor(\n    X_train: torch.Tensor,\n    y_train: torch.Tensor,\n    X_val: torch.Tensor,\n    y_val: torch.Tensor,\n    hidden_size: int = 32,\n    num_layers: int = 1,\n    epochs: int = 45,\n    lr: float = 1.5e-2,\n    seed: int = 42,\n) -> dict[str, Any]:\n    \"\"\"Padroniza entradas pelo treino, treina LSTMKpmPredictor e avalia multi-horizonte.\"\"\"\n    raise NotImplementedError(\"Implemente train_lstm_kpm_predictor\")\n",
+      "examples": [
+        {
+          "input": "X_train shape=(100, 10, 3), y_train shape=(100, 4)",
+          "output": "val_rmse < 0.06, val_mae < 0.05, saída (B, 4)",
+          "explanation": "A LSTM captura a dinâmica oscilatória/AR dos 3 canais de telemetria e projeta os 4 passos seguintes."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Contrato de formato (B, T, F) -> (B, horizon) e fluxo de gradientes na LSTM",
+          "test_code": "import torch\ntorch.manual_seed(42)\nfor nl in (1, 2):\n    net = LSTMKpmPredictor(input_size=4, hidden_size=16, num_layers=nl, horizon=5, dropout=0.2)\n    x = torch.randn(6, 10, 4, requires_grad=True)\n    y = net(x)\n    assert y.shape == (6, 5)\n    y.sum().backward()\n    assert x.grad is not None and torch.abs(x.grad).sum() > 0",
+          "hint_on_fail": "Passe dropout=0.0 ao nn.LSTM quando num_layers == 1 e projete out[:, -1, :] via head."
+        },
+        {
+          "id": "pub-02",
+          "name": "Convergência multi-horizonte em dinâmica sintética de carga PRB",
+          "test_code": "import math\nimport torch\nt = torch.arange(180, dtype=torch.float32)\nues = 0.5 + 0.35 * torch.sin(t * 0.35)\nsinr = 0.7 - 0.30 * torch.sin(t * 0.35)\nprb = torch.clamp(0.45 + 0.30 * torch.sin((t + 1.0) * 0.35) + 0.10 * torch.cos(t * 0.175), 0.05, 0.98)\nseries = torch.stack([prb, ues, sinr], dim=1)\nW, H = 10, 3\nn_w = len(t) - W - H + 1\nX = torch.stack([series[i:i+W] for i in range(n_w)])\ny = torch.stack([prb[i+W:i+W+H] for i in range(n_w)])\nrep = train_lstm_kpm_predictor(X[:120], y[:120], X[120:], y[120:], hidden_size=24, num_layers=1, epochs=55, lr=2e-2, seed=42)\nassert rep['val_rmse'] < 0.07 and rep['val_mae'] < 0.06\nassert rep['val_losses'][-1] < 0.25 * rep['val_losses'][0]",
+          "hint_on_fail": "Padronize X pelo treino, use AdamW + CosineAnnealingLR e restaure o estado de menor val_loss."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Superação clara do baseline ingênuo de persistência multi-horizonte",
+          "test_code": "import torch\nt = torch.arange(160, dtype=torch.float32)\nprb = 0.5 + 0.35 * torch.sin(t * 0.45)\nvel = 0.35 * 0.45 * torch.cos(t * 0.45)\nseries = torch.stack([prb, vel], dim=1)\nW, H = 8, 4\nn_w = len(t) - W - H + 1\nX = torch.stack([series[i:i+W] for i in range(n_w)])\ny = torch.stack([prb[i+W:i+W+H] for i in range(n_w)])\nX_va, y_va = X[100:], y[100:]\nrep = train_lstm_kpm_predictor(X[:100], y[:100], X_va, y_va, hidden_size=24, num_layers=1, epochs=50, lr=2e-2, seed=42)\npersist = X_va[:, -1, 0:1].expand_as(y_va)\npersist_rmse = float(torch.sqrt(torch.mean((persist - y_va) ** 2)).item())\nassert rep['val_rmse'] < 0.3 * persist_rmse",
+          "hint_on_fail": "Garanta que a LSTM lê a sequência inteira out[:, -1, :] e não apenas passos constantes."
+        },
+        {
+          "id": "hid-02",
+          "name": "Reprodutibilidade exata e isolamento sem leakage de X_val",
+          "test_code": "import torch\ntorch.manual_seed(9)\nX_tr = torch.randn(40, 6, 3); y_tr = torch.randn(40, 2)\nX_va = torch.randn(15, 6, 3); y_va = torch.randn(15, 2)\nr1 = train_lstm_kpm_predictor(X_tr, y_tr, X_va, y_va, epochs=12, seed=42)\nr2 = train_lstm_kpm_predictor(X_tr, y_tr, X_va, y_va, epochs=12, seed=42)\nassert r1['val_rmse'] == r2['val_rmse'] and torch.equal(r1['x_mean'], r2['x_mean'])\nr3 = train_lstm_kpm_predictor(X_tr, y_tr, X_va * 100.0 + 50.0, y_va, epochs=12, seed=42)\nassert torch.equal(r1['x_mean'], r3['x_mean']) and torch.equal(r1['x_scale'], r3['x_scale'])",
+          "hint_on_fail": "Ajuste x_mean e x_scale apenas em X_train e fixe torch.manual_seed(seed) antes de instanciar o modelo."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações defensivas em LSTMKpmPredictor e train_lstm_kpm_predictor",
+          "test_code": "import torch\nfor fn in [\n    lambda: LSTMKpmPredictor(0),\n    lambda: LSTMKpmPredictor(3, horizon=0),\n    lambda: LSTMKpmPredictor(3, dropout=1.0),\n    lambda: train_lstm_kpm_predictor(torch.ones(10, 4, 3), torch.ones(10, 2), torch.ones(5, 4, 2), torch.ones(5, 2)),\n    lambda: train_lstm_kpm_predictor(torch.ones(10, 4, 3), torch.ones(10, 2), torch.ones(5, 4, 3), torch.ones(5, 3)),\n    lambda: train_lstm_kpm_predictor(torch.ones(10, 4, 3), torch.ones(10, 2), torch.ones(5, 4, 3), torch.ones(5, 2), epochs=0),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide dimensões compatíveis de F e H entre treino e validação, além de parâmetros positivos."
+        }
+      ],
+      "evaluation_criteria": [
+        "Configuração correta de `nn.LSTM(batch_first=True)` tratando `num_layers=1` sem warnings/erros.",
+        "Previsão multi-horizonte coerente superando baseline de persistência em séries sintéticas.",
+        "Padronização sem leakage e restauração do melhor checkpoint por `val_loss`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Passe `dropout=dropout if num_layers > 1 else 0.0` para `nn.LSTM` e extraia `out[:, -1, :]` para a projeção linear."
+        },
+        {
+          "level": 2,
+          "text": "Calcule `x_mean = X_train.mean(dim=(0, 1))` e `x_scale = torch.clamp(X_train.std(dim=(0, 1), unbiased=False), min=1e-6)`."
+        },
+        {
+          "level": 3,
+          "text": "Salve `copy.deepcopy(model.state_dict())` sempre que `val_loss < best_val_loss` e restaure após o laço."
+        }
+      ],
+      "reference_solution": "\"\"\"Modelagem sequencial multi-horizonte de carga PRB com LSTM.\"\"\"\n\nimport copy\nimport math\nfrom typing import Any\n\nimport torch\nimport torch.nn as nn\n\n\nclass LSTMKpmPredictor(nn.Module):\n    \"\"\"Rede recorrente LSTM (batch_first=True) para previsão multi-horizonte de KPMs.\"\"\"\n\n    def __init__(\n        self,\n        input_size: int,\n        hidden_size: int = 32,\n        num_layers: int = 2,\n        horizon: int = 4,\n        dropout: float = 0.1,\n    ) -> None:\n        super().__init__()\n        for name, val in (\n            (\"input_size\", input_size),\n            (\"hidden_size\", hidden_size),\n            (\"num_layers\", num_layers),\n            (\"horizon\", horizon),\n        ):\n            if isinstance(val, bool) or not isinstance(val, int) or val < 1:\n                raise ValueError(f\"{name} deve ser inteiro >= 1.\")\n        if (\n            isinstance(dropout, bool)\n            or not isinstance(dropout, (int, float))\n            or not math.isfinite(float(dropout))\n            or not (0.0 <= float(dropout) < 1.0)\n        ):\n            raise ValueError(\"dropout deve ser finito e estar em [0.0, 1.0).\")\n\n        self.input_size = input_size\n        self.hidden_size = hidden_size\n        self.num_layers = num_layers\n        self.horizon = horizon\n        self.dropout_p = float(dropout)\n\n        lstm_dropout = self.dropout_p if num_layers > 1 else 0.0\n        self.lstm = nn.LSTM(\n            input_size=input_size,\n            hidden_size=hidden_size,\n            num_layers=num_layers,\n            batch_first=True,\n            dropout=lstm_dropout,\n        )\n        self.norm = nn.LayerNorm(hidden_size)\n        self.drop = nn.Dropout(p=self.dropout_p)\n        self.head = nn.Linear(hidden_size, horizon)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        if not isinstance(x, torch.Tensor) or x.ndim != 3:\n            raise ValueError(\"x deve ser tensor 3D no formato (B, T, F).\")\n        if x.shape[0] < 1 or x.shape[1] < 1 or x.shape[2] != self.input_size:\n            raise ValueError(\n                f\"Esperado formato (B>=1, T>=1, {self.input_size}), recebido {tuple(x.shape)}.\"\n            )\n        if not torch.isfinite(x).all():\n            raise ValueError(\"x deve conter apenas valores finitos.\")\n\n        out, _ = self.lstm(x)\n        last_hidden = self.drop(self.norm(out[:, -1, :]))\n        return self.head(last_hidden)\n\n\ndef _validate_xy_pair(X: torch.Tensor, y: torch.Tensor, name: str) -> tuple[torch.Tensor, torch.Tensor]:\n    if not isinstance(X, torch.Tensor) or not isinstance(y, torch.Tensor):\n        raise ValueError(f\"X_{name} e y_{name} devem ser torch.Tensor.\")\n    if X.ndim != 3 or X.shape[0] < 1 or X.shape[1] < 1 or X.shape[2] < 1:\n        raise ValueError(f\"X_{name} deve ter formato (B, T, F) válido.\")\n    if y.ndim != 2 or y.shape[0] != X.shape[0] or y.shape[1] < 1:\n        raise ValueError(f\"y_{name} deve ter formato (B, H) compatível com X_{name}.\")\n    if not torch.isfinite(X).all() or not torch.isfinite(y).all():\n        raise ValueError(f\"X_{name} e y_{name} devem conter apenas valores finitos.\")\n    return X.to(dtype=torch.float32), y.to(dtype=torch.float32)\n\n\ndef train_lstm_kpm_predictor(\n    X_train: torch.Tensor,\n    y_train: torch.Tensor,\n    X_val: torch.Tensor,\n    y_val: torch.Tensor,\n    hidden_size: int = 32,\n    num_layers: int = 1,\n    epochs: int = 45,\n    lr: float = 1.5e-2,\n    seed: int = 42,\n) -> dict[str, Any]:\n    \"\"\"Padroniza entradas pelo treino, treina LSTMKpmPredictor e avalia multi-horizonte.\"\"\"\n    x_tr, y_tr = _validate_xy_pair(X_train, y_train, \"train\")\n    x_va, y_va = _validate_xy_pair(X_val, y_val, \"val\")\n    if x_tr.shape[2] != x_va.shape[2] or y_tr.shape[1] != y_va.shape[1]:\n        raise ValueError(\"Treino e validação devem ter mesmo F e mesmo horizonte H.\")\n    if isinstance(epochs, bool) or not isinstance(epochs, int) or epochs < 1:\n        raise ValueError(\"epochs deve ser inteiro >= 1.\")\n    if isinstance(lr, bool) or not isinstance(lr, (int, float)) or not math.isfinite(float(lr)) or float(lr) <= 0.0:\n        raise ValueError(\"lr deve ser finito e > 0.\")\n    if isinstance(seed, bool) or not isinstance(seed, int):\n        raise ValueError(\"seed deve ser inteiro.\")\n\n    torch.manual_seed(seed)\n\n    x_mean = x_tr.mean(dim=(0, 1))\n    x_scale = torch.clamp(x_tr.std(dim=(0, 1), unbiased=False), min=1e-6)\n    x_tr_n = (x_tr - x_mean.view(1, 1, -1)) / x_scale.view(1, 1, -1)\n    x_va_n = (x_va - x_mean.view(1, 1, -1)) / x_scale.view(1, 1, -1)\n\n    model = LSTMKpmPredictor(\n        input_size=x_tr.shape[2],\n        hidden_size=hidden_size,\n        num_layers=num_layers,\n        horizon=y_tr.shape[1],\n        dropout=0.1 if num_layers > 1 else 0.0,\n    )\n    optimizer = torch.optim.AdamW(model.parameters(), lr=float(lr), weight_decay=1e-4)\n    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=1e-4)\n    loss_fn = nn.MSELoss()\n\n    train_losses: list[float] = []\n    val_losses: list[float] = []\n    best_val_loss = float(\"inf\")\n    best_state = copy.deepcopy(model.state_dict())\n\n    for _ in range(epochs):\n        model.train()\n        optimizer.zero_grad(set_to_none=True)\n        preds = model(x_tr_n)\n        loss = loss_fn(preds, y_tr)\n        loss.backward()\n        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)\n        optimizer.step()\n        scheduler.step()\n\n        model.eval()\n        with torch.no_grad():\n            val_loss = float(loss_fn(model(x_va_n), y_va).item())\n\n        train_losses.append(float(loss.detach().item()))\n        val_losses.append(val_loss)\n        if val_loss < best_val_loss:\n            best_val_loss = val_loss\n            best_state = copy.deepcopy(model.state_dict())\n\n    model.load_state_dict(best_state)\n    model.eval()\n    with torch.no_grad():\n        val_preds = model(x_va_n)\n        err = val_preds - y_va\n        val_rmse = float(torch.sqrt(torch.mean(err * err)).item())\n        val_mae = float(torch.mean(torch.abs(err)).item())\n\n    return {\n        \"model\": model,\n        \"x_mean\": x_mean,\n        \"x_scale\": x_scale,\n        \"train_losses\": train_losses,\n        \"val_losses\": val_losses,\n        \"best_val_loss\": float(best_val_loss),\n        \"val_rmse\": val_rmse,\n        \"val_mae\": val_mae,\n    }\n",
+      "solution_explanation": "O último estado oculto da camada LSTM resume a dinâmica inteira da janela de entrada $(B, T, F)$. Normalizar as entradas exclusivamente pelo conjunto de treino estabiliza as portas sigmoides/tanh da LSTM.",
+      "timeout_seconds": 15,
+      "memory_limit_mb": 768
+    },
+    {
+      "id": "m06-ex08",
+      "module_id": "mod-06-deep-learning",
+      "order": 8,
+      "title": "Scaled Dot-Product Attention com Máscara Causal Estrita",
+      "statement": "O núcleo dos modelos Transformer é a atenção por produto escalar escalonado:\n\n$$\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\frac{Q K^\\top}{\\sqrt{d_k}} + M\\right) V$$\n\nEm previsão causal de séries temporais, a posição $i$ só pode atender às posições $j \\le i$; posições futuras $j > i$ são bloqueadas com $-\\infty$ antes da função `softmax` para receberem peso exato `0.0`.\n\nImplemente `class ScaledDotProductAttention(nn.Module)`:\n- `__init__(self, dropout: float = 0.0)`: valida `0.0 <= dropout < 1.0` e cria `nn.Dropout(p=dropout)`.\n- `forward(self, q, k, v, causal: bool = True, attn_mask: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]`:\n  - Aceita tensores 3D `(B, T, D)` ou 4D `(B, H, T, D)` compatíveis em batch/heads, com `q.shape[-1] == k.shape[-1]` ($d_k$) e `k.shape[-2] == v.shape[-2]` ($T_k$).\n  - Quando `causal=True`, constrói máscara triangular superior (`torch.triu(..., diagonal=1)`) e preenche `scores` com `-inf` onde $j > i$.\n  - Quando `attn_mask` é fornecida: se `dtype == torch.bool`, posições `True` são mascaradas com `-inf`; se numérica, soma-se diretamente a `scores`.\n  - Calcula `attn_weights = torch.softmax(scores, dim=-1)` e `output = self.dropout(attn_weights) @ v`, retornando `(output, attn_weights)`.",
+      "context": "Sem o escalonamento $1/\\sqrt{d_k}$, a variância dos produtos escalares cresce linearmente com $d_k$, saturando a função `softmax` e anulando os gradientes. Sem máscara causal, a consulta no instante $t$ espionaria o tráfego futuro.",
+      "difficulty": "hard",
+      "xp": 50,
+      "concepts": [
+        "attention_transformers",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "Retornar `(output, attn_weights)` onde `attn_weights` soma `1.0` na última dimensão (`dim=-1`).",
+        "Quando `causal=True`, toda entrada com `j > i` em `attn_weights` deve ser exatamente `0.0`.",
+        "Alterar `k` e `v` para `t > T0` não pode modificar `output` nem `attn_weights` nos índices `t <= T0`.",
+        "Suportar tanto `(B, T, D)` quanto `(B, H, T, D)` e validar dimensões incompatíveis."
+      ],
+      "starter_code": "\"\"\"Scaled Dot-Product Attention com máscara causal triangular superior.\"\"\"\n\nimport math\n\nimport torch\nimport torch.nn as nn\n\n\nclass ScaledDotProductAttention(nn.Module):\n    \"\"\"Calcula Attention(Q, K, V) = softmax((Q K^T) / sqrt(d_k) + mask) V.\"\"\"\n\n    def __init__(self, dropout: float = 0.0) -> None:\n        super().__init__()\n        raise NotImplementedError(\"Implemente ScaledDotProductAttention.__init__\")\n\n    def forward(\n        self,\n        q: torch.Tensor,\n        k: torch.Tensor,\n        v: torch.Tensor,\n        causal: bool = True,\n        attn_mask: torch.Tensor | None = None,\n    ) -> tuple[torch.Tensor, torch.Tensor]:\n        raise NotImplementedError(\"Implemente ScaledDotProductAttention.forward\")\n",
+      "examples": [
+        {
+          "input": "Q, K, V de formato (2, 6, 8), causal=True",
+          "output": "output shape=(2, 6, 8), attn_weights shape=(2, 6, 6), triu(attn_weights, 1) == 0",
+          "explanation": "Cada passo i distribui exatamente soma 1.0 de atenção apenas sobre os passos 0..i."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Soma unitária dos pesos de atenção e zeragem estrita da triangular superior",
+          "test_code": "import torch\ntorch.manual_seed(42)\nattn = ScaledDotProductAttention(dropout=0.0)\nq = torch.randn(2, 6, 8)\nk = torch.randn(2, 6, 8)\nv = torch.randn(2, 6, 12)\nout, w = attn(q, k, v, causal=True)\nassert out.shape == (2, 6, 12) and w.shape == (2, 6, 6)\nassert torch.allclose(w.sum(dim=-1), torch.ones(2, 6), atol=1e-6)\nupper = torch.triu(w, diagonal=1)\nassert torch.equal(upper, torch.zeros_like(upper))",
+          "hint_on_fail": "Use torch.triu(torch.ones((t_q, t_k), dtype=torch.bool), diagonal=1) com masked_fill(..., float('-inf'))."
+        },
+        {
+          "id": "pub-02",
+          "name": "Isolamento estrito do futuro em K e V quando causal=True",
+          "test_code": "import torch\ntorch.manual_seed(42)\nattn = ScaledDotProductAttention(dropout=0.0)\nq = torch.randn(2, 10, 8)\nk1 = torch.randn(2, 10, 8)\nv1 = torch.randn(2, 10, 8)\nk2 = k1.clone(); v2 = v1.clone()\nT0 = 4\nk2[:, T0 + 1 :, :] += 1e4\nv2[:, T0 + 1 :, :] -= 1e4\nout1, w1 = attn(q, k1, v1, causal=True)\nout2, w2 = attn(q, k2, v2, causal=True)\nassert torch.allclose(out1[:, : T0 + 1, :], out2[:, : T0 + 1, :], atol=0.0)\nassert torch.allclose(w1[:, : T0 + 1, : T0 + 1], w2[:, : T0 + 1, : T0 + 1], atol=0.0)\nassert not torch.allclose(out1[:, T0 + 1 :, :], out2[:, T0 + 1 :, :])",
+          "hint_on_fail": "Preencha a máscara causal com -inf antes do softmax para garantir zero exato fora da zona causal."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Exatidão numérica de 1/sqrt(d_k) e suporte a tensores multi-head 4D",
+          "test_code": "import math\nimport torch\nattn = ScaledDotProductAttention(dropout=0.0)\nq = torch.tensor([[[1.0, 0.0, 1.0, 0.0], [0.0, 2.0, 0.0, 0.0]]])\nk = torch.tensor([[[1.0, 0.0, 1.0, 0.0], [1.0, 1.0, 0.0, 0.0]]])\nv = torch.tensor([[[10.0, 0.0], [0.0, 20.0]]])\nout, w = attn(q, k, v, causal=False)\ns = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(4.0)\nw_exp = torch.softmax(s, dim=-1)\nassert torch.allclose(w, w_exp, atol=1e-6)\nassert torch.allclose(out, torch.matmul(w_exp, v), atol=1e-6)\nq4 = torch.randn(2, 4, 5, 6); k4 = torch.randn(2, 4, 5, 6); v4 = torch.randn(2, 4, 5, 6)\nout4, w4 = attn(q4, k4, v4, causal=True)\nassert out4.shape == (2, 4, 5, 6) and w4.shape == (2, 4, 5, 5)\nassert torch.allclose(w4.sum(dim=-1), torch.ones(2, 4, 5), atol=1e-6)",
+          "hint_on_fail": "Divida por math.sqrt(q.shape[-1]) e use transpose(-2, -1) para suportar 3D e 4D uniformemente."
+        },
+        {
+          "id": "hid-02",
+          "name": "Atenção não causal e suporte a attn_mask booleana",
+          "test_code": "import torch\ntorch.manual_seed(42)\nattn = ScaledDotProductAttention(dropout=0.0)\nq = torch.randn(1, 4, 4); k = torch.randn(1, 4, 4); v = torch.randn(1, 4, 4)\n_, w_bi = attn(q, k, v, causal=False)\nassert float(w_bi[0, 0, -1].item()) > 0.0\nmask = torch.tensor([[False, False, True, True]] * 4)\n_, w_masked = attn(q, k, v, causal=False, attn_mask=mask)\nassert torch.equal(w_masked[:, :, 2:], torch.zeros(1, 4, 2))",
+          "hint_on_fail": "Quando attn_mask tiver dtype torch.bool, aplique scores.masked_fill(attn_mask, float('-inf'))."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de dimensões incompatíveis, dropout e não-finitude",
+          "test_code": "import torch\nattn = ScaledDotProductAttention()\nfor fn in [\n    lambda: ScaledDotProductAttention(dropout=1.0),\n    lambda: attn(torch.ones(2, 4), torch.ones(2, 4), torch.ones(2, 4)),\n    lambda: attn(torch.ones(2, 3, 4), torch.ones(2, 3, 5), torch.ones(2, 3, 4)),\n    lambda: attn(torch.ones(2, 3, 4), torch.ones(2, 3, 4), torch.ones(2, 5, 4)),\n    lambda: attn(torch.ones(2, 3, 4), torch.ones(3, 3, 4), torch.ones(2, 3, 4)),\n    lambda: attn(torch.tensor([[[float('nan')]]]), torch.ones(1, 1, 1), torch.ones(1, 1, 1)),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide ndim in (3, 4), compatibilidade de batch/heads, d_k e T_k==T_v."
+        }
+      ],
+      "evaluation_criteria": [
+        "Escalonamento exato por $1/\\sqrt{d_k}$ e distribuição `softmax` somando `1.0`.",
+        "Máscara causal triangular superior anulando absolutamente contribuições de passos futuros.",
+        "Suporte unificado a tensores 3D e 4D (multi-head) e validação de compatibilidade."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Calcule `scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(q.shape[-1])`, que funciona tanto em `(B, T, D)` quanto em `(B, H, T, D)`."
+        },
+        {
+          "level": 2,
+          "text": "Se `causal=True`, crie `torch.triu(torch.ones((t_q, t_k), dtype=torch.bool, device=scores.device), diagonal=1)` e aplique `scores.masked_fill(mask, float('-inf'))`."
+        },
+        {
+          "level": 3,
+          "text": "Calcule `attn_weights = torch.softmax(scores, dim=-1)` e retorne `(torch.matmul(self.dropout(attn_weights), v), attn_weights)`."
+        }
+      ],
+      "reference_solution": "\"\"\"Scaled Dot-Product Attention com máscara causal triangular superior.\"\"\"\n\nimport math\n\nimport torch\nimport torch.nn as nn\n\n\nclass ScaledDotProductAttention(nn.Module):\n    \"\"\"Calcula Attention(Q, K, V) = softmax((Q K^T) / sqrt(d_k) + mask) V.\"\"\"\n\n    def __init__(self, dropout: float = 0.0) -> None:\n        super().__init__()\n        if (\n            isinstance(dropout, bool)\n            or not isinstance(dropout, (int, float))\n            or not math.isfinite(float(dropout))\n            or not (0.0 <= float(dropout) < 1.0)\n        ):\n            raise ValueError(\"dropout deve ser finito e estar em [0.0, 1.0).\")\n        self.dropout = nn.Dropout(p=float(dropout))\n\n    def forward(\n        self,\n        q: torch.Tensor,\n        k: torch.Tensor,\n        v: torch.Tensor,\n        causal: bool = True,\n        attn_mask: torch.Tensor | None = None,\n    ) -> tuple[torch.Tensor, torch.Tensor]:\n        for name, t in ((\"q\", q), (\"k\", k), (\"v\", v)):\n            if not isinstance(t, torch.Tensor) or t.ndim not in (3, 4):\n                raise ValueError(f\"{name} deve ser tensor 3D (B, T, D) ou 4D (B, H, T, D).\")\n            if not torch.isfinite(t).all():\n                raise ValueError(f\"{name} deve conter apenas valores finitos.\")\n\n        if not (q.ndim == k.ndim == v.ndim):\n            raise ValueError(\"q, k e v devem possuir o mesmo número de dimensões.\")\n        if q.shape[:-2] != k.shape[:-2] or q.shape[:-2] != v.shape[:-2]:\n            raise ValueError(\"Dimensões iniciais de batch/heads devem coincidir em q, k e v.\")\n        if q.shape[-1] != k.shape[-1] or q.shape[-1] < 1:\n            raise ValueError(\"Dimensão d_k de q e k deve coincidir e ser >= 1.\")\n        if k.shape[-2] != v.shape[-2] or q.shape[-2] < 1 or k.shape[-2] < 1:\n            raise ValueError(\"Comprimento T_k de k e v deve coincidir e comprimentos devem ser >= 1.\")\n        if not isinstance(causal, bool):\n            raise ValueError(\"causal deve ser bool.\")\n\n        d_k = q.shape[-1]\n        t_q, t_k = q.shape[-2], k.shape[-2]\n        scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(d_k)\n\n        if causal:\n            causal_mask = torch.triu(\n                torch.ones((t_q, t_k), dtype=torch.bool, device=scores.device),\n                diagonal=1,\n            )\n            scores = scores.masked_fill(causal_mask, float(\"-inf\"))\n\n        if attn_mask is not None:\n            if not isinstance(attn_mask, torch.Tensor):\n                raise ValueError(\"attn_mask deve ser torch.Tensor.\")\n            if attn_mask.dtype == torch.bool:\n                scores = scores.masked_fill(attn_mask, float(\"-inf\"))\n            else:\n                if not torch.isfinite(attn_mask).all():\n                    raise ValueError(\"attn_mask numérico deve ser finito.\")\n                scores = scores + attn_mask\n\n        attn_weights = torch.softmax(scores, dim=-1)\n        dropped_weights = self.dropout(attn_weights)\n        output = torch.matmul(dropped_weights, v)\n        return output, attn_weights\n",
+      "solution_explanation": "O escalonamento por $1/\\sqrt{d_k}$ estabiliza a magnitude dos logits antes da `softmax`, enquanto a máscara triangular superior com `-inf` garante peso nulo exato e zero vazamento de gradiente a partir de instantes futuros.",
+      "timeout_seconds": 15,
+      "memory_limit_mb": 768
+    },
+    {
+      "id": "m06-ex09",
+      "module_id": "mod-06-deep-learning",
+      "order": 9,
+      "title": "Encoder Transformer Temporal para Detecção de Anomalias em Séries 5G",
+      "statement": "Anomalias em redes 5G (rajadas súbitas de interferência, queda de SINR acompanhada de salto de BLER e bloqueio de PRBs) manifestam-se como correlações temporais não locais entre passos distantes dentro de uma janela.\n\nImplemente:\n\n1. `class TemporalTransformerEncoder(nn.Module)`:\n   - `__init__(self, in_features, d_model=32, n_heads=4, num_layers=2, dim_feedforward=64, max_seq_len=128, num_classes=1, dropout=0.1, causal=True, pooling=\"mean\")`:\n     - Projeta entradas `(B, T, in_features)` para `d_model`, soma embedding posicional aprendível `(1, max_seq_len, d_model)[:, :T, :]` e aplica `num_layers` blocos Pre-LN (`LayerNorm -> Multi-Head Self-Attention (causal opcional) -> Residual`, seguido de `LayerNorm -> FFN (Linear -> GELU -> Dropout -> Linear -> Dropout) -> Residual`).\n     - Aplica `final_norm = nn.LayerNorm(d_model)`, reduz no tempo por `pooling` (`\"mean\"` sobre `dim=1` ou `\"last\"` em `[:, -1, :]`) e projeta com `nn.Linear(d_model, num_classes)`.\n   - `encode_sequence(self, x) -> torch.Tensor`: retorna a representação contextual `(B, T, d_model)` após `final_norm`.\n   - `forward(self, x) -> torch.Tensor`: retorna logits `(B, num_classes)`.\n\n2. `train_anomaly_transformer(X_train, y_train, X_val, y_val, d_model=24, n_heads=4, num_layers=2, epochs=35, lr=6e-3, seed=42) -> dict[str, Any]`:\n   - Padroniza features exclusivamente por `X_train`, treina `TemporalTransformerEncoder` com `BCEWithLogitsLoss`, `AdamW`, `CosineAnnealingLR` e restauração do melhor checkpoint, retornando `{\"model\", \"x_mean\", \"x_scale\", \"train_losses\", \"val_losses\", \"best_val_loss\", \"val_accuracy\", \"val_f1\"}`.",
+      "context": "A arquitetura Pre-LN (`x + Sublayer(LayerNorm(x))`) evita explosão ou desaparecimento de gradientes mesmo sem *warmup* longo de taxa de aprendizado, convergindo rapidamente em séries temporais curtas.",
+      "difficulty": "advanced",
+      "xp": 75,
+      "concepts": [
+        "attention_transformers",
+        "mlp_activations",
+        "regularization_training_loops"
+      ],
+      "requirements": [
+        "Exigir `d_model % n_heads == 0` e `1 <= T <= max_seq_len`.",
+        "Incluir embedding posicional para que a ordem temporal dos passos influencie a representação.",
+        "Quando `causal=True`, `encode_sequence(x)[:, :T0 + 1, :]` deve ser estritamente invariante a perturbações em `x[:, T0 + 1 :, :]`.",
+        "`train_anomaly_transformer` deve atingir `val_accuracy >= 0.90` e `val_f1 >= 0.88` em anomalias sintéticas 5G."
+      ],
+      "starter_code": "\"\"\"Encoder Transformer Temporal para detecção/classificação de anomalias em séries 5G.\"\"\"\n\nfrom typing import Any\n\nimport torch\nimport torch.nn as nn\n\n\nclass TemporalTransformerEncoder(nn.Module):\n    \"\"\"Encoder Transformer com projeção, embedding posicional, blocos Pre-LN e pooling.\"\"\"\n\n    def __init__(\n        self,\n        in_features: int,\n        d_model: int = 32,\n        n_heads: int = 4,\n        num_layers: int = 2,\n        dim_feedforward: int = 64,\n        max_seq_len: int = 128,\n        num_classes: int = 1,\n        dropout: float = 0.1,\n        causal: bool = True,\n        pooling: str = \"mean\",\n    ) -> None:\n        super().__init__()\n        raise NotImplementedError(\"Implemente TemporalTransformerEncoder.__init__\")\n\n    def encode_sequence(self, x: torch.Tensor) -> torch.Tensor:\n        \"\"\"Retorna representações contextuais (B, T, d_model) antes do pooling.\"\"\"\n        raise NotImplementedError(\"Implemente TemporalTransformerEncoder.encode_sequence\")\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        \"\"\"Retorna logits de classificação (B, num_classes).\"\"\"\n        raise NotImplementedError(\"Implemente TemporalTransformerEncoder.forward\")\n\n\ndef train_anomaly_transformer(\n    X_train: torch.Tensor,\n    y_train: torch.Tensor,\n    X_val: torch.Tensor,\n    y_val: torch.Tensor,\n    d_model: int = 24,\n    n_heads: int = 4,\n    num_layers: int = 2,\n    epochs: int = 35,\n    lr: float = 6e-3,\n    seed: int = 42,\n) -> dict[str, Any]:\n    \"\"\"Treina TemporalTransformerEncoder com BCEWithLogitsLoss e avalia detecção de anomalias.\"\"\"\n    raise NotImplementedError(\"Implemente train_anomaly_transformer\")\n",
+      "examples": [
+        {
+          "input": "Janelas 5G (160, 10, 4) com rajadas anômalas de BLER + queda de SINR",
+          "output": "val_accuracy >= 0.92, val_f1 >= 0.90, logits shape=(B, 1)",
+          "explanation": "Self-Attention identifica padrões conjuntos entre passos distintos e separa janelas anômalas das normais."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Formas de encode_sequence/forward, modos de pooling e sensibilidade posicional",
+          "test_code": "import torch\ntorch.manual_seed(42)\nenc_mean = TemporalTransformerEncoder(in_features=4, d_model=16, n_heads=4, num_layers=2, max_seq_len=32, num_classes=2, dropout=0.0, pooling='mean')\nenc_last = TemporalTransformerEncoder(in_features=4, d_model=16, n_heads=4, num_layers=2, max_seq_len=32, num_classes=1, dropout=0.0, pooling='last')\nx = torch.randn(3, 10, 4)\nenc_mean.eval(); enc_last.eval()\nassert enc_mean.encode_sequence(x).shape == (3, 10, 16)\nassert enc_mean(x).shape == (3, 2)\nassert enc_last(x).shape == (3, 1)\nx_perm = x[:, torch.randperm(10), :]\nassert not torch.allclose(enc_mean(x), enc_mean(x_perm), atol=1e-4)",
+          "hint_on_fail": "Verifique se o embedding posicional é somado após input_proj e se pooling='mean' reduz sobre dim=1."
+        },
+        {
+          "id": "pub-02",
+          "name": "Convergência em classificação de rajadas anômalas em séries KPM 5G",
+          "test_code": "import torch\ntorch.manual_seed(42)\ndef make_kpm_anomalies(n, T=10):\n    t = torch.linspace(0.0, 3.14, T).view(1, T, 1)\n    prb = 0.45 + 0.15 * torch.sin(t) + 0.04 * torch.randn(n, T, 1)\n    sinr = 16.0 - 4.0 * prb + 0.5 * torch.randn(n, T, 1)\n    bler = 0.015 + 0.005 * torch.randn(n, T, 1)\n    ues = 25.0 + 10.0 * prb + 1.0 * torch.randn(n, T, 1)\n    X = torch.cat([prb, sinr, bler, ues], dim=-1)\n    y = torch.zeros(n)\n    for i in range(n):\n        if i % 2 == 1:\n            y[i] = 1.0\n            pos = int((i * 3) % (T - 2))\n            X[i, pos:pos+3, 0] += 0.40\n            X[i, pos:pos+3, 1] -= 9.0\n            X[i, pos:pos+3, 2] += 0.18\n    return X, y\nX_tr, y_tr = make_kpm_anomalies(128)\nX_va, y_va = make_kpm_anomalies(48)\nrep = train_anomaly_transformer(X_tr, y_tr, X_va, y_va, d_model=24, n_heads=4, num_layers=2, epochs=30, lr=6e-3, seed=42)\nassert rep['val_accuracy'] >= 0.92\nassert rep['val_f1'] >= 0.90\nassert rep['val_losses'][-1] < 0.4 * rep['val_losses'][0]",
+          "hint_on_fail": "Padronize X por X_train, use BCEWithLogitsLoss e restaure o checkpoint de menor val_loss."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Causalidade temporal estrita em encode_sequence quando causal=True",
+          "test_code": "import torch\ntorch.manual_seed(42)\nenc = TemporalTransformerEncoder(in_features=3, d_model=16, n_heads=4, num_layers=2, dropout=0.0, causal=True)\nenc.eval()\nx1 = torch.randn(2, 12, 3)\nx2 = x1.clone()\nT0 = 5\nx2[:, T0 + 1 :, :] += 1000.0\nwith torch.no_grad():\n    h1 = enc.encode_sequence(x1)\n    h2 = enc.encode_sequence(x2)\nassert torch.allclose(h1[:, : T0 + 1, :], h2[:, : T0 + 1, :], atol=1e-6)\nassert not torch.allclose(h1[:, T0 + 1 :, :], h2[:, T0 + 1 :, :])",
+          "hint_on_fail": "Aplique a máscara triangular superior em todas as camadas de atenção quando causal=True."
+        },
+        {
+          "id": "hid-02",
+          "name": "Reprodutibilidade e restauração do melhor checkpoint na validação",
+          "test_code": "import torch\ntorch.manual_seed(10)\nX_tr = torch.randn(40, 8, 3); y_tr = (X_tr[:, :, 0].mean(dim=1) > 0).float()\nX_va = torch.randn(20, 8, 3); y_va = (X_va[:, :, 0].mean(dim=1) > 0).float()\nr1 = train_anomaly_transformer(X_tr, y_tr, X_va, y_va, epochs=12, seed=42)\nr2 = train_anomaly_transformer(X_tr, y_tr, X_va, y_va, epochs=12, seed=42)\nassert r1['best_val_loss'] == r2['best_val_loss']\nassert r1['val_f1'] == r2['val_f1']\nassert r1['best_val_loss'] <= r1['val_losses'][-1] + 1e-7",
+          "hint_on_fail": "Fixe torch.manual_seed(seed) antes de criar o DataLoader com shuffle=True e o modelo."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações defensivas de heads, max_seq_len, pooling e rótulos",
+          "test_code": "import torch\nfor fn in [\n    lambda: TemporalTransformerEncoder(4, d_model=18, n_heads=4),\n    lambda: TemporalTransformerEncoder(4, pooling='max'),\n    lambda: TemporalTransformerEncoder(4, num_layers=0),\n    lambda: TemporalTransformerEncoder(4, max_seq_len=8)(torch.ones(2, 10, 4)),\n    lambda: TemporalTransformerEncoder(4)(torch.ones(2, 5, 3)),\n    lambda: train_anomaly_transformer(torch.ones(8, 4, 2), torch.tensor([0., 2., 0., 1., 0., 1., 0., 1.]), torch.ones(4, 4, 2), torch.zeros(4)),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide d_model % n_heads == 0, T <= max_seq_len, pooling in {'mean','last'} e rótulos binários."
+        }
+      ],
+      "evaluation_criteria": [
+        "Implementação completa de bloco Transformer Pre-LN com Self-Attention multi-cabeça, residual, LayerNorm e FFN.",
+        "Causalidade estrita por passo em `encode_sequence` quando `causal=True`.",
+        "Treinamento determinístico e convergência elevada em detecção de anomalias 5G."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Para projetar `Q, K, V` em múltiplas cabeças, aplique `Linear(d_model, 3 * d_model)` e reorganize com `.view(B, T, 3, n_heads, d_head).permute(2, 0, 3, 1, 4)`."
+        },
+        {
+          "level": 2,
+          "text": "Em cada bloco Pre-LN, execute `x = x + self.drop1(self.attn(self.norm1(x)))` e depois `x = x + self.ffn(self.norm2(x))`."
+        },
+        {
+          "level": 3,
+          "text": "Fixe `torch.manual_seed(seed)` antes de inicializar pesos e do `DataLoader(shuffle=True)`, garantindo determinismo completo."
+        }
+      ],
+      "reference_solution": "\"\"\"Encoder Transformer Temporal para detecção/classificação de anomalias em séries 5G.\"\"\"\n\nimport copy\nimport math\nfrom typing import Any\n\nimport torch\nimport torch.nn as nn\nfrom torch.utils.data import DataLoader, TensorDataset\n\n\nclass _MultiHeadCausalSelfAttention(nn.Module):\n    def __init__(self, d_model: int, n_heads: int, dropout: float, causal: bool) -> None:\n        super().__init__()\n        self.d_model = d_model\n        self.n_heads = n_heads\n        self.d_head = d_model // n_heads\n        self.causal = causal\n        self.qkv_proj = nn.Linear(d_model, 3 * d_model)\n        self.out_proj = nn.Linear(d_model, d_model)\n        self.attn_drop = nn.Dropout(p=dropout)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        bsz, seq_len, _ = x.shape\n        qkv = self.qkv_proj(x).view(bsz, seq_len, 3, self.n_heads, self.d_head)\n        qkv = qkv.permute(2, 0, 3, 1, 4)\n        q, k, v = qkv[0], qkv[1], qkv[2]\n\n        scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(self.d_head)\n        if self.causal:\n            mask = torch.triu(\n                torch.ones((seq_len, seq_len), dtype=torch.bool, device=x.device),\n                diagonal=1,\n            )\n            scores = scores.masked_fill(mask, float(\"-inf\"))\n\n        weights = self.attn_drop(torch.softmax(scores, dim=-1))\n        ctx = torch.matmul(weights, v).transpose(1, 2).contiguous().view(bsz, seq_len, self.d_model)\n        return self.out_proj(ctx)\n\n\nclass _TransformerEncoderBlock(nn.Module):\n    def __init__(\n        self,\n        d_model: int,\n        n_heads: int,\n        dim_feedforward: int,\n        dropout: float,\n        causal: bool,\n    ) -> None:\n        super().__init__()\n        self.norm1 = nn.LayerNorm(d_model)\n        self.attn = _MultiHeadCausalSelfAttention(d_model, n_heads, dropout=dropout, causal=causal)\n        self.drop1 = nn.Dropout(p=dropout)\n\n        self.norm2 = nn.LayerNorm(d_model)\n        self.ffn = nn.Sequential(\n            nn.Linear(d_model, dim_feedforward),\n            nn.GELU(),\n            nn.Dropout(p=dropout),\n            nn.Linear(dim_feedforward, d_model),\n            nn.Dropout(p=dropout),\n        )\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        x = x + self.drop1(self.attn(self.norm1(x)))\n        x = x + self.ffn(self.norm2(x))\n        return x\n\n\nclass TemporalTransformerEncoder(nn.Module):\n    \"\"\"Encoder Transformer com projeção, embedding posicional, blocos Pre-LN e pooling.\"\"\"\n\n    def __init__(\n        self,\n        in_features: int,\n        d_model: int = 32,\n        n_heads: int = 4,\n        num_layers: int = 2,\n        dim_feedforward: int = 64,\n        max_seq_len: int = 128,\n        num_classes: int = 1,\n        dropout: float = 0.1,\n        causal: bool = True,\n        pooling: str = \"mean\",\n    ) -> None:\n        super().__init__()\n        for name, val in (\n            (\"in_features\", in_features),\n            (\"d_model\", d_model),\n            (\"n_heads\", n_heads),\n            (\"num_layers\", num_layers),\n            (\"dim_feedforward\", dim_feedforward),\n            (\"max_seq_len\", max_seq_len),\n            (\"num_classes\", num_classes),\n        ):\n            if isinstance(val, bool) or not isinstance(val, int) or val < 1:\n                raise ValueError(f\"{name} deve ser inteiro >= 1.\")\n        if d_model % n_heads != 0:\n            raise ValueError(\"d_model deve ser divisível por n_heads.\")\n        if (\n            isinstance(dropout, bool)\n            or not isinstance(dropout, (int, float))\n            or not math.isfinite(float(dropout))\n            or not (0.0 <= float(dropout) < 1.0)\n        ):\n            raise ValueError(\"dropout deve estar em [0.0, 1.0).\")\n        if not isinstance(causal, bool):\n            raise ValueError(\"causal deve ser bool.\")\n        if pooling not in {\"mean\", \"last\"}:\n            raise ValueError(\"pooling deve ser 'mean' ou 'last'.\")\n\n        self.in_features = in_features\n        self.d_model = d_model\n        self.n_heads = n_heads\n        self.num_layers = num_layers\n        self.max_seq_len = max_seq_len\n        self.num_classes = num_classes\n        self.causal = causal\n        self.pooling = pooling\n\n        self.input_proj = nn.Linear(in_features, d_model)\n        self.pos_embedding = nn.Parameter(torch.empty(1, max_seq_len, d_model))\n        nn.init.normal_(self.pos_embedding, mean=0.0, std=0.02)\n        self.in_drop = nn.Dropout(p=float(dropout))\n        self.layers = nn.ModuleList(\n            [\n                _TransformerEncoderBlock(\n                    d_model=d_model,\n                    n_heads=n_heads,\n                    dim_feedforward=dim_feedforward,\n                    dropout=float(dropout),\n                    causal=causal,\n                )\n                for _ in range(num_layers)\n            ]\n        )\n        self.final_norm = nn.LayerNorm(d_model)\n        self.head = nn.Linear(d_model, num_classes)\n\n    def encode_sequence(self, x: torch.Tensor) -> torch.Tensor:\n        \"\"\"Retorna representações contextuais (B, T, d_model) antes do pooling.\"\"\"\n        if not isinstance(x, torch.Tensor) or x.ndim != 3:\n            raise ValueError(\"x deve ser tensor 3D (B, T, F).\")\n        if x.shape[0] < 1 or x.shape[1] < 1 or x.shape[1] > self.max_seq_len or x.shape[2] != self.in_features:\n            raise ValueError(\n                f\"Esperado formato (B>=1, 1<=T<={self.max_seq_len}, {self.in_features}), recebido {tuple(x.shape)}.\"\n            )\n        if not torch.isfinite(x).all():\n            raise ValueError(\"x deve conter apenas valores finitos.\")\n\n        seq_len = x.shape[1]\n        h = self.in_drop(self.input_proj(x) + self.pos_embedding[:, :seq_len, :])\n        for layer in self.layers:\n            h = layer(h)\n        return self.final_norm(h)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        \"\"\"Retorna logits de classificação (B, num_classes).\"\"\"\n        h = self.encode_sequence(x)\n        pooled = h.mean(dim=1) if self.pooling == \"mean\" else h[:, -1, :]\n        return self.head(pooled)\n\n\ndef _validate_cls_split(X: torch.Tensor, y: torch.Tensor, name: str) -> tuple[torch.Tensor, torch.Tensor]:\n    if not isinstance(X, torch.Tensor) or not isinstance(y, torch.Tensor):\n        raise ValueError(f\"X_{name} e y_{name} devem ser torch.Tensor.\")\n    if X.ndim != 3 or X.shape[0] < 2 or X.shape[1] < 1 or X.shape[2] < 1:\n        raise ValueError(f\"X_{name} deve ter formato (B>=2, T>=1, F>=1).\")\n    if y.ndim != 1 or y.shape[0] != X.shape[0]:\n        raise ValueError(f\"y_{name} deve ser vetor 1D com mesmo batch de X_{name}.\")\n    if not torch.isfinite(X).all() or not torch.isfinite(y).all():\n        raise ValueError(f\"X_{name} e y_{name} devem conter apenas valores finitos.\")\n    if not torch.all((y == 0) | (y == 1)).item():\n        raise ValueError(f\"y_{name} deve conter apenas rótulos binários em {{0, 1}}.\")\n    return X.to(dtype=torch.float32), y.to(dtype=torch.float32)\n\n\ndef _binary_metrics(y_true: torch.Tensor, logits: torch.Tensor) -> tuple[float, float]:\n    probs = torch.sigmoid(logits.view(-1))\n    preds = (probs >= 0.5).to(dtype=torch.int64)\n    yt = y_true.to(dtype=torch.int64).view(-1)\n    acc = float((preds == yt).to(dtype=torch.float32).mean().item())\n    tp = int(((preds == 1) & (yt == 1)).sum().item())\n    fp = int(((preds == 1) & (yt == 0)).sum().item())\n    fn = int(((preds == 0) & (yt == 1)).sum().item())\n    denom = 2 * tp + fp + fn\n    f1 = 0.0 if denom == 0 else float(2 * tp / denom)\n    return acc, f1\n\n\ndef train_anomaly_transformer(\n    X_train: torch.Tensor,\n    y_train: torch.Tensor,\n    X_val: torch.Tensor,\n    y_val: torch.Tensor,\n    d_model: int = 24,\n    n_heads: int = 4,\n    num_layers: int = 2,\n    epochs: int = 35,\n    lr: float = 6e-3,\n    seed: int = 42,\n) -> dict[str, Any]:\n    \"\"\"Treina TemporalTransformerEncoder com BCEWithLogitsLoss e avalia detecção de anomalias.\"\"\"\n    x_tr, y_tr = _validate_cls_split(X_train, y_train, \"train\")\n    x_va, y_va = _validate_cls_split(X_val, y_val, \"val\")\n    if x_tr.shape[2] != x_va.shape[2]:\n        raise ValueError(\"X_train e X_val devem possuir o mesmo número de features F.\")\n    if isinstance(epochs, bool) or not isinstance(epochs, int) or epochs < 1:\n        raise ValueError(\"epochs deve ser inteiro >= 1.\")\n    if isinstance(lr, bool) or not isinstance(lr, (int, float)) or not math.isfinite(float(lr)) or float(lr) <= 0.0:\n        raise ValueError(\"lr deve ser finito e > 0.\")\n    if isinstance(seed, bool) or not isinstance(seed, int):\n        raise ValueError(\"seed deve ser inteiro.\")\n\n    torch.manual_seed(seed)\n\n    x_mean = x_tr.mean(dim=(0, 1))\n    x_scale = torch.clamp(x_tr.std(dim=(0, 1), unbiased=False), min=1e-6)\n    x_tr_n = (x_tr - x_mean.view(1, 1, -1)) / x_scale.view(1, 1, -1)\n    x_va_n = (x_va - x_mean.view(1, 1, -1)) / x_scale.view(1, 1, -1)\n\n    max_len = max(int(x_tr.shape[1]), int(x_va.shape[1]), 16)\n    model = TemporalTransformerEncoder(\n        in_features=x_tr.shape[2],\n        d_model=d_model,\n        n_heads=n_heads,\n        num_layers=num_layers,\n        dim_feedforward=2 * d_model,\n        max_seq_len=max_len,\n        num_classes=1,\n        dropout=0.1,\n        causal=True,\n        pooling=\"mean\",\n    )\n\n    loader = DataLoader(TensorDataset(x_tr_n, y_tr.unsqueeze(1)), batch_size=32, shuffle=True)\n    optimizer = torch.optim.AdamW(model.parameters(), lr=float(lr), weight_decay=1e-4)\n    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=1e-4)\n    loss_fn = nn.BCEWithLogitsLoss()\n\n    train_losses: list[float] = []\n    val_losses: list[float] = []\n    best_val_loss = float(\"inf\")\n    best_state = copy.deepcopy(model.state_dict())\n\n    for _ in range(epochs):\n        model.train()\n        tr_sum = 0.0\n        tr_n = 0\n        for xb, yb in loader:\n            optimizer.zero_grad(set_to_none=True)\n            logits = model(xb)\n            loss = loss_fn(logits, yb)\n            loss.backward()\n            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)\n            optimizer.step()\n            bs = int(xb.shape[0])\n            tr_sum += float(loss.detach().item()) * bs\n            tr_n += bs\n        scheduler.step()\n\n        model.eval()\n        with torch.no_grad():\n            val_logits = model(x_va_n)\n            val_loss = float(loss_fn(val_logits, y_va.unsqueeze(1)).item())\n\n        train_losses.append(tr_sum / tr_n)\n        val_losses.append(val_loss)\n        if val_loss < best_val_loss:\n            best_val_loss = val_loss\n            best_state = copy.deepcopy(model.state_dict())\n\n    model.load_state_dict(best_state)\n    model.eval()\n    with torch.no_grad():\n        val_logits = model(x_va_n)\n        val_acc, val_f1 = _binary_metrics(y_va, val_logits)\n\n    return {\n        \"model\": model,\n        \"x_mean\": x_mean,\n        \"x_scale\": x_scale,\n        \"train_losses\": train_losses,\n        \"val_losses\": val_losses,\n        \"best_val_loss\": float(best_val_loss),\n        \"val_accuracy\": val_acc,\n        \"val_f1\": val_f1,\n    }\n",
+      "solution_explanation": "Separar `encode_sequence` e `forward` permite auditar a invariância causal passo a passo antes do pooling temporal. A arquitetura Pre-LN com `GELU` e embeddings posicionais aprendíveis converge rapidamente em janelas multivariadas de telemetria 5G.",
+      "timeout_seconds": 15,
+      "memory_limit_mb": 768
+    },
+    {
+      "id": "m06-ex10",
+      "module_id": "mod-06-deep-learning",
+      "order": 10,
+      "title": "Rede Neural Multi-Tarefa (Throughput + Violação de SLA) com Perdas Combinadas",
+      "statement": "Em xApps de garantia de SLA 5G, é vantajoso compartilhar uma representação latente única das métricas de rádio para prever simultaneamente uma grandeza contínua (**throughput** em Mbps via perda robusta `SmoothL1Loss`/Huber) e um evento binário (**risco de violação de SLA** via `BCEWithLogitsLoss`):\n\n$$\\mathcal{L}_{\\text{total}} = w_{\\text{reg}}\\,\\mathcal{L}_{\\text{SmoothL1}}(\\hat{y}_{\\text{tp}}, y_{\\text{tp}}) + w_{\\text{cls}}\\,\\mathcal{L}_{\\text{BCEWithLogits}}(z_{\\text{sla}}, y_{\\text{sla}})$$\n\nImplemente:\n\n1. `class MultiTaskRadioNet(nn.Module)`:\n   - `__init__(self, in_features: int, hidden_dim: int = 48, dropout: float = 0.1)`: backbone compartilhado (`Linear -> LayerNorm -> GELU -> Dropout -> Linear -> LayerNorm -> GELU`) conectado a duas cabeças paralelas `throughput_head` e `sla_head`.\n   - `forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]`: recebe `(B, in_features)` e retorna `(throughput_pred, sla_logit)` ambos 1D com formato `(B,)`.\n\n2. `compute_multitask_loss(throughput_pred, sla_logit, throughput_target, sla_target, reg_weight=1.0, cls_weight=1.0, huber_beta=1.0) -> dict[str, torch.Tensor]`:\n   - Retorna `{\"total_loss\", \"reg_loss\", \"cls_loss\"}` mantendo o grafo diferenciável.\n\n3. `train_multitask_radio_net(X_train, y_tp_train, y_sla_train, X_val, y_tp_val, y_sla_val, ...) -> dict[str, Any]`:\n   - Padroniza `X` apenas em `X_train`, treina com `AdamW`, `CosineAnnealingLR` e `clip_grad_norm_`, restaura o melhor checkpoint e retorna `{\"model\", \"x_mean\", \"x_scale\", \"train_losses\", \"val_losses\", \"best_val_loss\", \"val_reg_mae\", \"val_reg_rmse\", \"val_sla_accuracy\", \"val_sla_f1\"}`.",
+      "context": "O aprendizado multi-tarefa atua como regularizador implícito: a supervisão contínua do throughput ajuda a estruturar o espaço latente na fronteira de decisão do classificador de violação de SLA.",
+      "difficulty": "advanced",
+      "xp": 75,
+      "concepts": [
+        "mlp_activations",
+        "loss_functions_optimizers",
+        "regularization_training_loops",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "`MultiTaskRadioNet.forward` deve retornar dois tensores 1D `(B,)` a partir de `(B, in_features)`.",
+        "`compute_multitask_loss` deve utilizar `nn.SmoothL1Loss(beta=huber_beta)` e `nn.BCEWithLogitsLoss()`.",
+        "`train_multitask_radio_net` deve convergir simultaneamente em ambas as tarefas em menos de 3 segundos.",
+        "Zero vazamento de dados de `X_val` na normalização e restauração fiel do melhor estado."
+      ],
+      "starter_code": "\"\"\"Rede neural multi-tarefa (regressão de throughput + classificação de violação SLA).\"\"\"\n\nfrom typing import Any\n\nimport torch\nimport torch.nn as nn\n\n\nclass MultiTaskRadioNet(nn.Module):\n    \"\"\"Backbone compartilhado com duas cabeças: regressão de throughput e logit de SLA.\"\"\"\n\n    def __init__(\n        self,\n        in_features: int,\n        hidden_dim: int = 48,\n        dropout: float = 0.1,\n    ) -> None:\n        super().__init__()\n        raise NotImplementedError(\"Implemente MultiTaskRadioNet.__init__\")\n\n    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:\n        \"\"\"Retorna (throughput_pred, sla_logit), ambos com formato (B,).\"\"\"\n        raise NotImplementedError(\"Implemente MultiTaskRadioNet.forward\")\n\n\ndef compute_multitask_loss(\n    throughput_pred: torch.Tensor,\n    sla_logit: torch.Tensor,\n    throughput_target: torch.Tensor,\n    sla_target: torch.Tensor,\n    reg_weight: float = 1.0,\n    cls_weight: float = 1.0,\n    huber_beta: float = 1.0,\n) -> dict[str, torch.Tensor]:\n    \"\"\"Combina SmoothL1Loss(beta=huber_beta) para throughput e BCEWithLogitsLoss para SLA.\"\"\"\n    raise NotImplementedError(\"Implemente compute_multitask_loss\")\n\n\ndef train_multitask_radio_net(\n    X_train: torch.Tensor,\n    y_tp_train: torch.Tensor,\n    y_sla_train: torch.Tensor,\n    X_val: torch.Tensor,\n    y_tp_val: torch.Tensor,\n    y_sla_val: torch.Tensor,\n    hidden_dim: int = 48,\n    epochs: int = 65,\n    lr: float = 2.5e-2,\n    reg_weight: float = 1.0,\n    cls_weight: float = 1.0,\n    seed: int = 42,\n) -> dict[str, Any]:\n    \"\"\"Treina MultiTaskRadioNet sem leakage e restaura o melhor checkpoint de validação.\"\"\"\n    raise NotImplementedError(\"Implemente train_multitask_radio_net\")\n",
+      "examples": [
+        {
+          "input": "220 amostras de telemetria 5G (SINR, PRB, UEs, CQI) -> throughput Mbps + SLA binary",
+          "output": "val_reg_mae < 2.5 Mbps, val_sla_accuracy >= 0.90, val_sla_f1 >= 0.85",
+          "explanation": "Ambas as cabeças compartilham o backbone e convergem juntas sob AdamW + CosineAnnealingLR."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Contrato multi-cabeça, cálculo das perdas e gradientes no backbone",
+          "test_code": "import torch\ntorch.manual_seed(42)\nnet = MultiTaskRadioNet(in_features=4, hidden_dim=32, dropout=0.0)\nx = torch.randn(8, 4)\ntp_pred, sla_logit = net(x)\nassert tp_pred.shape == (8,) and sla_logit.shape == (8,)\nlosses = compute_multitask_loss(tp_pred, sla_logit, torch.ones(8) * 10.0, torch.tensor([0.,1.,0.,1.,0.,1.,0.,1.]))\nassert set(losses.keys()) == {'total_loss', 'reg_loss', 'cls_loss'}\nlosses['total_loss'].backward()\nfirst_w = next(net.backbone.parameters())\nassert first_w.grad is not None and torch.abs(first_w.grad).sum() > 0",
+          "hint_on_fail": "Faça .squeeze(-1) nas saídas das cabeças e mantenha total_loss conectado a reg_loss e cls_loss."
+        },
+        {
+          "id": "pub-02",
+          "name": "Convergência conjunta em dataset sintético de throughput e violação de SLA",
+          "test_code": "import torch\ntorch.manual_seed(42)\nn = 240\nsinr = torch.empty(n).uniform_(0.0, 22.0)\nprb = torch.empty(n).uniform_(0.15, 0.95)\nues = 10.0 + 50.0 * prb + torch.randn(n) * 2.0\ncqi = torch.clamp(0.6 * sinr + 2.0, 1.0, 15.0)\nX = torch.stack([sinr, prb, ues, cqi], dim=1)\ntp = 5.5 * torch.log2(1.0 + torch.pow(10.0, sinr / 10.0)) * (1.0 - 0.45 * prb) + torch.randn(n) * 0.6\nsla = ((tp < 14.0) | ((prb > 0.85) & (sinr < 8.0))).float()\nrep = train_multitask_radio_net(X[:180], tp[:180], sla[:180], X[180:], tp[180:], sla[180:], hidden_dim=48, epochs=65, lr=2.5e-2, seed=42)\nassert rep['val_reg_mae'] < 2.5\nassert rep['val_sla_accuracy'] >= 0.90\nassert rep['val_sla_f1'] >= 0.85\nassert rep['val_losses'][-1] < 0.35 * rep['val_losses'][0]",
+          "hint_on_fail": "Padronize X pelo treino e treine com minibatch DataLoader + AdamW + CosineAnnealingLR."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Ponderação exata reg_weight/cls_weight e comportamento quadrático-linear de SmoothL1",
+          "test_code": "import math\nimport torch\ntp_p = torch.tensor([10.0, 20.0])\ntp_t = torch.tensor([10.5, 15.0])\nsla_l = torch.tensor([2.0, -2.0])\nsla_t = torch.tensor([1.0, 0.0])\nl_both = compute_multitask_loss(tp_p, sla_l, tp_t, sla_t, reg_weight=2.0, cls_weight=0.5, huber_beta=1.0)\nl_reg = compute_multitask_loss(tp_p, sla_l, tp_t, sla_t, reg_weight=1.0, cls_weight=0.0, huber_beta=1.0)\nl_cls = compute_multitask_loss(tp_p, sla_l, tp_t, sla_t, reg_weight=0.0, cls_weight=1.0, huber_beta=1.0)\nexpected_smooth = 0.5 * (0.5 * 0.25 / 1.0 + (5.0 - 0.5))\nassert math.isclose(float(l_reg['total_loss'].item()), expected_smooth, rel_tol=1e-6)\nassert math.isclose(float(l_both['total_loss'].item()), 2.0 * float(l_reg['reg_loss'].item()) + 0.5 * float(l_cls['cls_loss'].item()), rel_tol=1e-6)",
+          "hint_on_fail": "Use nn.SmoothL1Loss(beta=huber_beta) e pondere total_loss = reg_weight * reg_loss + cls_weight * cls_loss."
+        },
+        {
+          "id": "hid-02",
+          "name": "Reprodutibilidade e isolamento estatístico de X_val",
+          "test_code": "import torch\ntorch.manual_seed(7)\nX_tr = torch.randn(40, 3); tp_tr = X_tr[:, 0] * 5.0 + 10.0; sla_tr = (tp_tr < 10.0).float()\nX_va = torch.randn(20, 3); tp_va = X_va[:, 0] * 5.0 + 10.0; sla_va = (tp_va < 10.0).float()\nr1 = train_multitask_radio_net(X_tr, tp_tr, sla_tr, X_va, tp_va, sla_va, epochs=15, seed=42)\nr2 = train_multitask_radio_net(X_tr, tp_tr, sla_tr, X_va, tp_va, sla_va, epochs=15, seed=42)\nassert r1['best_val_loss'] == r2['best_val_loss'] and torch.equal(r1['x_mean'], r2['x_mean'])\nr3 = train_multitask_radio_net(X_tr, tp_tr, sla_tr, X_va * 500.0, tp_va, sla_va, epochs=15, seed=42)\nassert torch.equal(r1['x_mean'], r3['x_mean']) and torch.equal(r1['x_scale'], r3['x_scale'])",
+          "hint_on_fail": "Calcule x_mean e x_scale exclusivamente em X_train."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações defensivas em MultiTaskRadioNet e compute_multitask_loss",
+          "test_code": "import torch\nfor fn in [\n    lambda: MultiTaskRadioNet(0),\n    lambda: MultiTaskRadioNet(4, hidden_dim=0),\n    lambda: MultiTaskRadioNet(4, dropout=1.0),\n    lambda: MultiTaskRadioNet(4)(torch.ones(2, 3)),\n    lambda: compute_multitask_loss(torch.ones(2), torch.ones(2), torch.ones(3), torch.ones(2)),\n    lambda: compute_multitask_loss(torch.ones(2), torch.ones(2), torch.ones(2), torch.tensor([0.0, 2.0])),\n    lambda: compute_multitask_loss(torch.ones(2), torch.ones(2), torch.ones(2), torch.ones(2), huber_beta=0.0),\n    lambda: compute_multitask_loss(torch.ones(2), torch.ones(2), torch.ones(2), torch.ones(2), reg_weight=-1.0),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide pesos não negativos, huber_beta > 0, rótulos binários e consistência dimensional."
+        }
+      ],
+      "evaluation_criteria": [
+        "Arquitetura multi-cabeça limpa com backbone compartilhado e cabeças especializadas.",
+        "Combinação diferenciável de `SmoothL1Loss` e `BCEWithLogitsLoss` com gradientes fluindo para o backbone.",
+        "Convergência simultânea rápida, determinística e sem vazamento de dados."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Projete as duas cabeças independentemente a partir da saída `h = self.backbone(x)` e aplique `.squeeze(-1)` para obter vetores `(B,)`."
+        },
+        {
+          "level": 2,
+          "text": "Use `nn.SmoothL1Loss(beta=float(huber_beta))` para o alvo contínuo e `nn.BCEWithLogitsLoss()` sobre o logit bruto (sem aplicar `sigmoid` antes)."
+        },
+        {
+          "level": 3,
+          "text": "Padronize `X` usando apenas `X_train`, e avalie MAE, RMSE, acurácia e F1 após restaurar o checkpoint de menor `val_loss`."
+        }
+      ],
+      "reference_solution": "\"\"\"Rede neural multi-tarefa (regressão de throughput + classificação de violação SLA).\"\"\"\n\nimport copy\nimport math\nfrom typing import Any\n\nimport torch\nimport torch.nn as nn\nfrom torch.utils.data import DataLoader, TensorDataset\n\n\nclass MultiTaskRadioNet(nn.Module):\n    \"\"\"Backbone compartilhado com duas cabeças: regressão de throughput e logit de SLA.\"\"\"\n\n    def __init__(\n        self,\n        in_features: int,\n        hidden_dim: int = 48,\n        dropout: float = 0.1,\n    ) -> None:\n        super().__init__()\n        if isinstance(in_features, bool) or not isinstance(in_features, int) or in_features < 1:\n            raise ValueError(\"in_features deve ser inteiro >= 1.\")\n        if isinstance(hidden_dim, bool) or not isinstance(hidden_dim, int) or hidden_dim < 1:\n            raise ValueError(\"hidden_dim deve ser inteiro >= 1.\")\n        if (\n            isinstance(dropout, bool)\n            or not isinstance(dropout, (int, float))\n            or not math.isfinite(float(dropout))\n            or not (0.0 <= float(dropout) < 1.0)\n        ):\n            raise ValueError(\"dropout deve estar em [0.0, 1.0).\")\n\n        self.in_features = in_features\n        self.hidden_dim = hidden_dim\n        head_mid = max(1, hidden_dim // 2)\n\n        self.backbone = nn.Sequential(\n            nn.Linear(in_features, hidden_dim),\n            nn.LayerNorm(hidden_dim),\n            nn.GELU(),\n            nn.Dropout(p=float(dropout)),\n            nn.Linear(hidden_dim, hidden_dim),\n            nn.LayerNorm(hidden_dim),\n            nn.GELU(),\n        )\n        self.throughput_head = nn.Sequential(\n            nn.Linear(hidden_dim, head_mid),\n            nn.GELU(),\n            nn.Linear(head_mid, 1),\n        )\n        self.sla_head = nn.Sequential(\n            nn.Linear(hidden_dim, head_mid),\n            nn.GELU(),\n            nn.Linear(head_mid, 1),\n        )\n\n    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:\n        \"\"\"Retorna (throughput_pred, sla_logit), ambos com formato (B,).\"\"\"\n        if not isinstance(x, torch.Tensor) or x.ndim != 2 or x.shape[0] < 1 or x.shape[1] != self.in_features:\n            raise ValueError(f\"Esperado tensor 2D (B>=1, {self.in_features}), recebido {getattr(x, 'shape', None)}.\")\n        if not torch.isfinite(x).all():\n            raise ValueError(\"x deve conter apenas valores finitos.\")\n        h = self.backbone(x)\n        tp_pred = self.throughput_head(h).squeeze(-1)\n        sla_logit = self.sla_head(h).squeeze(-1)\n        return tp_pred, sla_logit\n\n\ndef _check_nonneg_float(val: float, name: str, *, strict_pos: bool = False) -> float:\n    if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)):\n        raise ValueError(f\"{name} deve ser número finito.\")\n    fv = float(val)\n    if strict_pos and fv <= 0.0:\n        raise ValueError(f\"{name} deve ser > 0.\")\n    if not strict_pos and fv < 0.0:\n        raise ValueError(f\"{name} deve ser >= 0.\")\n    return fv\n\n\ndef compute_multitask_loss(\n    throughput_pred: torch.Tensor,\n    sla_logit: torch.Tensor,\n    throughput_target: torch.Tensor,\n    sla_target: torch.Tensor,\n    reg_weight: float = 1.0,\n    cls_weight: float = 1.0,\n    huber_beta: float = 1.0,\n) -> dict[str, torch.Tensor]:\n    \"\"\"Combina SmoothL1Loss(beta=huber_beta) para throughput e BCEWithLogitsLoss para SLA.\"\"\"\n    rw = _check_nonneg_float(reg_weight, \"reg_weight\")\n    cw = _check_nonneg_float(cls_weight, \"cls_weight\")\n    beta_f = _check_nonneg_float(huber_beta, \"huber_beta\", strict_pos=True)\n\n    for name, t in (\n        (\"throughput_pred\", throughput_pred),\n        (\"sla_logit\", sla_logit),\n        (\"throughput_target\", throughput_target),\n        (\"sla_target\", sla_target),\n    ):\n        if not isinstance(t, torch.Tensor) or t.ndim != 1 or t.numel() == 0:\n            raise ValueError(f\"{name} deve ser tensor 1D não vazio.\")\n        if not torch.isfinite(t).all():\n            raise ValueError(f\"{name} deve conter apenas valores finitos.\")\n\n    n = throughput_pred.shape[0]\n    if not (sla_logit.shape[0] == n and throughput_target.shape[0] == n and sla_target.shape[0] == n):\n        raise ValueError(\"Todos os tensores em compute_multitask_loss devem ter o mesmo tamanho B.\")\n    if not torch.all((sla_target == 0) | (sla_target == 1)).item():\n        raise ValueError(\"sla_target deve conter apenas rótulos binários {0, 1}.\")\n\n    reg_loss = nn.SmoothL1Loss(beta=beta_f)(throughput_pred, throughput_target.to(dtype=throughput_pred.dtype))\n    cls_loss = nn.BCEWithLogitsLoss()(sla_logit, sla_target.to(dtype=sla_logit.dtype))\n    total_loss = rw * reg_loss + cw * cls_loss\n    return {\n        \"total_loss\": total_loss,\n        \"reg_loss\": reg_loss,\n        \"cls_loss\": cls_loss,\n    }\n\n\ndef _validate_mt_split(\n    X: torch.Tensor,\n    y_tp: torch.Tensor,\n    y_sla: torch.Tensor,\n    name: str,\n) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:\n    if not (isinstance(X, torch.Tensor) and isinstance(y_tp, torch.Tensor) and isinstance(y_sla, torch.Tensor)):\n        raise ValueError(f\"Entradas de {name} devem ser torch.Tensor.\")\n    if X.ndim != 2 or X.shape[0] < 2 or X.shape[1] < 1:\n        raise ValueError(f\"X_{name} deve ter formato (B>=2, F>=1).\")\n    if y_tp.ndim != 1 or y_sla.ndim != 1 or y_tp.shape[0] != X.shape[0] or y_sla.shape[0] != X.shape[0]:\n        raise ValueError(f\"Alvos de {name} devem ser vetores 1D com mesmo batch de X_{name}.\")\n    if not (torch.isfinite(X).all() and torch.isfinite(y_tp).all() and torch.isfinite(y_sla).all()):\n        raise ValueError(f\"Dados de {name} devem ser finitos.\")\n    if not torch.all((y_sla == 0) | (y_sla == 1)).item():\n        raise ValueError(f\"y_sla_{name} deve conter apenas {{0, 1}}.\")\n    return X.to(dtype=torch.float32), y_tp.to(dtype=torch.float32), y_sla.to(dtype=torch.float32)\n\n\ndef train_multitask_radio_net(\n    X_train: torch.Tensor,\n    y_tp_train: torch.Tensor,\n    y_sla_train: torch.Tensor,\n    X_val: torch.Tensor,\n    y_tp_val: torch.Tensor,\n    y_sla_val: torch.Tensor,\n    hidden_dim: int = 48,\n    epochs: int = 65,\n    lr: float = 2.5e-2,\n    reg_weight: float = 1.0,\n    cls_weight: float = 1.0,\n    seed: int = 42,\n) -> dict[str, Any]:\n    \"\"\"Treina MultiTaskRadioNet sem leakage e restaura o melhor checkpoint de validação.\"\"\"\n    x_tr, tp_tr, sla_tr = _validate_mt_split(X_train, y_tp_train, y_sla_train, \"train\")\n    x_va, tp_va, sla_va = _validate_mt_split(X_val, y_tp_val, y_sla_val, \"val\")\n    if x_tr.shape[1] != x_va.shape[1]:\n        raise ValueError(\"X_train e X_val devem ter o mesmo número de features.\")\n    if isinstance(epochs, bool) or not isinstance(epochs, int) or epochs < 1:\n        raise ValueError(\"epochs deve ser inteiro >= 1.\")\n    lr_f = _check_nonneg_float(lr, \"lr\", strict_pos=True)\n    rw = _check_nonneg_float(reg_weight, \"reg_weight\")\n    cw = _check_nonneg_float(cls_weight, \"cls_weight\")\n    if isinstance(seed, bool) or not isinstance(seed, int):\n        raise ValueError(\"seed deve ser inteiro.\")\n\n    torch.manual_seed(seed)\n\n    x_mean = x_tr.mean(dim=0)\n    x_scale = torch.clamp(x_tr.std(dim=0, unbiased=False), min=1e-6)\n    x_tr_n = (x_tr - x_mean) / x_scale\n    x_va_n = (x_va - x_mean) / x_scale\n\n    model = MultiTaskRadioNet(in_features=x_tr.shape[1], hidden_dim=hidden_dim, dropout=0.1)\n    loader = DataLoader(TensorDataset(x_tr_n, tp_tr, sla_tr), batch_size=32, shuffle=True)\n    optimizer = torch.optim.AdamW(model.parameters(), lr=lr_f, weight_decay=1e-4)\n    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=1e-4)\n\n    train_losses: list[float] = []\n    val_losses: list[float] = []\n    best_val_loss = float(\"inf\")\n    best_state = copy.deepcopy(model.state_dict())\n\n    for _ in range(epochs):\n        model.train()\n        tr_sum = 0.0\n        tr_n = 0\n        for xb, tpb, slab in loader:\n            optimizer.zero_grad(set_to_none=True)\n            tp_pred, sla_logit = model(xb)\n            losses = compute_multitask_loss(\n                tp_pred, sla_logit, tpb, slab, reg_weight=rw, cls_weight=cw, huber_beta=1.0\n            )\n            loss = losses[\"total_loss\"]\n            loss.backward()\n            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)\n            optimizer.step()\n            bs = int(xb.shape[0])\n            tr_sum += float(loss.detach().item()) * bs\n            tr_n += bs\n        scheduler.step()\n\n        model.eval()\n        with torch.no_grad():\n            va_tp, va_sla = model(x_va_n)\n            va_losses = compute_multitask_loss(\n                va_tp, va_sla, tp_va, sla_va, reg_weight=rw, cls_weight=cw, huber_beta=1.0\n            )\n            val_loss = float(va_losses[\"total_loss\"].item())\n\n        train_losses.append(tr_sum / tr_n)\n        val_losses.append(val_loss)\n        if val_loss < best_val_loss:\n            best_val_loss = val_loss\n            best_state = copy.deepcopy(model.state_dict())\n\n    model.load_state_dict(best_state)\n    model.eval()\n    with torch.no_grad():\n        va_tp, va_sla = model(x_va_n)\n        err = va_tp - tp_va\n        val_reg_mae = float(torch.mean(torch.abs(err)).item())\n        val_reg_rmse = float(torch.sqrt(torch.mean(err * err)).item())\n        preds_cls = (torch.sigmoid(va_sla) >= 0.5).to(dtype=torch.int64)\n        yt_cls = sla_va.to(dtype=torch.int64)\n        val_sla_acc = float((preds_cls == yt_cls).to(dtype=torch.float32).mean().item())\n        tp_c = int(((preds_cls == 1) & (yt_cls == 1)).sum().item())\n        fp_c = int(((preds_cls == 1) & (yt_cls == 0)).sum().item())\n        fn_c = int(((preds_cls == 0) & (yt_cls == 1)).sum().item())\n        denom = 2 * tp_c + fp_c + fn_c\n        val_sla_f1 = 0.0 if denom == 0 else float(2 * tp_c / denom)\n\n    return {\n        \"model\": model,\n        \"x_mean\": x_mean,\n        \"x_scale\": x_scale,\n        \"train_losses\": train_losses,\n        \"val_losses\": val_losses,\n        \"best_val_loss\": float(best_val_loss),\n        \"val_reg_mae\": val_reg_mae,\n        \"val_reg_rmse\": val_reg_rmse,\n        \"val_sla_accuracy\": val_sla_acc,\n        \"val_sla_f1\": val_sla_f1,\n    }\n",
+      "solution_explanation": "`BCEWithLogitsLoss` combina `LogSigmoid` e entropia cruzada binária em uma única operação estável, evitando underflow numérico, enquanto `SmoothL1Loss` impede que picos atípicos de throughput causem gradientes explosivos.",
+      "timeout_seconds": 15,
+      "memory_limit_mb": 768
+    }
+  ]
+}

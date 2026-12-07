@@ -1,0 +1,901 @@
+{
+  "module_id": "mod-03-scientific-computing",
+  "exercises": [
+    {
+      "id": "m03-ex01",
+      "module_id": "mod-03-scientific-computing",
+      "order": 1,
+      "title": "Perda de Percurso de Friis Vetorizada e Conversão SNR Linear/dB em NumPy",
+      "statement": "Em simulações de camada física 5G/6G, calcular orçamentos de enlace ponto a ponto com laços `for` em Python torna-se um gargalo severo quando milhares de instantes ou usuários são avaliados simultaneamente.\n\nImplemente três funções puramente **vetorizadas em NumPy** utilizando a velocidade da luz $c = 299\\,792\\,458.0\\;\\text{m/s}$ (`SPEED_OF_LIGHT_MPS`):\n\n1. `friis_path_loss_db(distance_m: ArrayLike, frequency_hz: float, n_exp: float = 2.0) -> np.ndarray`:\n   Calcula a perda de percurso generalizada em dB preservando o formato (*shape*) de `distance_m`:\n   $$\\text{PL}(d) = 20\\log_{10}\\left(\\frac{4\\pi f}{c}\\right) + 10 \\cdot n_{\\text{exp}} \\cdot \\log_{10}(d)$$\n   Observe que, para $n_{\\text{exp}} = 2.0$, a expressão coincide exatamente com a fórmula clássica de espaço livre de Friis $20\\log_{10}(4\\pi d f / c)$.\n\n2. `snr_db_to_linear(snr_db: ArrayLike) -> np.ndarray`:\n   Converte SNR em dB (faixa operacional $[-100.0,\\; 100.0]$) para escala linear usando $\\text{SNR}_{\\text{lin}} = 10^{\\text{SNR}_{\\text{dB}} / 10}$.\n\n3. `snr_linear_to_db(snr_linear: ArrayLike) -> np.ndarray`:\n   Converte SNR linear estritamente positiva ($> 0$) para dB usando $\\text{SNR}_{\\text{dB}} = 10\\log_{10}(\\text{SNR}_{\\text{lin}})$.",
+      "context": "A vetorização com ufuncs do NumPy substitui iterações interpretadas por laços contíguos em C, reduzindo em ordens de magnitude o tempo de cálculo de mapas de cobertura RF e traces do 5G-LENA.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "numpy_vectorization",
+        "numerical_stability",
+        "type_annotations"
+      ],
+      "requirements": [
+        "Retornar sempre `np.ndarray` com `dtype=np.float64` e exatamente o mesmo `shape` do array de entrada.",
+        "Rejeitar arrays vazios, booleanos (`bool`), números complexos, strings inválidas ou valores não finitos (`NaN`/`Inf`) lançando `ValueError`.",
+        "Em `friis_path_loss_db`, exigir `distance_m > 0`, `frequency_hz > 0` e `n_exp > 0` (todos finitos e não booleanos).",
+        "Em `snr_db_to_linear`, exigir todos os elementos no intervalo fechado [-100.0, 100.0]; em `snr_linear_to_db`, exigir todos os elementos > 0.0.",
+        "Executar sem laços Python explícitos sobre os elementos (processamento vetorizado de 200.000 amostras bem abaixo de 0,5 s)."
+      ],
+      "starter_code": "\"\"\"Perda de percurso de Friis vetorizada e conversão SNR linear <-> dB em NumPy.\"\"\"\n\nfrom __future__ import annotations\n\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\nSPEED_OF_LIGHT_MPS: float = 299_792_458.0\n\n\ndef friis_path_loss_db(\n    distance_m: ArrayLike,\n    frequency_hz: float,\n    n_exp: float = 2.0,\n) -> np.ndarray:\n    \"\"\"Calcula perda de percurso Friis generalizada (dB) de forma vetorizada.\"\"\"\n    raise NotImplementedError(\"Implemente friis_path_loss_db\")\n\n\ndef snr_db_to_linear(snr_db: ArrayLike) -> np.ndarray:\n    \"\"\"Converte vetor/matriz de SNR em dB [-100, 100] para escala linear.\"\"\"\n    raise NotImplementedError(\"Implemente snr_db_to_linear\")\n\n\ndef snr_linear_to_db(snr_linear: ArrayLike) -> np.ndarray:\n    \"\"\"Converte vetor/matriz de SNR linear (> 0) para dB.\"\"\"\n    raise NotImplementedError(\"Implemente snr_linear_to_db\")\n",
+      "examples": [
+        {
+          "input": "friis_path_loss_db([100.0, 1000.0], frequency_hz=3.5e9)",
+          "output": "array([83.3257..., 103.3257...])",
+          "explanation": "A 3.5 GHz em espaço livre (n_exp=2), multiplicar a distância por 10 soma exatamente 20 dB na perda."
+        },
+        {
+          "input": "snr_db_to_linear([0.0, 10.0, 20.0])",
+          "output": "array([1., 10., 100.])",
+          "explanation": "Conversão vetorizada 10**(snr_db / 10)."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Perda de percurso Friis 1D/2D e escala decádica",
+          "test_code": "import math, numpy as np\npl = friis_path_loss_db([10.0, 100.0, 1000.0], 3.5e9)\nassert isinstance(pl, np.ndarray) and pl.dtype == np.float64 and pl.shape == (3,)\nexpected_100 = 20.0 * math.log10(4.0 * math.pi * 100.0 * 3.5e9 / 299_792_458.0)\nassert np.allclose(pl, [expected_100 - 20.0, expected_100, expected_100 + 20.0], rtol=1e-12)\npl_2d = friis_path_loss_db([[10.0, 100.0], [50.0, 500.0]], 28e9, n_exp=3.0)\nassert pl_2d.shape == (2, 2)\nassert np.allclose(pl_2d[:, 1] - pl_2d[:, 0], [30.0, 30.0], rtol=1e-12)",
+          "hint_on_fail": "Use np.log10 sobre o array de distâncias e preserve o shape original de entrada."
+        },
+        {
+          "id": "pub-02",
+          "name": "Conversão vetorizada SNR dB <-> linear",
+          "test_code": "import numpy as np\ndb_vals = np.array([[-10.0, 0.0], [10.0, 23.0]])\nlin = snr_db_to_linear(db_vals)\nassert isinstance(lin, np.ndarray) and lin.dtype == np.float64 and lin.shape == (2, 2)\nassert np.allclose(lin, [[0.1, 1.0], [10.0, 10.0 ** 2.3]], rtol=1e-12)\nback = snr_linear_to_db(lin)\nassert np.allclose(back, db_vals, rtol=1e-12)",
+          "hint_on_fail": "Implemente np.power(10.0, arr / 10.0) e 10.0 * np.log10(arr)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Validação de entradas vazias, bool, complexos e não finitos",
+          "test_code": "import numpy as np\nfor bad in ([], [0.0], [-5.0], [float('nan')], [float('inf')], [True, False], [1.0 + 2j], ['x']):\n    try:\n        friis_path_loss_db(bad, 3.5e9)\n        assert False, f'Esperado ValueError para {bad!r}'\n    except ValueError:\n        pass\nfor bad_param in ((10.0, 0.0, 2.0), (10.0, 3.5e9, 0.0), (10.0, True, 2.0), (10.0, 3.5e9, float('nan'))):\n    try:\n        friis_path_loss_db(*bad_param)\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Converta e valide dtype bool/complexo, tamanho > 0, finitude e positividade."
+        },
+        {
+          "id": "hid-02",
+          "name": "Limites de snr_db [-100, 100] e snr_linear > 0",
+          "test_code": "import numpy as np\nassert np.allclose(snr_db_to_linear([-100.0, 100.0]), [1e-10, 1e10], rtol=1e-12)\nfor bad_db in ([-100.1], [100.1], [True], [float('nan')], []):\n    try:\n        snr_db_to_linear(bad_db)\n        assert False\n    except ValueError:\n        pass\nfor bad_lin in ([0.0], [-1e-3], [False], [float('inf')], []):\n    try:\n        snr_linear_to_db(bad_lin)\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Verifique -100.0 <= arr <= 100.0 em snr_db_to_linear e arr > 0.0 em snr_linear_to_db."
+        },
+        {
+          "id": "hid-03",
+          "name": "Escalabilidade vetorizada para 200 mil amostras",
+          "test_code": "import time, numpy as np\nd = np.linspace(1.0, 5000.0, 200_000)\nt0 = time.monotonic()\npl = friis_path_loss_db(d, 28e9, n_exp=2.5)\nlin = snr_db_to_linear(np.linspace(-20.0, 40.0, 200_000))\ndb = snr_linear_to_db(lin)\nelapsed = time.monotonic() - t0\nassert pl.shape == (200_000,) and db.shape == (200_000,)\nassert elapsed < 0.8, f'Execução não vetorizada ou lenta: {elapsed:.3f}s'",
+          "hint_on_fail": "Evite laços Python; opere diretamente sobre arrays float64 com ufuncs NumPy."
+        }
+      ],
+      "evaluation_criteria": [
+        "Implementação 100% vetorizada em NumPy sem laços explícitos sobre amostras.",
+        "Preservação de shape e dtype=np.float64.",
+        "Validação defensiva de bool, complexos, vazios, não finitos e domínios físicos."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Crie um helper `_to_finite_real_array(values, name)` que converta a entrada via `np.asarray`, bloqueando `bool`, complexos, arrays vazios e `NaN`/`Inf`."
+        },
+        {
+          "level": 2,
+          "text": "Em `friis_path_loss_db`, pré-calcule o termo constante `const_db = 20.0 * np.log10(4.0 * np.pi * freq / SPEED_OF_LIGHT_MPS)` e some `10.0 * n * np.log10(dist)`."
+        },
+        {
+          "level": 3,
+          "text": "Use `np.power(10.0, arr / 10.0)` em `snr_db_to_linear` após validar `np.all((arr >= -100.0) & (arr <= 100.0))`."
+        }
+      ],
+      "reference_solution": "\"\"\"Perda de percurso de Friis vetorizada e conversão SNR linear <-> dB em NumPy.\"\"\"\n\nfrom __future__ import annotations\n\nimport math\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\nSPEED_OF_LIGHT_MPS: float = 299_792_458.0\n\n\ndef _to_finite_real_array(values: ArrayLike, name: str) -> np.ndarray:\n    raw = np.asarray(values)\n    if raw.dtype == np.bool_ or np.issubdtype(raw.dtype, np.complexfloating):\n        raise ValueError(f\"{name} deve conter apenas números reais, sem bool ou complexos.\")\n    if raw.dtype == object:\n        for item in raw.flat:\n            if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n                raise ValueError(f\"{name} contém elemento inválido: {item!r}.\")\n    try:\n        arr = np.asarray(raw, dtype=np.float64)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(f\"{name} não pôde ser convertido para float64.\") from exc\n    if arr.size == 0 or not np.all(np.isfinite(arr)):\n        raise ValueError(f\"{name} deve ser não vazio e totalmente finito.\")\n    return arr\n\n\ndef _validate_positive_scalar(value: object, name: str) -> float:\n    if isinstance(value, bool) or not isinstance(value, (int, float, np.number)):\n        raise ValueError(f\"{name} deve ser escalar real.\")\n    val = float(value)\n    if not math.isfinite(val) or val <= 0.0:\n        raise ValueError(f\"{name} deve ser finito e > 0.\")\n    return val\n\n\ndef friis_path_loss_db(\n    distance_m: ArrayLike,\n    frequency_hz: float,\n    n_exp: float = 2.0,\n) -> np.ndarray:\n    \"\"\"Calcula perda de percurso Friis generalizada (dB) de forma vetorizada.\"\"\"\n    dist = _to_finite_real_array(distance_m, \"distance_m\")\n    if not np.all(dist > 0.0):\n        raise ValueError(\"Todas as distâncias em distance_m devem ser > 0.\")\n    freq = _validate_positive_scalar(frequency_hz, \"frequency_hz\")\n    n_val = _validate_positive_scalar(n_exp, \"n_exp\")\n\n    ref_loss = 20.0 * math.log10(4.0 * math.pi * freq / SPEED_OF_LIGHT_MPS)\n    return np.asarray(ref_loss + 10.0 * n_val * np.log10(dist), dtype=np.float64)\n\n\ndef snr_db_to_linear(snr_db: ArrayLike) -> np.ndarray:\n    \"\"\"Converte vetor/matriz de SNR em dB [-100, 100] para escala linear.\"\"\"\n    arr = _to_finite_real_array(snr_db, \"snr_db\")\n    if not np.all((arr >= -100.0) & (arr <= 100.0)):\n        raise ValueError(\"snr_db deve estar dentro do intervalo [-100.0, 100.0] dB.\")\n    return np.asarray(np.power(10.0, arr / 10.0), dtype=np.float64)\n\n\ndef snr_linear_to_db(snr_linear: ArrayLike) -> np.ndarray:\n    \"\"\"Converte vetor/matriz de SNR linear (> 0) para dB.\"\"\"\n    arr = _to_finite_real_array(snr_linear, \"snr_linear\")\n    if not np.all(arr > 0.0):\n        raise ValueError(\"snr_linear deve conter apenas valores > 0.\")\n    return np.asarray(10.0 * np.log10(arr), dtype=np.float64)\n",
+      "solution_explanation": "Um validador comum `_to_finite_real_array` converte a entrada para `np.float64` bloqueando `bool`, complexos, arrays vazios e `NaN`/`Inf`. Todas as equações usam ufuncs NumPy (`np.log10`, `np.power`) diretamente sobre o array contíguo, mantendo desempenho $\\mathcal{O}(n)$ em C e preservando o *shape* original.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m03-ex02",
+      "module_id": "mod-03-scientific-computing",
+      "order": 2,
+      "title": "Broadcasting Multidimensional para Mapa de Ganhos Antena × UE e SINR",
+      "statement": "Em redes celulares 5G com $U$ equipamentos de usuário (UEs) e $B$ estações rádio-base (gNBs), computar todas as distâncias e ganhos de canal sem laços duplos exige **broadcasting multidimensional**.\n\nImplemente três funções vetorizadas:\n\n1. `pairwise_distances_2d(ue_positions: ArrayLike, bs_positions: ArrayLike) -> np.ndarray`:\n   Recebe coordenadas 2D `ue_positions` de forma `(U, 2)` e `bs_positions` de forma `(B, 2)` e retorna a matriz $D \\in \\mathbb{R}^{U \\times B}$ via broadcasting `(U, 1, 2) - (1, B, 2)`:\n   $$D_{u,b} = \\|\\mathbf{p}_u - \\mathbf{q}_b\\|_2$$\n\n2. `channel_gain_matrix(ue_positions: ArrayLike, bs_positions: ArrayLike, path_loss_exp: float = 3.5, min_distance_m: float = 1.0, ref_gain: float = 1.0) -> np.ndarray`:\n   Calcula a matriz de ganho linear de canal $G \\in \\mathbb{R}^{U \\times B}$ protegendo singularidades por distância mínima:\n   $$G_{u,b} = g_0 \\cdot \\max(D_{u,b},\\; d_{\\min})^{-\\alpha}$$\n\n3. `serve_and_interference_sinr(gain_matrix: ArrayLike, tx_powers_w: ArrayLike, noise_power_w: float) -> tuple[np.ndarray, np.ndarray]`:\n   Calcula a matriz de potência recebida $R_{u,b} = G_{u,b} P_b$ via broadcasting `(U, B) * (1, B)`. Cada UE associa-se à gNB com maior potência recebida $b^*(u) = \\arg\\max_b R_{u,b}$ (menor índice em empate) e obtém:\n   $$\\text{SINR}_u = \\frac{R_{u, b^*(u)}}{\\sum_{b \\neq b^*(u)} R_{u,b} + \\sigma_n^2}$$\n   Retorna `(serving_bs, sinr_linear)` com `serving_bs` (`np.int64`, shape `(U,)`) e `sinr_linear` (`np.float64`, shape `(U,)`).",
+      "context": "Mapas de ganho UE×gNB e associação por máxima potência recebida (RSRP) formam o núcleo geométrico de simuladores celulares multi-célula e xApps de balanceamento de carga.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "numpy_broadcasting",
+        "numpy_vectorization",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "`ue_positions` e `bs_positions` devem ser matrizes 2D não vazias com exatamente 2 colunas e valores reais finitos (não bool); caso contrário, lançar `ValueError`.",
+        "Validar `path_loss_exp > 0`, `min_distance_m > 0`, `ref_gain > 0`, `noise_power_w > 0` finitos e `tx_powers_w` 1D de comprimento `B` com valores > 0.",
+        "Em `serve_and_interference_sinr`, validar `gain_matrix` 2D não negativa e finita, e retornar `(serving_bs, sinr_linear)` com dtypes `np.int64` e `np.float64`.",
+        "Suportar célula única (`B == 1`), caso em que a interferência intercelular é `0.0`, sem `ZeroDivisionError`."
+      ],
+      "starter_code": "\"\"\"Broadcasting multidimensional para distâncias, matriz de ganho e SINR celular.\"\"\"\n\nfrom __future__ import annotations\n\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\n\ndef pairwise_distances_2d(\n    ue_positions: ArrayLike,\n    bs_positions: ArrayLike,\n) -> np.ndarray:\n    \"\"\"Retorna matriz (U, B) de distâncias euclidianas 2D via broadcasting.\"\"\"\n    raise NotImplementedError(\"Implemente pairwise_distances_2d\")\n\n\ndef channel_gain_matrix(\n    ue_positions: ArrayLike,\n    bs_positions: ArrayLike,\n    path_loss_exp: float = 3.5,\n    min_distance_m: float = 1.0,\n    ref_gain: float = 1.0,\n) -> np.ndarray:\n    \"\"\"Calcula ganhos lineares de canal (U, B) com piso de distância min_distance_m.\"\"\"\n    raise NotImplementedError(\"Implemente channel_gain_matrix\")\n\n\ndef serve_and_interference_sinr(\n    gain_matrix: ArrayLike,\n    tx_powers_w: ArrayLike,\n    noise_power_w: float,\n) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Associa cada UE à gNB de maior potência recebida e calcula SINR linear.\"\"\"\n    raise NotImplementedError(\"Implemente serve_and_interference_sinr\")\n",
+      "examples": [
+        {
+          "input": "pairwise_distances_2d([[0.0, 0.0], [3.0, 4.0]], [[0.0, 0.0], [0.0, 4.0]])",
+          "output": "array([[0., 4.], [5., 3.]])",
+          "explanation": "Distâncias entre 2 UEs e 2 gNBs calculadas sem laços via (2,1,2) - (1,2,2)."
+        },
+        {
+          "input": "serve_and_interference_sinr([[1.0, 0.1]], [10.0, 10.0], noise_power_w=1.0)",
+          "output": "(array([0]), array([5.0]))",
+          "explanation": "Sinal = 10.0 na gNB 0; interferência = 1.0 na gNB 1; SINR = 10.0 / (1.0 + 1.0) = 5.0."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Distâncias 2D e matriz de ganho com clamping em distância zero",
+          "test_code": "import numpy as np\nues = np.array([[0.0, 0.0], [3.0, 4.0]])\nbss = np.array([[0.0, 0.0], [0.0, 4.0]])\nD = pairwise_distances_2d(ues, bss)\nassert D.shape == (2, 2) and D.dtype == np.float64\nassert np.allclose(D, [[0.0, 4.0], [5.0, 3.0]], atol=1e-12)\nG = channel_gain_matrix(ues, bss, path_loss_exp=2.0, min_distance_m=1.0, ref_gain=10.0)\nassert np.allclose(G, [[10.0, 10.0 / 16.0], [10.0 / 25.0, 10.0 / 9.0]], rtol=1e-12)",
+          "hint_on_fail": "Use ue[:, None, :] - bs[None, :, :] e aplique np.maximum(D, min_distance_m)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Associação à gNB servidora e cálculo de SINR",
+          "test_code": "import numpy as np\nG = np.array([[0.8, 0.2], [0.1, 0.9], [0.5, 0.5]])\nserving, sinr = serve_and_interference_sinr(G, [10.0, 10.0], noise_power_w=1.0)\nassert serving.dtype == np.int64 and list(serving) == [0, 1, 0]\nassert sinr.dtype == np.float64\nassert np.allclose(sinr, [8.0 / 3.0, 9.0 / 2.0, 5.0 / 6.0], rtol=1e-12)",
+          "hint_on_fail": "Multiplique G * P[None, :] e use np.argmax(..., axis=1) + total - signal."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Caso de célula única (B == 1) e potência heterogênea",
+          "test_code": "import numpy as np\nG = np.array([[0.5], [2.0]])\nserving, sinr = serve_and_interference_sinr(G, [4.0], noise_power_w=0.5)\nassert list(serving) == [0, 0]\nassert np.allclose(sinr, [4.0, 16.0], rtol=1e-12)",
+          "hint_on_fail": "Com B == 1, a interferência é 0.0 e SINR = S / noise_power_w."
+        },
+        {
+          "id": "hid-02",
+          "name": "Validação de formas, dimensões incompatíveis e valores inválidos",
+          "test_code": "import numpy as np\nfor fn_call in [\n    lambda: pairwise_distances_2d([[1.0, 2.0, 3.0]], [[0.0, 0.0]]),\n    lambda: pairwise_distances_2d([], [[0.0, 0.0]]),\n    lambda: pairwise_distances_2d([[1.0, float('nan')]], [[0.0, 0.0]]),\n    lambda: channel_gain_matrix([[0.0, 0.0]], [[1.0, 1.0]], min_distance_m=0.0),\n    lambda: serve_and_interference_sinr([[-0.1, 1.0]], [1.0, 1.0], 0.1),\n    lambda: serve_and_interference_sinr([[1.0, 1.0]], [1.0], 0.1),\n    lambda: serve_and_interference_sinr([[1.0, 1.0]], [1.0, 0.0], 0.1),\n    lambda: serve_and_interference_sinr([[1.0, 1.0]], [1.0, 1.0], 0.0),\n]:\n    try:\n        fn_call()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide ndim==2 e shape[1]==2 nas coordenadas, e compatibilidade entre B e len(tx_powers_w)."
+        },
+        {
+          "id": "hid-03",
+          "name": "Escalabilidade de broadcasting em 1000 UEs × 50 gNBs",
+          "test_code": "import time, numpy as np\nrng = np.random.default_rng(7)\nues = rng.uniform(0.0, 1000.0, size=(1000, 2))\nbss = rng.uniform(0.0, 1000.0, size=(50, 2))\nt0 = time.monotonic()\nG = channel_gain_matrix(ues, bss)\nserving, sinr = serve_and_interference_sinr(G, np.full(50, 20.0), 1e-11)\nelapsed = time.monotonic() - t0\nassert G.shape == (1000, 50) and serving.shape == (1000,) and sinr.shape == (1000,)\nassert np.all(sinr > 0.0) and elapsed < 0.5",
+          "hint_on_fail": "Garanta cálculo totalmente vetorizado com broadcasting NumPy."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso idiomático de broadcasting NumPy ((U, 1, 2) e (1, B, 2), além de (U, B) e (1, B)).",
+        "Proteção contra singularidade em distância zero via clamping com min_distance_m.",
+        "Validação rigorosa de formas e parâmetros físicos."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Expanda eixos com `np.newaxis` (ou `None`): `diff = ue[:, None, :] - bs[None, :, :]` gera tensor `(U, B, 2)`."
+        },
+        {
+          "level": 2,
+          "text": "Calcule a norma euclidiana com `np.hypot(diff[..., 0], diff[..., 1])` ou `np.linalg.norm(diff, axis=-1)`."
+        },
+        {
+          "level": 3,
+          "text": "Para obter a potência da célula servidora por UE sem laço, use indexação avançada `rx[np.arange(U), serving_bs]` e subtraia da soma por linha `rx.sum(axis=1)` com `np.maximum(0.0, ...)`."
+        }
+      ],
+      "reference_solution": "\"\"\"Broadcasting multidimensional para distâncias, matriz de ganho e SINR celular.\"\"\"\n\nfrom __future__ import annotations\n\nimport math\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\n\ndef _validate_array(values: ArrayLike, name: str, *, ndim: int | None = None) -> np.ndarray:\n    raw = np.asarray(values)\n    if raw.dtype == np.bool_ or np.issubdtype(raw.dtype, np.complexfloating):\n        raise ValueError(f\"{name} deve conter apenas números reais.\")\n    if raw.dtype == object:\n        for item in raw.flat:\n            if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n                raise ValueError(f\"{name} contém elemento inválido.\")\n    try:\n        arr = np.asarray(raw, dtype=np.float64)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(f\"{name} deve ser conversível para float64.\") from exc\n    if arr.size == 0 or not np.all(np.isfinite(arr)):\n        raise ValueError(f\"{name} deve ser não vazio e finito.\")\n    if ndim is not None and arr.ndim != ndim:\n        raise ValueError(f\"{name} deve ter {ndim} dimensões, recebido {arr.ndim}.\")\n    return arr\n\n\ndef _validate_pos_scalar(value: object, name: str) -> float:\n    if isinstance(value, bool) or not isinstance(value, (int, float, np.number)):\n        raise ValueError(f\"{name} deve ser número real.\")\n    val = float(value)\n    if not math.isfinite(val) or val <= 0.0:\n        raise ValueError(f\"{name} deve ser finito e > 0.\")\n    return val\n\n\ndef pairwise_distances_2d(\n    ue_positions: ArrayLike,\n    bs_positions: ArrayLike,\n) -> np.ndarray:\n    \"\"\"Retorna matriz (U, B) de distâncias euclidianas 2D via broadcasting.\"\"\"\n    ues = _validate_array(ue_positions, \"ue_positions\", ndim=2)\n    bss = _validate_array(bs_positions, \"bs_positions\", ndim=2)\n    if ues.shape[1] != 2 or bss.shape[1] != 2:\n        raise ValueError(\"ue_positions e bs_positions devem ter shape (N, 2).\")\n    diff = ues[:, np.newaxis, :] - bss[np.newaxis, :, :]\n    return np.asarray(np.hypot(diff[..., 0], diff[..., 1]), dtype=np.float64)\n\n\ndef channel_gain_matrix(\n    ue_positions: ArrayLike,\n    bs_positions: ArrayLike,\n    path_loss_exp: float = 3.5,\n    min_distance_m: float = 1.0,\n    ref_gain: float = 1.0,\n) -> np.ndarray:\n    \"\"\"Calcula ganhos lineares de canal (U, B) com piso de distância min_distance_m.\"\"\"\n    alpha = _validate_pos_scalar(path_loss_exp, \"path_loss_exp\")\n    d_min = _validate_pos_scalar(min_distance_m, \"min_distance_m\")\n    g0 = _validate_pos_scalar(ref_gain, \"ref_gain\")\n    dists = pairwise_distances_2d(ue_positions, bs_positions)\n    effective_dists = np.maximum(dists, d_min)\n    return np.asarray(g0 * np.power(effective_dists, -alpha), dtype=np.float64)\n\n\ndef serve_and_interference_sinr(\n    gain_matrix: ArrayLike,\n    tx_powers_w: ArrayLike,\n    noise_power_w: float,\n) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Associa cada UE à gNB de maior potência recebida e calcula SINR linear.\"\"\"\n    gains = _validate_array(gain_matrix, \"gain_matrix\", ndim=2)\n    if not np.all(gains >= 0.0):\n        raise ValueError(\"gain_matrix não pode conter ganhos negativos.\")\n    powers = _validate_array(tx_powers_w, \"tx_powers_w\", ndim=1)\n    if powers.shape[0] != gains.shape[1] or not np.all(powers > 0.0):\n        raise ValueError(\"tx_powers_w deve ter comprimento B e todos os elementos > 0.\")\n    noise = _validate_pos_scalar(noise_power_w, \"noise_power_w\")\n\n    rx_power = gains * powers[np.newaxis, :]\n    serving_bs = np.asarray(np.argmax(rx_power, axis=1), dtype=np.int64)\n    u_count = gains.shape[0]\n    signal_power = rx_power[np.arange(u_count), serving_bs]\n    total_rx = np.sum(rx_power, axis=1)\n    interference = np.maximum(0.0, total_rx - signal_power)\n    sinr_linear = np.asarray(signal_power / (interference + noise), dtype=np.float64)\n    return serving_bs, sinr_linear\n",
+      "solution_explanation": "As coordenadas `(U, 2)` e `(B, 2)` são expandidas para `(U, 1, 2)` e `(1, B, 2)`, calculando todas as distâncias em uma única operação contígua. Na associação de células, `rx_power = gains * powers[np.newaxis, :]` usa broadcasting para obter potências recebidas e extrai sinal e interferência via indexação avançada sem laços.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m03-ex03",
+      "module_id": "mod-03-scientific-computing",
+      "order": 3,
+      "title": "Capacidade de Shannon Vetorizada (SISO com Máscara de PRBs e MIMO log-det)",
+      "statement": "No escalonamento 5G NR, cada bloco de recurso físico (PRB) possui largura de banda $B_{\\text{PRB}}$ e pode estar ativo ou bloqueado (por *guard bands*, interferência ou alocação a outro *slice*). Já em enlaces MIMO com $N_t$ antenas transmissoras e $N_r$ receptoras sob potência igualmente dividida, a capacidade instantânea de Telatar é dada por:\n$$C_{\\text{MIMO}} = \\log_2 \\det\\left(\\mathbf{I}_{N_r} + \\frac{\\rho}{N_t} \\mathbf{H}\\mathbf{H}^H\\right)$$\n\nImplemente duas funções vetorizadas:\n1. `masked_siso_shannon_capacity(sinr_linear: ArrayLike, prb_mask: ArrayLike, bandwidth_per_prb_hz: float = 180_000.0) -> dict[str, Any]`:\n   Calcula $C_k = B_{\\text{PRB}}\\log_2(1 + \\text{SINR}_k)$ apenas onde `prb_mask` é verdadeiro (e `0.0` nos demais PRBs). Retorna um dicionário com:\n   - `\"per_prb_bps\"`: `np.ndarray` (`float64`, mesmo shape de `sinr_linear`);\n   - `\"total_bps\"`: `float`;\n   - `\"active_prbs\"`: `int`;\n   - `\"mean_active_bps\"`: `float` (`0.0` se `active_prbs == 0`);\n   - `\"spectral_efficiency_bps_hz\"`: `float` (`total_bps / (active_prbs * bandwidth_per_prb_hz)`, ou `0.0` se `active_prbs == 0`).\n\n2. `mimo_logdet_capacity(H: ArrayLike, snr_total_linear: float) -> float`:\n   Recebe uma matriz de canal real ou complexa $\\mathbf{H} \\in \\mathbb{C}^{N_r \\times N_t}$ e a SNR total $\\rho \\ge 0$, retornando a capacidade MIMO em `bps/Hz` de forma numericamente estável (evitando `det()` direto sobre matrizes mal condicionadas).",
+      "context": "Cálculos vetorizados de capacidade com máscaras booleanas de PRBs permitem avaliar milhares de padrões de escalonamento OFDMA e ganhos espaciais de multiplexação MIMO em tempo quase real.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "signal_processing_fft",
+        "numpy_vectorization",
+        "linear_algebra"
+      ],
+      "requirements": [
+        "`sinr_linear` deve ser não vazio, finito e >= 0; `prb_mask` deve ter o mesmo shape e ser booleano ou conter apenas inteiros {0, 1}.",
+        "Se `active_prbs == 0`, retornar zeros em `per_prb_bps`, `total_bps=0.0`, `mean_active_bps=0.0` e `spectral_efficiency_bps_hz=0.0` sem divisão por zero.",
+        "Em `mimo_logdet_capacity`, `H` deve ser 2D não vazia com entradas finitas (reais ou complexas) e `snr_total_linear >= 0` finito (não bool).",
+        "Garantir estabilidade numérica em matrizes `H` de posto deficiente ou com valores singulares próximos de zero (usando autovalores hermitianos ou `slogdet`)."
+      ],
+      "starter_code": "\"\"\"Capacidade de Shannon SISO mascarada por PRBs e capacidade MIMO log-det.\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Any\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\n\ndef masked_siso_shannon_capacity(\n    sinr_linear: ArrayLike,\n    prb_mask: ArrayLike,\n    bandwidth_per_prb_hz: float = 180_000.0,\n) -> dict[str, Any]:\n    \"\"\"Calcula capacidade SISO por PRB respeitando máscara booleana de alocação.\"\"\"\n    raise NotImplementedError(\"Implemente masked_siso_shannon_capacity\")\n\n\ndef mimo_logdet_capacity(\n    H: ArrayLike,\n    snr_total_linear: float,\n) -> float:\n    \"\"\"Calcula capacidade MIMO log2 det(I + (rho/Nt) H H^H) em bps/Hz.\"\"\"\n    raise NotImplementedError(\"Implemente mimo_logdet_capacity\")\n",
+      "examples": [
+        {
+          "input": "masked_siso_shannon_capacity([3.0, 7.0, 15.0], [True, False, True], bandwidth_per_prb_hz=1e6)",
+          "output": "total_bps=6_000_000.0, active_prbs=2, spectral_efficiency_bps_hz=3.0",
+          "explanation": "PRB 0 rende 2 Mbps (log2(4)), PRB 1 é mascarado (0), PRB 2 rende 4 Mbps (log2(16)); média = 3 bps/Hz."
+        },
+        {
+          "input": "mimo_logdet_capacity(np.eye(2), snr_total_linear=6.0)",
+          "output": "4.0",
+          "explanation": "Dois modos paralelos com ganho 1 e rho/Nt = 3 rendem 2 * log2(1 + 3) = 4.0 bps/Hz."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Capacidade SISO mascarada em 1D e 2D",
+          "test_code": "import math, numpy as np\nres = masked_siso_shannon_capacity([3.0, 99.0, 7.0], [True, False, True], bandwidth_per_prb_hz=1e6)\nassert np.allclose(res['per_prb_bps'], [2e6, 0.0, 3e6], rtol=1e-12)\nassert res['active_prbs'] == 2\nassert math.isclose(res['total_bps'], 5e6, rel_tol=1e-12)\nassert math.isclose(res['mean_active_bps'], 2.5e6, rel_tol=1e-12)\nassert math.isclose(res['spectral_efficiency_bps_hz'], 2.5, rel_tol=1e-12)",
+          "hint_on_fail": "Use np.where(mask, bw * np.log2(1.0 + sinr), 0.0) e divida apenas se active_prbs > 0."
+        },
+        {
+          "id": "pub-02",
+          "name": "Capacidade MIMO log-det para canal identidade e complexo",
+          "test_code": "import math, numpy as np\nassert math.isclose(mimo_logdet_capacity(np.eye(2), 6.0), 4.0, rel_tol=1e-12)\nH_complex = np.array([[1.0 + 1j, 0.0], [0.0, 1.0 - 1j]])\nc = mimo_logdet_capacity(H_complex, 2.0)\n# ||h||^2 = 2 em cada modo, rho/Nt = 1 => 2 * log2(1 + 2) = 2 * log2(3)\nassert math.isclose(c, 2.0 * math.log2(3.0), rel_tol=1e-12)",
+          "hint_on_fail": "Lembre de usar conjugado transposto H.conj().T e dividir snr_total_linear por Nt = H.shape[1]."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Máscara totalmente falsa e matriz MIMO nula/posto-1",
+          "test_code": "import math, numpy as np\nempty_mask = masked_siso_shannon_capacity(np.array([[1.0, 2.0], [3.0, 4.0]]), np.zeros((2, 2), dtype=bool))\nassert empty_mask['active_prbs'] == 0 and empty_mask['total_bps'] == 0.0\nassert empty_mask['mean_active_bps'] == 0.0 and empty_mask['spectral_efficiency_bps_hz'] == 0.0\nassert math.isclose(mimo_logdet_capacity(np.zeros((3, 4)), 100.0), 0.0, abs_tol=1e-12)\nassert math.isclose(mimo_logdet_capacity(np.eye(3), 0.0), 0.0, abs_tol=1e-12)\nH_rank1 = np.ones((4, 4), dtype=np.complex128)\n# único valor singular sigma_1 = 4 -> sigma_1^2 = 16; rho/Nt = 4/4 = 1 -> log2(1 + 16)\nassert math.isclose(mimo_logdet_capacity(H_rank1, 4.0), math.log2(17.0), rel_tol=1e-12)",
+          "hint_on_fail": "Use np.linalg.eigvalsh(H @ H.conj().T) com np.maximum(eigs, 0.0) para evitar log de valor negativo por erro numérico."
+        },
+        {
+          "id": "hid-02",
+          "name": "Validações de máscara, shapes e entradas inválidas",
+          "test_code": "import numpy as np\nfor fn in [\n    lambda: masked_siso_shannon_capacity([1.0, 2.0], [True]),\n    lambda: masked_siso_shannon_capacity([1.0, 2.0], [0, 2]),\n    lambda: masked_siso_shannon_capacity([-0.1, 1.0], [True, True]),\n    lambda: masked_siso_shannon_capacity([1.0], [True], bandwidth_per_prb_hz=0.0),\n    lambda: mimo_logdet_capacity([1.0, 2.0], 10.0),\n    lambda: mimo_logdet_capacity(np.eye(2), -1.0),\n    lambda: mimo_logdet_capacity(np.eye(2), True),\n    lambda: mimo_logdet_capacity([[1.0, float('nan')]], 5.0),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Aceite apenas bool ou {0, 1} na máscara, com mesmo shape que sinr_linear."
+        },
+        {
+          "id": "hid-03",
+          "name": "Invariância unitária e equivalência SISO vs MIMO 1x1",
+          "test_code": "import math, numpy as np\nrng = np.random.default_rng(12)\nA = rng.standard_normal((4, 3)) + 1j * rng.standard_normal((4, 3))\nQ_l, _ = np.linalg.qr(rng.standard_normal((4, 4)) + 1j * rng.standard_normal((4, 4)))\nQ_r, _ = np.linalg.qr(rng.standard_normal((3, 3)) + 1j * rng.standard_normal((3, 3)))\nc1 = mimo_logdet_capacity(A, 15.0)\nc2 = mimo_logdet_capacity(Q_l @ A @ Q_r, 15.0)\nassert math.isclose(c1, c2, rel_tol=1e-11)\nc_1x1 = mimo_logdet_capacity(np.array([[2.0]]), 3.0)\nassert math.isclose(c_1x1, math.log2(1.0 + 3.0 * 4.0), rel_tol=1e-12)",
+          "hint_on_fail": "Capacidade MIMO é invariante a rotações unitárias à esquerda e à direita."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso de máscaras booleanas NumPy sem divisão por zero quando nenhum PRB está ativo.",
+        "Cálculo de capacidade MIMO complexo/real numericamente estável via autovalores hermitianos ou slogdet.",
+        "Validação rigorosa de contratos, tipos e dimensões."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Para `prb_mask`, se o dtype não for `bool`, verifique se os valores numéricos estão estritamente em `{0, 1}` antes de converter para `bool`."
+        },
+        {
+          "level": 2,
+          "text": "Em `mimo_logdet_capacity`, como $\\mathbf{H}\\mathbf{H}^H$ é hermitiana semidefinida positiva, seus autovalores reais satisfazem $\\det(\\mathbf{I} + c\\mathbf{H}\\mathbf{H}^H) = \\prod_i (1 + c\\lambda_i)$."
+        },
+        {
+          "level": 3,
+          "text": "Calcule `eigs = np.maximum(np.linalg.eigvalsh(H @ H.conj().T), 0.0)` e retorne `float(np.sum(np.log2(1.0 + (snr / H.shape[1]) * eigs)))`."
+        }
+      ],
+      "reference_solution": "\"\"\"Capacidade de Shannon SISO mascarada por PRBs e capacidade MIMO log-det.\"\"\"\n\nfrom __future__ import annotations\n\nimport math\nfrom typing import Any\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\n\ndef _validate_real_array(values: ArrayLike, name: str) -> np.ndarray:\n    raw = np.asarray(values)\n    if raw.dtype == np.bool_ or np.issubdtype(raw.dtype, np.complexfloating):\n        raise ValueError(f\"{name} deve conter apenas números reais.\")\n    if raw.dtype == object:\n        for item in raw.flat:\n            if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n                raise ValueError(f\"{name} contém elemento inválido.\")\n    try:\n        arr = np.asarray(raw, dtype=np.float64)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(f\"{name} inválido para float64.\") from exc\n    if arr.size == 0 or not np.all(np.isfinite(arr)):\n        raise ValueError(f\"{name} deve ser não vazio e finito.\")\n    return arr\n\n\ndef _validate_mask(mask: ArrayLike, expected_shape: tuple[int, ...]) -> np.ndarray:\n    raw = np.asarray(mask)\n    if raw.shape != expected_shape:\n        raise ValueError(f\"prb_mask deve ter shape {expected_shape}, recebido {raw.shape}.\")\n    if raw.dtype == np.bool_:\n        return raw\n    if np.issubdtype(raw.dtype, np.complexfloating) or raw.dtype == object:\n        if raw.dtype == object:\n            for item in raw.flat:\n                if not isinstance(item, (bool, int, np.bool_, np.integer)):\n                    raise ValueError(\"prb_mask deve ser booleano ou {0, 1}.\")\n    try:\n        num = np.asarray(raw, dtype=np.float64)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(\"prb_mask inválido.\") from exc\n    if not np.all(np.isfinite(num)) or not np.all((num == 0.0) | (num == 1.0)):\n        raise ValueError(\"prb_mask numérico deve conter apenas 0 ou 1.\")\n    return num.astype(bool)\n\n\ndef masked_siso_shannon_capacity(\n    sinr_linear: ArrayLike,\n    prb_mask: ArrayLike,\n    bandwidth_per_prb_hz: float = 180_000.0,\n) -> dict[str, Any]:\n    \"\"\"Calcula capacidade SISO por PRB respeitando máscara booleana de alocação.\"\"\"\n    sinr = _validate_real_array(sinr_linear, \"sinr_linear\")\n    if not np.all(sinr >= 0.0):\n        raise ValueError(\"sinr_linear não pode conter valores negativos.\")\n    mask = _validate_mask(prb_mask, sinr.shape)\n\n    if isinstance(bandwidth_per_prb_hz, bool) or not isinstance(bandwidth_per_prb_hz, (int, float, np.number)):\n        raise ValueError(\"bandwidth_per_prb_hz deve ser numérico.\")\n    bw = float(bandwidth_per_prb_hz)\n    if not math.isfinite(bw) or bw <= 0.0:\n        raise ValueError(\"bandwidth_per_prb_hz deve ser finito e > 0.\")\n\n    safe_sinr = np.where(mask, sinr, 0.0)\n    per_prb_bps = np.where(mask, bw * np.log2(1.0 + safe_sinr), 0.0)\n    per_prb_bps = np.asarray(per_prb_bps, dtype=np.float64)\n\n    active_prbs = int(np.count_nonzero(mask))\n    total_bps = float(np.sum(per_prb_bps))\n    mean_active_bps = total_bps / active_prbs if active_prbs > 0 else 0.0\n    spectral_eff = total_bps / (active_prbs * bw) if active_prbs > 0 else 0.0\n\n    return {\n        \"per_prb_bps\": per_prb_bps,\n        \"total_bps\": total_bps,\n        \"active_prbs\": active_prbs,\n        \"mean_active_bps\": mean_active_bps,\n        \"spectral_efficiency_bps_hz\": spectral_eff,\n    }\n\n\ndef mimo_logdet_capacity(\n    H: ArrayLike,\n    snr_total_linear: float,\n) -> float:\n    \"\"\"Calcula capacidade MIMO log2 det(I + (rho/Nt) H H^H) em bps/Hz.\"\"\"\n    raw = np.asarray(H)\n    if raw.dtype == np.bool_ or raw.dtype == object:\n        raise ValueError(\"H deve conter apenas valores numéricos reais ou complexos.\")\n    dtype = np.complex128 if np.issubdtype(raw.dtype, np.complexfloating) else np.float64\n    try:\n        mat = np.asarray(raw, dtype=dtype)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(\"H deve ser conversível para array numérico.\") from exc\n    if mat.ndim != 2 or mat.size == 0 or not np.all(np.isfinite(mat)):\n        raise ValueError(\"H deve ser matriz 2D não vazia com entradas finitas.\")\n\n    if isinstance(snr_total_linear, bool) or not isinstance(snr_total_linear, (int, float, np.number)):\n        raise ValueError(\"snr_total_linear deve ser real.\")\n    snr = float(snr_total_linear)\n    if not math.isfinite(snr) or snr < 0.0:\n        raise ValueError(\"snr_total_linear deve ser finito e >= 0.\")\n\n    n_tx = mat.shape[1]\n    gram = mat @ mat.conj().T\n    eigs = np.linalg.eigvalsh(gram)\n    eigs = np.maximum(np.real(eigs), 0.0)\n    return float(np.sum(np.log2(1.0 + (snr / n_tx) * eigs)))\n",
+      "solution_explanation": "`masked_siso_shannon_capacity` aplica `np.where` sobre a máscara booleana e protege médias quando `active_prbs == 0`. `mimo_logdet_capacity` diagonaliza a matriz hermitiana $\\mathbf{H}\\mathbf{H}^H$ com `np.linalg.eigvalsh` e trunca pequenas perturbações numéricas negativas em zero antes de somar $\\log_2(1 + \\frac{\\rho}{N_t}\\lambda_i)$.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m03-ex04",
+      "module_id": "mod-03-scientific-computing",
+      "order": 4,
+      "title": "Normalização, Projeção de Subespaço e Ortogonalidade de Vetores de Beamforming",
+      "statement": "Em sistemas Multi-User MIMO (MU-MIMO) 5G/6G, vetores de *beamforming* com norma unitária direcionam energia a múltiplos usuários simultaneamente, e projeções ortogonais (*Zero-Forcing*) eliminam interferência espacial.\n\nImplemente três operações de álgebra linear numérica (suportando vetores e matrizes **reais e complexas**):\n\n1. `normalize_beamforming_vectors(W: ArrayLike, axis: int = -1, eps: float = 1e-12) -> np.ndarray`:\n   Normaliza vetores 1D ou linhas/colunas de uma matriz 2D pela norma $\\ell_2$ ao longo de `axis`, rejeitando com `ValueError` qualquer vetor com $\\|\\mathbf{w}\\|_2 \\le \\varepsilon$.\n\n2. `orthogonal_projection(signal_vec: ArrayLike, subspace_basis: ArrayLike, tol: float = 1e-10) -> tuple[np.ndarray, np.ndarray]`:\n   Dado um vetor $\\mathbf{y} \\in \\mathbb{C}^N$ e uma base ortonormal $\\mathbf{Q} \\in \\mathbb{C}^{N \\times K}$ ($1 \\le K \\le N$, $\\|\\mathbf{Q}^H\\mathbf{Q} - \\mathbf{I}_K\\|_{\\max} \\le \\text{tol}$), decompõe $\\mathbf{y}$ em componente projetada e ortogonal:\n   $$\\mathbf{y}_{\\parallel} = \\mathbf{Q}(\\mathbf{Q}^H\\mathbf{y}), \\qquad \\mathbf{y}_{\\perp} = \\mathbf{y} - \\mathbf{y}_{\\parallel}$$\n\n3. `interference_orthogonality_metrics(W: ArrayLike) -> dict[str, Any]`:\n   Dada uma matriz $\\mathbf{W} \\in \\mathbb{C}^{N_t \\times K}$ onde cada **coluna** é o vetor de beamforming de um usuário, normaliza as colunas para $\\hat{\\mathbf{W}}$, calcula a matriz de Gram $\\mathbf{G} = \\hat{\\mathbf{W}}^H \\hat{\\mathbf{W}}$ e retorna:\n   - `\"gram_matrix\"`: `np.ndarray` de forma `(K, K)`;\n   - `\"max_cross_correlation\"`: `float` ($\\max_{i \\neq j} |G_{i,j}|$, ou `0.0` se $K == 1$);\n   - `\"mean_cross_correlation\"`: `float` (média de $|G_{i,j}|$ para $i \\neq j$, ou `0.0` se $K == 1$);\n   - `\"is_orthogonal\"`: `bool` (`True` se `max_cross_correlation <= 1e-8`).",
+      "context": "Analisar a correlação espacial via matriz de Gram e decompor sinais em subespaços ortogonais é a base para pré-codificadores Zero-Forcing e gerenciamento de interferência interusuário em arranjos massive MIMO.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "linear_algebra",
+        "numpy_vectorization",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "Suportar entradas reais (`float64`) e complexas (`complex128`), usando sempre produto interno hermitiano (conjugado transposto).",
+        "Em `normalize_beamforming_vectors`, aceitar apenas arrays 1D ou 2D não vazios e finitos, e `axis` válido.",
+        "Em `orthogonal_projection`, verificar ortonormalidade de `subspace_basis` (`max|Q^H Q - I| <= tol`), lançando `ValueError` caso não seja ortonormal ou as dimensões divirjam.",
+        "Em `interference_orthogonality_metrics`, rejeitar colunas nulas (`norm <= 1e-12`) e tratar corretamente o caso de usuário único (`K == 1`)."
+      ],
+      "starter_code": "\"\"\"Normalização, projeção ortogonal e métricas de Gram para vetores de beamforming.\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Any\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\n\ndef normalize_beamforming_vectors(\n    W: ArrayLike,\n    axis: int = -1,\n    eps: float = 1e-12,\n) -> np.ndarray:\n    \"\"\"Normaliza vetores de beamforming (1D ou 2D) para norma L2 unitária.\"\"\"\n    raise NotImplementedError(\"Implemente normalize_beamforming_vectors\")\n\n\ndef orthogonal_projection(\n    signal_vec: ArrayLike,\n    subspace_basis: ArrayLike,\n    tol: float = 1e-10,\n) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Projeta signal_vec no subespaço coluna de subspace_basis retornando (y_proj, y_orth).\"\"\"\n    raise NotImplementedError(\"Implemente orthogonal_projection\")\n\n\ndef interference_orthogonality_metrics(W: ArrayLike) -> dict[str, Any]:\n    \"\"\"Calcula matriz de Gram normalizada W_hat^H W_hat e métricas de vazamento espacial.\"\"\"\n    raise NotImplementedError(\"Implemente interference_orthogonality_metrics\")\n",
+      "examples": [
+        {
+          "input": "normalize_beamforming_vectors([[3.0, 4.0], [0.0, 2.0]], axis=1)",
+          "output": "array([[0.6, 0.8], [0.0, 1.0]])",
+          "explanation": "Cada linha é dividida por sua norma L2 (5.0 e 2.0)."
+        },
+        {
+          "input": "interference_orthogonality_metrics(np.eye(3, 2))",
+          "output": "max_cross_correlation=0.0, is_orthogonal=True",
+          "explanation": "Colunas canônicas ortogonais têm produto interno cruzado nulo."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Normalização de vetores reais e complexos",
+          "test_code": "import numpy as np\nW = np.array([[3.0, 4.0], [1.0, 1j]], dtype=np.complex128)\nWn = normalize_beamforming_vectors(W, axis=1)\nassert np.allclose(np.linalg.norm(Wn, axis=1), [1.0, 1.0], atol=1e-12)\nv = normalize_beamforming_vectors([0.0, 5.0])\nassert np.allclose(v, [0.0, 1.0], atol=1e-12)",
+          "hint_on_fail": "Calcule normas com np.linalg.norm(arr, axis=axis, keepdims=True) mantendo conjugado complexo."
+        },
+        {
+          "id": "pub-02",
+          "name": "Projeção ortogonal e métricas da matriz de Gram",
+          "test_code": "import math, numpy as np\nQ = np.array([[1.0, 0.0], [0.0, 1j], [0.0, 0.0]], dtype=np.complex128)\ny = np.array([2.0, 3.0, 5.0], dtype=np.complex128)\ny_par, y_perp = orthogonal_projection(y, Q)\nassert np.allclose(y_par + y_perp, y, atol=1e-12)\nassert np.allclose(Q.conj().T @ y_perp, 0.0, atol=1e-12)\nassert np.allclose(y_perp, [0.0, 0.0, 5.0], atol=1e-12)\nW = np.array([[1.0, 1.0], [1j, -1j]], dtype=np.complex128)\nm = interference_orthogonality_metrics(W)\nassert m['is_orthogonal'] is True and math.isclose(m['max_cross_correlation'], 0.0, abs_tol=1e-12)",
+          "hint_on_fail": "Na projeção complexa, use Q @ (Q.conj().T @ y)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Detecção de base não ortonormal, vetores nulos e caso K=1",
+          "test_code": "import numpy as np\nfor bad in [\n    lambda: normalize_beamforming_vectors([[0.0, 0.0], [1.0, 0.0]], axis=1),\n    lambda: normalize_beamforming_vectors(np.ones((2, 2, 2))),\n    lambda: normalize_beamforming_vectors([1.0, 2.0], axis=2),\n    lambda: orthogonal_projection([1.0, 2.0], [[1.0, 1.0], [0.0, 1.0]]),\n    lambda: orthogonal_projection([1.0, 2.0], [[1.0], [0.0], [0.0]]),\n    lambda: interference_orthogonality_metrics([[1.0, 0.0], [1.0, 0.0]]),\n]:\n    try:\n        bad()\n        assert False\n    except ValueError:\n        pass\nsingle = interference_orthogonality_metrics([[2.0], [0.0]])\nassert single['max_cross_correlation'] == 0.0 and single['mean_cross_correlation'] == 0.0\nassert single['is_orthogonal'] is True and np.allclose(single['gram_matrix'], [[1.0]])",
+          "hint_on_fail": "Valide ||Q^H Q - I||_max <= tol antes de projetar e trate K == 1 sem dividir por 0."
+        },
+        {
+          "id": "hid-02",
+          "name": "Correlação cruzada parcial em DFT codebook não ortogonal",
+          "test_code": "import math, numpy as np\nW = np.array([[1.0, 1.0], [0.0, 1.0], [0.0, 0.0]])\nm = interference_orthogonality_metrics(W)\nexpected = 1.0 / math.sqrt(2.0)\nassert m['is_orthogonal'] is False\nassert math.isclose(m['max_cross_correlation'], expected, rel_tol=1e-12)\nassert math.isclose(m['mean_cross_correlation'], expected, rel_tol=1e-12)\nassert np.allclose(np.diag(m['gram_matrix']), [1.0, 1.0], atol=1e-12)",
+          "hint_on_fail": "Normalize cada coluna de W (axis=0) antes de formar W_hat.conj().T @ W_hat."
+        },
+        {
+          "id": "hid-03",
+          "name": "Teorema de Pitágoras na decomposição em subespaço QR aleatório",
+          "test_code": "import math, numpy as np\nrng = np.random.default_rng(99)\nA = rng.standard_normal((8, 3)) + 1j * rng.standard_normal((8, 3))\nQ, _ = np.linalg.qr(A)\ny = rng.standard_normal(8) + 1j * rng.standard_normal(8)\ny_par, y_perp = orthogonal_projection(y, Q)\nassert math.isclose(np.linalg.norm(y)**2, np.linalg.norm(y_par)**2 + np.linalg.norm(y_perp)**2, rel_tol=1e-12)",
+          "hint_on_fail": "A soma dos quadrados das normas de y_proj e y_orth deve igualar ||y||^2."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso correto do produto interno hermitiano (conjugado transposto) para arrays complexos.",
+        "Validação explícita de ortonormalidade da base e normas nulas.",
+        "Preservação precisa das identidades de projeção e matriz de Gram."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Converta arrays para `np.complex128` quando o dtype de entrada for complexo, ou `np.float64` quando for real."
+        },
+        {
+          "level": 2,
+          "text": "Para normalizar ao longo de `axis`, calcule `norms = np.linalg.norm(arr, axis=axis, keepdims=True)` e bloqueie `np.any(norms <= eps)`."
+        },
+        {
+          "level": 3,
+          "text": "Em `interference_orthogonality_metrics`, normalize com `axis=0` (colunas), calcule `G = W_hat.conj().T @ W_hat` e use `off = np.abs(G[~np.eye(K, dtype=bool)])`."
+        }
+      ],
+      "reference_solution": "\"\"\"Normalização, projeção ortogonal e métricas de Gram para vetores de beamforming.\"\"\"\n\nfrom __future__ import annotations\n\nimport math\nfrom typing import Any\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\n\ndef _to_numeric_array(values: ArrayLike, name: str) -> np.ndarray:\n    raw = np.asarray(values)\n    if raw.dtype == np.bool_:\n        raise ValueError(f\"{name} não aceita booleanos.\")\n    if raw.dtype == object:\n        for item in raw.flat:\n            if isinstance(item, bool) or not isinstance(item, (int, float, complex, np.number)):\n                raise ValueError(f\"{name} contém elemento inválido.\")\n    target_dtype = np.complex128 if np.issubdtype(raw.dtype, np.complexfloating) else np.float64\n    if raw.dtype == object and any(isinstance(x, (complex, np.complexfloating)) for x in raw.flat):\n        target_dtype = np.complex128\n    try:\n        arr = np.asarray(raw, dtype=target_dtype)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(f\"{name} deve ser numérico.\") from exc\n    if arr.size == 0 or not np.all(np.isfinite(arr)):\n        raise ValueError(f\"{name} deve ser não vazio e finito.\")\n    return arr\n\n\ndef _validate_pos_float(val: object, name: str) -> float:\n    if isinstance(val, bool) or not isinstance(val, (int, float, np.number)):\n        raise ValueError(f\"{name} deve ser número real.\")\n    num = float(val)\n    if not math.isfinite(num) or num <= 0.0:\n        raise ValueError(f\"{name} deve ser finito e > 0.\")\n    return num\n\n\ndef normalize_beamforming_vectors(\n    W: ArrayLike,\n    axis: int = -1,\n    eps: float = 1e-12,\n) -> np.ndarray:\n    \"\"\"Normaliza vetores de beamforming (1D ou 2D) para norma L2 unitária.\"\"\"\n    arr = _to_numeric_array(W, \"W\")\n    if arr.ndim not in (1, 2):\n        raise ValueError(\"W deve ser 1D ou 2D.\")\n    if isinstance(axis, bool) or not isinstance(axis, int):\n        raise ValueError(\"axis deve ser inteiro.\")\n    if axis < -arr.ndim or axis >= arr.ndim:\n        raise ValueError(f\"axis={axis} fora dos limites para ndim={arr.ndim}.\")\n    eps_val = _validate_pos_float(eps, \"eps\")\n\n    norms = np.linalg.norm(arr, axis=axis, keepdims=True)\n    if np.any(norms <= eps_val):\n        raise ValueError(\"Vetor de beamforming com norma nula ou abaixo de eps.\")\n    return arr / norms\n\n\ndef orthogonal_projection(\n    signal_vec: ArrayLike,\n    subspace_basis: ArrayLike,\n    tol: float = 1e-10,\n) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Projeta signal_vec no subespaço coluna de subspace_basis retornando (y_proj, y_orth).\"\"\"\n    y = _to_numeric_array(signal_vec, \"signal_vec\")\n    Q = _to_numeric_array(subspace_basis, \"subspace_basis\")\n    tol_val = _validate_pos_float(tol, \"tol\")\n\n    if y.ndim != 1 or Q.ndim != 2:\n        raise ValueError(\"signal_vec deve ser 1D e subspace_basis deve ser 2D.\")\n    n_dim, k_dim = Q.shape\n    if y.shape[0] != n_dim or k_dim < 1 or k_dim > n_dim:\n        raise ValueError(\"Dimensões incompatíveis entre signal_vec e subspace_basis.\")\n\n    gram = Q.conj().T @ Q\n    if np.max(np.abs(gram - np.eye(k_dim))) > tol_val:\n        raise ValueError(\"As colunas de subspace_basis devem ser ortonormais.\")\n\n    y_proj = Q @ (Q.conj().T @ y)\n    y_orth = y - y_proj\n    return y_proj, y_orth\n\n\ndef interference_orthogonality_metrics(W: ArrayLike) -> dict[str, Any]:\n    \"\"\"Calcula matriz de Gram normalizada W_hat^H W_hat e métricas de vazamento espacial.\"\"\"\n    arr = _to_numeric_array(W, \"W\")\n    if arr.ndim != 2:\n        raise ValueError(\"W deve ser uma matriz 2D (N_t, K).\")\n    W_hat = normalize_beamforming_vectors(arr, axis=0, eps=1e-12)\n    gram = W_hat.conj().T @ W_hat\n    k_users = W_hat.shape[1]\n    if k_users == 1:\n        max_cross = 0.0\n        mean_cross = 0.0\n    else:\n        off_mask = ~np.eye(k_users, dtype=bool)\n        off_abs = np.abs(gram[off_mask])\n        max_cross = float(np.max(off_abs))\n        mean_cross = float(np.mean(off_abs))\n\n    return {\n        \"gram_matrix\": gram,\n        \"max_cross_correlation\": max_cross,\n        \"mean_cross_correlation\": mean_cross,\n        \"is_orthogonal\": bool(max_cross <= 1e-8),\n    }\n",
+      "solution_explanation": "As três rotinas operam uniformemente sobre dados reais e complexos preservando o produto interno hermitiano ($\\mathbf{Q}^H\\mathbf{y}$ e $\\hat{\\mathbf{W}}^H\\hat{\\mathbf{W}}$). A checagem explícita de $\\|\\mathbf{Q}^H\\mathbf{Q} - \\mathbf{I}_K\\|_{\\max} \\le \\text{tol}$ impede projeções incorretas sobre bases não ortonormais.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m03-ex05",
+      "module_id": "mod-03-scientific-computing",
+      "order": 5,
+      "title": "Estimação de Canal via Mínimos Quadrados Estável (SVD/lstsq) e Regularização de Tikhonov",
+      "statement": "Na estimação de canal baseada em sequências piloto $\\mathbf{y} = \\mathbf{A}\\mathbf{h} + \\mathbf{n}$, montar as equações normais $(\\mathbf{A}^H\\mathbf{A})^{-1}\\mathbf{A}^H\\mathbf{y}$ eleva o número de condição ao quadrado ($\\kappa(\\mathbf{A}^H\\mathbf{A}) = \\kappa(\\mathbf{A})^2$), causando colapso numérico quando os pilotos são correlacionados.\n\nImplemente dois estimadores numericamente estáveis baseados em SVD:\n\n1. `estimate_channel_lstsq(pilot_matrix: ArrayLike, received_pilots: ArrayLike, rcond: float | None = None) -> dict[str, Any]`:\n   Resolve $\\min_{\\mathbf{h}} \\|\\mathbf{A}\\mathbf{h} - \\mathbf{y}\\|_2$ via `np.linalg.lstsq(A, y, rcond=rcond)` (suportando `y` 1D `(M,)` ou 2D `(M, R)` e matrizes reais ou complexas). Retorna:\n   - `\"h_hat\"`: `np.ndarray`;\n   - `\"residual_norm\"`: `float` ($\\|\\mathbf{A}\\hat{\\mathbf{h}} - \\mathbf{y}\\|_2$ ou norma de Frobenius se 2D);\n   - `\"effective_rank\"`: `int`;\n   - `\"singular_values\"`: `np.ndarray` (`float64`, em ordem decrescente);\n   - `\"condition_number\"`: `float` ($\\sigma_{\\max}/\\sigma_{\\min}$ ou `float(\"inf\")` se $\\sigma_{\\min} == 0$).\n\n2. `estimate_channel_tikhonov(pilot_matrix: ArrayLike, received_pilots: ArrayLike, reg_lambda: float) -> np.ndarray`:\n   Resolve a regressão regularizada de Tikhonov (Ridge) $\\min_{\\mathbf{h}} \\|\\mathbf{A}\\mathbf{h} - \\mathbf{y}\\|_2^2 + \\lambda \\|\\mathbf{h}\\|_2^2$ ($\\lambda \\ge 0$) diretamente pela decomposição SVD compacta $\\mathbf{A} = \\mathbf{U}\\mathbf{\\Sigma}\\mathbf{V}^H$ **sem formar $\\mathbf{A}^H\\mathbf{A}$**:\n   $$\\hat{\\mathbf{h}}_{\\text{ridge}} = \\sum_{i=1}^{r} \\frac{\\sigma_i}{\\sigma_i^2 + \\lambda}\\,\\mathbf{v}_i\\,(\\mathbf{u}_i^H\\mathbf{y})$$",
+      "context": "Estimadores baseados em SVD e regularização de Tikhonov estabilizam a estimação de canais MIMO/OFDM sob contaminação de pilotos e canais esparsos mal condicionados.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "linear_algebra",
+        "numerical_stability",
+        "numpy_vectorization"
+      ],
+      "requirements": [
+        "`pilot_matrix` deve ser 2D `(M, L)` não vazia e `received_pilots` deve ser 1D `(M,)` ou 2D `(M, R)` com `y.shape[0] == M`, todos finitos e não booleanos.",
+        "Validar `rcond is None` ou finito `>= 0.0`, e `reg_lambda >= 0.0` finito (não bool).",
+        "Em `estimate_channel_lstsq`, calcular `residual_norm` explicitamente com `np.linalg.norm(A @ h_hat - y)` para cobrir sistemas subdeterminados ou com posto deficiente.",
+        "Em `estimate_channel_tikhonov`, usar SVD compacta (`full_matrices=False`) e tratar `reg_lambda == 0.0` com corte numérico padrão para valores singulares σ_i próximos de zero."
+      ],
+      "starter_code": "\"\"\"Estimação de canal via SVD/lstsq e regularização de Tikhonov sem equações normais.\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Any\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\n\ndef estimate_channel_lstsq(\n    pilot_matrix: ArrayLike,\n    received_pilots: ArrayLike,\n    rcond: float | None = None,\n) -> dict[str, Any]:\n    \"\"\"Resolve mínimos quadrados estável via SVD e reporta número de condição.\"\"\"\n    raise NotImplementedError(\"Implemente estimate_channel_lstsq\")\n\n\ndef estimate_channel_tikhonov(\n    pilot_matrix: ArrayLike,\n    received_pilots: ArrayLike,\n    reg_lambda: float,\n) -> np.ndarray:\n    \"\"\"Resolve regressão Ridge/Tikhonov diretamente pela SVD de pilot_matrix.\"\"\"\n    raise NotImplementedError(\"Implemente estimate_channel_tikhonov\")\n",
+      "examples": [
+        {
+          "input": "A = np.eye(3, 2); y = [2.0, -1.0, 4.0]; estimate_channel_lstsq(A, y)",
+          "output": "h_hat=[2.0, -1.0], residual_norm=4.0, effective_rank=2, condition_number=1.0",
+          "explanation": "Os 2 primeiros componentes recuperam exatamente [2, -1] deixando resíduo 4.0 na terceira equação."
+        },
+        {
+          "input": "estimate_channel_tikhonov([[2.0], [0.0]], [4.0, 0.0], reg_lambda=4.0)",
+          "output": "array([1.0])",
+          "explanation": "sigma=2, logo (2 / (4 + 4)) * (1 * 4) = 1.0."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Mínimos quadrados sobredeterminado complexo e número de condição",
+          "test_code": "import math, numpy as np\nA = np.array([[1.0, 0.0], [0.0, 2.0], [1.0, 1j]], dtype=np.complex128)\nh_true = np.array([1.5 - 0.5j, -0.5 + 1.0j])\ny = A @ h_true\nres = estimate_channel_lstsq(A, y)\nassert np.allclose(res['h_hat'], h_true, atol=1e-12)\nassert res['residual_norm'] < 1e-12\nassert res['effective_rank'] == 2\nassert math.isclose(res['condition_number'], np.linalg.cond(A), rel_tol=1e-12)",
+          "hint_on_fail": "Use np.linalg.lstsq(A, y, rcond=rcond) e calcule residual_norm com np.linalg.norm(A @ h_hat - y)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Regularização Tikhonov via SVD e comparação com sistema aumentado",
+          "test_code": "import numpy as np\nA = np.array([[1.0, 1.0], [1.0, 1.0 + 1e-4], [0.5, -0.5]])\ny = np.array([2.0, 2.0001, 0.5])\nlam = 0.25\nh_ridge = estimate_channel_tikhonov(A, y, reg_lambda=lam)\nA_aug = np.vstack([A, np.sqrt(lam) * np.eye(2)])\ny_aug = np.concatenate([y, np.zeros(2)])\nh_ref, *_ = np.linalg.lstsq(A_aug, y_aug, rcond=None)\nassert np.allclose(h_ridge, h_ref, atol=1e-12)",
+          "hint_on_fail": "A solução de Tikhonov equivale ao sistema aumentado [A; sqrt(lambda)*I] h = [y; 0]."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Matriz de posto deficiente e múltiplos receptores (y 2D)",
+          "test_code": "import math, numpy as np\nA = np.array([[1.0, 2.0], [2.0, 4.0], [3.0, 6.0]])\nY = np.array([[1.0, 2.0], [2.0, 4.0], [3.0, 6.0]])\nres = estimate_channel_lstsq(A, Y)\nassert res['h_hat'].shape == (2, 2)\nassert res['effective_rank'] == 1\nassert res['condition_number'] > 1e14 or math.isinf(res['condition_number'])\nassert res['residual_norm'] < 1e-12\nh_t = estimate_channel_tikhonov(A, Y, reg_lambda=0.0)\nassert np.allclose(h_t, res['h_hat'], atol=1e-12)\nA_zero = np.array([[1.0, 0.0], [2.0, 0.0], [3.0, 0.0]])\nassert math.isinf(estimate_channel_lstsq(A_zero, [1.0, 2.0, 3.0])['condition_number'])",
+          "hint_on_fail": "Para y 2D (M, R), aplique filtros SVD via broadcasting (filt[:, None] * (U.conj().T @ Y))."
+        },
+        {
+          "id": "hid-02",
+          "name": "Estabilidade sob mau condicionamento severo (kappa ~ 1e9)",
+          "test_code": "import numpy as np\nU, _ = np.linalg.qr(np.random.default_rng(1).standard_normal((12, 4)))\nV, _ = np.linalg.qr(np.random.default_rng(2).standard_normal((4, 4)))\ns = np.array([1.0, 0.5, 0.1, 1e-9])\nA = (U * s) @ V.T\nh_true = np.array([1.0, -1.0, 0.5, 0.2])\nnoise = 1e-5 * np.random.default_rng(3).standard_normal(12)\ny = A @ h_true + noise\nh_ls = estimate_channel_lstsq(A, y)['h_hat']\nh_tik = estimate_channel_tikhonov(A, y, reg_lambda=1e-4)\nassert np.linalg.norm(h_ls - h_true) > 100.0\nassert np.linalg.norm(h_tik - h_true) < 1.0",
+          "hint_on_fail": "Não forme A^H A; os valores singulares s / (s^2 + lambda) amortecem s=1e-9 suavemente."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de dimensões, rcond e reg_lambda",
+          "test_code": "import numpy as np\nA = np.eye(3, 2)\nfor fn in [\n    lambda: estimate_channel_lstsq([1.0, 2.0], [1.0, 2.0]),\n    lambda: estimate_channel_lstsq(A, [1.0, 2.0]),\n    lambda: estimate_channel_lstsq(A, np.ones((3, 2, 1))),\n    lambda: estimate_channel_lstsq(A, [1.0, 2.0, 3.0], rcond=-0.1),\n    lambda: estimate_channel_tikhonov(A, [1.0, 2.0, 3.0], reg_lambda=-1.0),\n    lambda: estimate_channel_tikhonov(A, [1.0, 2.0, 3.0], reg_lambda=True),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide A 2D, y 1D/2D com M linhas iguais, rcond >= 0 e reg_lambda >= 0."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso de `np.linalg.lstsq` e SVD compacta evitando quadrar o número de condição.",
+        "Cálculo exato de número de condição, posto efetivo e resíduo para `y` 1D e 2D.",
+        "Estabilidade em matrizes de posto deficiente ou severamente mal condicionadas."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Promova `A` e `y` para `complex128` se qualquer um dos dois for complexo; caso contrário, use `float64`."
+        },
+        {
+          "level": 2,
+          "text": "Em `estimate_channel_lstsq`, `s = np.linalg.svd(A, compute_uv=False)` fornece os valores singulares em ordem decrescente para calcular `condition_number`."
+        },
+        {
+          "level": 3,
+          "text": "Em `estimate_channel_tikhonov`, compute `U, s, Vh = np.linalg.svd(A, full_matrices=False)` e `filt = s / (s**2 + reg_lambda)` (com limiar `eps * max(A.shape) * s[0]` se `reg_lambda == 0`)."
+        }
+      ],
+      "reference_solution": "\"\"\"Estimação de canal via SVD/lstsq e regularização de Tikhonov sem equações normais.\"\"\"\n\nfrom __future__ import annotations\n\nimport math\nfrom typing import Any\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\n\ndef _to_numeric(values: ArrayLike, name: str) -> np.ndarray:\n    raw = np.asarray(values)\n    if raw.dtype == np.bool_:\n        raise ValueError(f\"{name} não pode ser booleano.\")\n    if raw.dtype == object:\n        for item in raw.flat:\n            if isinstance(item, bool) or not isinstance(item, (int, float, complex, np.number)):\n                raise ValueError(f\"{name} contém elemento inválido.\")\n    is_cplx = np.issubdtype(raw.dtype, np.complexfloating) or (\n        raw.dtype == object and any(isinstance(x, (complex, np.complexfloating)) for x in raw.flat)\n    )\n    try:\n        arr = np.asarray(raw, dtype=np.complex128 if is_cplx else np.float64)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(f\"{name} deve ser numérico.\") from exc\n    if arr.size == 0 or not np.all(np.isfinite(arr)):\n        raise ValueError(f\"{name} deve ser não vazio e finito.\")\n    return arr\n\n\ndef _prepare_pair(pilot_matrix: ArrayLike, received_pilots: ArrayLike) -> tuple[np.ndarray, np.ndarray]:\n    A = _to_numeric(pilot_matrix, \"pilot_matrix\")\n    y = _to_numeric(received_pilots, \"received_pilots\")\n    if A.ndim != 2:\n        raise ValueError(\"pilot_matrix deve ser 2D.\")\n    if y.ndim not in (1, 2):\n        raise ValueError(\"received_pilots deve ser 1D ou 2D.\")\n    if y.shape[0] != A.shape[0]:\n        raise ValueError(\"Número de linhas de received_pilots deve coincidir com pilot_matrix.\")\n    if np.iscomplexobj(A) or np.iscomplexobj(y):\n        return A.astype(np.complex128, copy=False), y.astype(np.complex128, copy=False)\n    return A.astype(np.float64, copy=False), y.astype(np.float64, copy=False)\n\n\ndef estimate_channel_lstsq(\n    pilot_matrix: ArrayLike,\n    received_pilots: ArrayLike,\n    rcond: float | None = None,\n) -> dict[str, Any]:\n    \"\"\"Resolve mínimos quadrados estável via SVD e reporta número de condição.\"\"\"\n    A, y = _prepare_pair(pilot_matrix, received_pilots)\n    if rcond is not None:\n        if isinstance(rcond, bool) or not isinstance(rcond, (int, float, np.number)):\n            raise ValueError(\"rcond deve ser numérico ou None.\")\n        rcond_val = float(rcond)\n        if not math.isfinite(rcond_val) or rcond_val < 0.0:\n            raise ValueError(\"rcond deve ser finito e >= 0.\")\n    else:\n        rcond_val = None\n\n    h_hat, _, effective_rank, singular_values = np.linalg.lstsq(A, y, rcond=rcond_val)\n    s = np.asarray(singular_values, dtype=np.float64)\n    residual_norm = float(np.linalg.norm(A @ h_hat - y))\n    cond = float(s[0] / s[-1]) if s.size > 0 and s[-1] > 0.0 else float(\"inf\")\n\n    return {\n        \"h_hat\": h_hat,\n        \"residual_norm\": residual_norm,\n        \"effective_rank\": int(effective_rank),\n        \"singular_values\": s,\n        \"condition_number\": cond,\n    }\n\n\ndef estimate_channel_tikhonov(\n    pilot_matrix: ArrayLike,\n    received_pilots: ArrayLike,\n    reg_lambda: float,\n) -> np.ndarray:\n    \"\"\"Resolve regressão Ridge/Tikhonov diretamente pela SVD de pilot_matrix.\"\"\"\n    A, y = _prepare_pair(pilot_matrix, received_pilots)\n    if isinstance(reg_lambda, bool) or not isinstance(reg_lambda, (int, float, np.number)):\n        raise ValueError(\"reg_lambda deve ser número real.\")\n    lam = float(reg_lambda)\n    if not math.isfinite(lam) or lam < 0.0:\n        raise ValueError(\"reg_lambda deve ser finito e >= 0.\")\n\n    U, s, Vh = np.linalg.svd(A, full_matrices=False)\n    if lam > 0.0:\n        filt = s / (s * s + lam)\n    else:\n        cutoff = np.finfo(np.float64).eps * max(A.shape) * (s[0] if s.size else 1.0)\n        filt = np.where(s > cutoff, 1.0 / np.where(s > cutoff, s, 1.0), 0.0)\n\n    ut_y = U.conj().T @ y\n    if y.ndim == 1:\n        return Vh.conj().T @ (filt * ut_y)\n    return Vh.conj().T @ (filt[:, np.newaxis] * ut_y)\n",
+      "solution_explanation": "Tanto `np.linalg.lstsq` quanto a filtragem espectral $\\frac{\\sigma_i}{\\sigma_i^2 + \\lambda}$ na SVD operam diretamente sobre `A` sem formar $\\mathbf{A}^H\\mathbf{A}$, mantendo estabilidade mesmo quando $\\kappa(\\mathbf{A}) \\approx 10^9$ ou há deficiência de posto.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m03-ex06",
+      "module_id": "mod-03-scientific-computing",
+      "order": 6,
+      "title": "Análise Espectral com FFT, Janela de Hann e PSD via Método de Welch",
+      "statement": "Analisar interferências estreitas (*narrowband jammers*) e distribuição de potência em bandas 5G NR exige estimar a Densidade Espectral de Potência (PSD) evitando vazamento espectral (*spectral leakage*) com janelamento adequado.\n\nImplemente duas funções para sinais reais 1D $x[n]$ de comprimento $N \\ge 4$ amostrados a $f_s > 0$ Hz:\n\n1. `analyze_spectrum_hann(signal_1d: ArrayLike, fs_hz: float, band_hz: tuple[float, float]) -> dict[str, Any]`:\n   Aplica a janela periódica de Hann `w = scipy.signal.windows.hann(N, sym=False)` e calcula o periodograma unilateral de densidade (equivalente a `scipy.signal.periodogram(..., window='hann', detrend=False, scaling='density')`):\n   $$S_{xx}[k] = \\frac{c_k}{f_s \\sum_{n=0}^{N-1} w[n]^2} |\\operatorname{RFFT}(x \\cdot w)[k]|^2$$\n   onde $c_k = 1$ nos extremos DC/Nyquist (quando $N$ par) e $c_k = 2$ nos bins internos. Retorna:\n   - `\"freqs_hz\"` (`np.ndarray`, `float64`), `\"psd\"` (`np.ndarray`, `float64`);\n   - `\"dominant_freq_hz\"` (`float`, frequência de pico da PSD, ou `0.0` se PSD nula);\n   - `\"band_power\"` (`float`, integral trapezoidal `np.trapezoid` da PSD nos bins em `[f_low, f_high]`, ou `0.0` se menos de 2 bins na banda);\n   - `\"total_power\"` (`float`, integral trapezoidal em toda a faixa $[0, f_s/2]$).\n\n2. `welch_band_power_ratio(signal_1d: ArrayLike, fs_hz: float, band_hz: tuple[float, float], nperseg: int = 256) -> dict[str, float]`:\n   Calcula a PSD pelo método de Welch (`scipy.signal.welch` com `window='hann'`, `nperseg=nperseg`, `detrend=False`, `scaling='density'`) e retorna `{\"peak_freq_hz\", \"band_power\", \"total_power\", \"band_ratio\"}` (com `band_ratio = band_power / total_power` ou `0.0` se `total_power == 0`).",
+      "context": "Periodogramas janelados e estimadores de Welch permitem identificar sinais interferentes em sub-bandas RF e validar máscaras de emissão espectral em receptores SDR e Open RAN.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "signal_processing_fft",
+        "numpy_vectorization",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "`signal_1d` deve ser 1D real finito (não bool) com comprimento >= 4; `fs_hz > 0` finito.",
+        "`band_hz` deve ser sequência/tupla de 2 números finitos `(f_low, f_high)` com `0.0 <= f_low < f_high <= fs_hz / 2.0`.",
+        "Em `welch_band_power_ratio`, validar `nperseg` inteiro (não bool) satisfazendo `4 <= nperseg <= len(signal_1d)`.",
+        "Garantir consistência pelo teorema de Parseval (`total_power` próximo de `mean(x^2)` para sinais estacionários) e zero `ZeroDivisionError` para sinal nulo."
+      ],
+      "starter_code": "\"\"\"Análise espectral com FFT + janela de Hann e estimativa de PSD via Welch.\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Any\nimport numpy as np\nfrom numpy.typing import ArrayLike\nfrom scipy import signal\n\n\ndef analyze_spectrum_hann(\n    signal_1d: ArrayLike,\n    fs_hz: float,\n    band_hz: tuple[float, float],\n) -> dict[str, Any]:\n    \"\"\"Calcula PSD unilateral com janela de Hann, frequência dominante e potência de banda.\"\"\"\n    raise NotImplementedError(\"Implemente analyze_spectrum_hann\")\n\n\ndef welch_band_power_ratio(\n    signal_1d: ArrayLike,\n    fs_hz: float,\n    band_hz: tuple[float, float],\n    nperseg: int = 256,\n) -> dict[str, float]:\n    \"\"\"Estima PSD pelo método de Welch e retorna razão de potência na banda alvo.\"\"\"\n    raise NotImplementedError(\"Implemente welch_band_power_ratio\")\n",
+      "examples": [
+        {
+          "input": "Tom senoidal x = 2*sin(2*pi*125*t) a fs=1000 Hz, N=512, band=(100, 150)",
+          "output": "dominant_freq_hz ~ 125.0, total_power ~ 2.0, band_power ~ 2.0",
+          "explanation": "Um tom de amplitude A=2 possui potência média A^2 / 2 = 2.0, concentrada em torno de 125 Hz."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Detecção de tom dominante e teorema de Parseval com janela Hann",
+          "test_code": "import math, numpy as np\nfs = 1000.0\nt = np.arange(512) / fs\nx = 2.0 * np.sin(2.0 * np.pi * 125.0 * t)\nres = analyze_spectrum_hann(x, fs, (100.0, 150.0))\nassert math.isclose(res['dominant_freq_hz'], 125.0, abs_tol=2.5)\nassert math.isclose(res['total_power'], 2.0, rel_tol=0.02)\nassert res['band_power'] / res['total_power'] > 0.99",
+          "hint_on_fail": "Use scipy.signal.windows.hann(N, sym=False) e integre com np.trapezoid(psd, freqs)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Razão de potência de banda via método de Welch em sinal multi-tom",
+          "test_code": "import math, numpy as np\nfs = 2000.0\nt = np.arange(2048) / fs\n# Tom 1 (200 Hz, A=2 -> P=2.0) e Tom 2 (700 Hz, A=1 -> P=0.5)\nx = 2.0 * np.sin(2.0 * np.pi * 200.0 * t) + 1.0 * np.cos(2.0 * np.pi * 700.0 * t)\nw = welch_band_power_ratio(x, fs, (150.0, 250.0), nperseg=256)\nassert math.isclose(w['peak_freq_hz'], 200.0, abs_tol=10.0)\nassert math.isclose(w['total_power'], 2.5, rel_tol=0.03)\nassert math.isclose(w['band_ratio'], 0.8, rel_tol=0.03)",
+          "hint_on_fail": "Use scipy.signal.welch(..., window='hann', nperseg=nperseg, detrend=False, scaling='density')."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Comprimento ímpar N e equivalência exata com scipy.signal.periodogram",
+          "test_code": "import numpy as np\nfrom scipy import signal\nfs = 1000.0\nx = np.cos(2.0 * np.pi * 100.0 * np.arange(511) / fs)\nres = analyze_spectrum_hann(x, fs, (50.0, 150.0))\nf_ref, p_ref = signal.periodogram(x, fs=fs, window='hann', detrend=False, scaling='density')\nassert np.allclose(res['freqs_hz'], f_ref, rtol=1e-12)\nassert np.allclose(res['psd'], p_ref, rtol=1e-12)",
+          "hint_on_fail": "Em N ímpar não há bin de Nyquist exclusivo: dobre apenas psd[1:], e em N par dobre psd[1:-1]."
+        },
+        {
+          "id": "hid-02",
+          "name": "Sinal totalmente nulo e banda estreita sem divisão por zero",
+          "test_code": "import numpy as np\nz = np.zeros(128)\nr1 = analyze_spectrum_hann(z, 1000.0, (100.0, 200.0))\nassert r1['dominant_freq_hz'] == 0.0 and r1['total_power'] == 0.0 and r1['band_power'] == 0.0\nr2 = welch_band_power_ratio(z, 1000.0, (100.0, 200.0), nperseg=64)\nassert r2['peak_freq_hz'] == 0.0 and r2['band_ratio'] == 0.0",
+          "hint_on_fail": "Retorne 0.0 para dominant_freq_hz/peak_freq_hz e band_ratio quando potência total for 0.0."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de comprimento, banda, nperseg e tipos",
+          "test_code": "import numpy as np\nx = np.ones(64)\nfor fn in [\n    lambda: analyze_spectrum_hann([1.0, 2.0, 3.0], 100.0, (10.0, 20.0)),\n    lambda: analyze_spectrum_hann(np.ones((4, 4)), 100.0, (10.0, 20.0)),\n    lambda: analyze_spectrum_hann(x, 0.0, (10.0, 20.0)),\n    lambda: analyze_spectrum_hann(x, 100.0, (-1.0, 20.0)),\n    lambda: analyze_spectrum_hann(x, 100.0, (30.0, 30.0)),\n    lambda: analyze_spectrum_hann(x, 100.0, (10.0, 55.0)),\n    lambda: welch_band_power_ratio(x, 100.0, (10.0, 20.0), nperseg=3),\n    lambda: welch_band_power_ratio(x, 100.0, (10.0, 20.0), nperseg=65),\n    lambda: welch_band_power_ratio(x, 100.0, (10.0, 20.0), nperseg=True),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide 0 <= f_low < f_high <= fs_hz / 2 e 4 <= nperseg <= len(x)."
+        }
+      ],
+      "evaluation_criteria": [
+        "Normalização unilateral exata da PSD com janela periódica de Hann.",
+        "Integração espectral com `np.trapezoid` preservando a potência física da banda.",
+        "Validação completa de banda de Nyquist, `nperseg` e sinais nulos."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Valide o sinal como 1D real finito com `len >= 4` e cheque `0.0 <= f_low < f_high <= fs_hz / 2.0`."
+        },
+        {
+          "level": 2,
+          "text": "Se calcular via FFT manual: `w = signal.windows.hann(N, sym=False)`, `psd = np.abs(np.fft.rfft(x * w))**2 / (fs * np.sum(w**2))`, dobrando `psd[1:-1]` (par) ou `psd[1:]` (ímpar)."
+        },
+        {
+          "level": 3,
+          "text": "Para integrar a potência na banda, filtre `mask = (freqs >= f_low) & (freqs <= f_high)` e execute `np.trapezoid(psd[mask], freqs[mask])` quando `np.count_nonzero(mask) >= 2`."
+        }
+      ],
+      "reference_solution": "\"\"\"Análise espectral com FFT + janela de Hann e estimativa de PSD via Welch.\"\"\"\n\nfrom __future__ import annotations\n\nimport math\nfrom typing import Any\nimport numpy as np\nfrom numpy.typing import ArrayLike\nfrom scipy import signal\n\n\ndef _validate_inputs(\n    signal_1d: ArrayLike,\n    fs_hz: float,\n    band_hz: tuple[float, float],\n) -> tuple[np.ndarray, float, float, float]:\n    raw = np.asarray(signal_1d)\n    if raw.dtype == np.bool_ or np.issubdtype(raw.dtype, np.complexfloating):\n        raise ValueError(\"signal_1d deve conter apenas números reais.\")\n    if raw.dtype == object:\n        for item in raw.flat:\n            if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n                raise ValueError(\"signal_1d contém valor inválido.\")\n    try:\n        x = np.asarray(raw, dtype=np.float64)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(\"signal_1d inválido.\") from exc\n    if x.ndim != 1 or x.size < 4 or not np.all(np.isfinite(x)):\n        raise ValueError(\"signal_1d deve ser 1D finito com pelo menos 4 amostras.\")\n\n    if isinstance(fs_hz, bool) or not isinstance(fs_hz, (int, float, np.number)):\n        raise ValueError(\"fs_hz deve ser numérico.\")\n    fs = float(fs_hz)\n    if not math.isfinite(fs) or fs <= 0.0:\n        raise ValueError(\"fs_hz deve ser finito e > 0.\")\n\n    if not isinstance(band_hz, (tuple, list)) or len(band_hz) != 2:\n        raise ValueError(\"band_hz deve ser tupla (f_low, f_high).\")\n    f_lo_raw, f_hi_raw = band_hz\n    if (\n        isinstance(f_lo_raw, bool)\n        or isinstance(f_hi_raw, bool)\n        or not isinstance(f_lo_raw, (int, float, np.number))\n        or not isinstance(f_hi_raw, (int, float, np.number))\n    ):\n        raise ValueError(\"Limites de band_hz devem ser numéricos.\")\n    f_low = float(f_lo_raw)\n    f_high = float(f_hi_raw)\n    if (\n        not math.isfinite(f_low)\n        or not math.isfinite(f_high)\n        or not (0.0 <= f_low < f_high <= fs / 2.0)\n    ):\n        raise ValueError(\"band_hz deve satisfazer 0 <= f_low < f_high <= fs_hz / 2.\")\n\n    return x, fs, f_low, f_high\n\n\ndef analyze_spectrum_hann(\n    signal_1d: ArrayLike,\n    fs_hz: float,\n    band_hz: tuple[float, float],\n) -> dict[str, Any]:\n    \"\"\"Calcula PSD unilateral com janela de Hann, frequência dominante e potência de banda.\"\"\"\n    x, fs, f_low, f_high = _validate_inputs(signal_1d, fs_hz, band_hz)\n    n = x.size\n    window = signal.windows.hann(n, sym=False)\n    freqs = np.fft.rfftfreq(n, d=1.0 / fs)\n    spectrum = np.fft.rfft(x * window)\n    psd = (np.abs(spectrum) ** 2) / (fs * float(np.sum(window ** 2)))\n    if n % 2 == 0:\n        psd[1:-1] *= 2.0\n    else:\n        psd[1:] *= 2.0\n\n    freqs = np.asarray(freqs, dtype=np.float64)\n    psd = np.asarray(psd, dtype=np.float64)\n    dominant = float(freqs[int(np.argmax(psd))]) if float(np.max(psd)) > 0.0 else 0.0\n    total_power = float(np.trapezoid(psd, freqs))\n    mask = (freqs >= f_low) & (freqs <= f_high)\n    band_power = float(np.trapezoid(psd[mask], freqs[mask])) if int(np.count_nonzero(mask)) >= 2 else 0.0\n\n    return {\n        \"freqs_hz\": freqs,\n        \"psd\": psd,\n        \"dominant_freq_hz\": dominant,\n        \"band_power\": band_power,\n        \"total_power\": total_power,\n    }\n\n\ndef welch_band_power_ratio(\n    signal_1d: ArrayLike,\n    fs_hz: float,\n    band_hz: tuple[float, float],\n    nperseg: int = 256,\n) -> dict[str, float]:\n    \"\"\"Estima PSD pelo método de Welch e retorna razão de potência na banda alvo.\"\"\"\n    x, fs, f_low, f_high = _validate_inputs(signal_1d, fs_hz, band_hz)\n    if isinstance(nperseg, bool) or not isinstance(nperseg, int) or not (4 <= nperseg <= x.size):\n        raise ValueError(\"nperseg deve ser inteiro em [4, len(signal_1d)].\")\n\n    freqs, psd = signal.welch(\n        x,\n        fs=fs,\n        window=\"hann\",\n        nperseg=nperseg,\n        detrend=False,\n        scaling=\"density\",\n    )\n    peak_freq = float(freqs[int(np.argmax(psd))]) if float(np.max(psd)) > 0.0 else 0.0\n    total_power = float(np.trapezoid(psd, freqs))\n    mask = (freqs >= f_low) & (freqs <= f_high)\n    band_power = float(np.trapezoid(psd[mask], freqs[mask])) if int(np.count_nonzero(mask)) >= 2 else 0.0\n    band_ratio = band_power / total_power if total_power > 0.0 else 0.0\n\n    return {\n        \"peak_freq_hz\": peak_freq,\n        \"band_power\": band_power,\n        \"total_power\": total_power,\n        \"band_ratio\": band_ratio,\n    }\n",
+      "solution_explanation": "O periodograma com `windows.hann(..., sym=False)` normaliza a densidade por $f_s \\sum w[n]^2$ e dobra apenas os bins positivos não-Nyquist para conservar a potência total. Na estimativa de Welch, `scipy.signal.welch` reduz a variância espectral por média de segmentos sobrepostos.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m03-ex07",
+      "module_id": "mod-03-scientific-computing",
+      "order": 7,
+      "title": "Probabilidade de Outage por Quadratura Numérica e Derivada Estável da Capacidade",
+      "statement": "Sob desvanecimento Nakagami-$m$ ($m \\ge 1$), a SNR instantânea $\\gamma \\ge 0$ segue distribuição Gama com parâmetro de forma $m$ e média $\\bar{\\gamma} > 0$:\n$$f_\\gamma(\\gamma) = \\frac{m^m \\gamma^{m-1}}{\\bar{\\gamma}^m \\Gamma(m)} \\exp\\left(-\\frac{m\\gamma}{\\bar{\\gamma}}\\right)$$\n(quando $m = 1$, reduz-se ao desvanecimento Rayleigh clássico $f_\\gamma(\\gamma) = \\frac{1}{\\bar{\\gamma}}e^{-\\gamma/\\bar{\\gamma}}$).\n\nImplemente três funções com alta estabilidade numérica em espaço logarítmico (`scipy.special.gammaln`):\n\n1. `nakagami_outage_probability(gamma_th: float, mean_snr: float, m: float = 1.0, method: str = \"quad\", n_grid: int = 1001) -> float`:\n   Calcula $P_{\\text{out}}(\\gamma_{\\text{th}}) = \\int_0^{\\gamma_{\\text{th}}} f_\\gamma(\\gamma)\\,d\\gamma$ usando quadratura adaptativa `scipy.integrate.quad` (`method=\"quad\"`) ou regra composta de Simpson `scipy.integrate.simpson` sobre `n_grid` pontos igualmente espaçados (`method=\"simpson\"`, com `n_grid >= 3` ímpar).\n\n2. `ergodic_capacity_nakagami(mean_snr: float, m: float = 1.0) -> float`:\n   Calcula a capacidade ergódica $C_{\\text{erg}} = \\int_0^{\\infty} \\log_2(1 + \\gamma)\\,f_\\gamma(\\gamma)\\,d\\gamma$ via `scipy.integrate.quad` (dividindo a integral em $[0, \\bar{\\gamma}]$ e $[\\bar{\\gamma}, \\infty)$ para resolver com precisão picos estreitos quando $m$ é grande).\n\n3. `stable_capacity_derivative(func: Callable[[float], float], x: float, h: float | None = None) -> float`:\n   Calcula $f'(x)$ usando o estêncil central de 5 pontos de 4ª ordem:\n   $$f'(x) \\approx \\frac{-f(x+2h) + 8f(x+h) - 8f(x-h) + f(x-2h)}{12h}$$\n   Quando `h is None`, escolhe automaticamente o passo ótimo consciente de escala $h = \\varepsilon_{\\text{mach}}^{1/5} \\cdot \\max(1.0, |x|)$.",
+      "context": "Avaliar probabilidade de indisponibilidade (outage), capacidade média ergódica e sensibilidades marginais de taxa sem overflow de Gamma(m) nem cancelamento catastrófico em diferenças finitas é essencial em modelagem analítica de canais sem fio.",
+      "difficulty": "hard",
+      "xp": 50,
+      "concepts": [
+        "numerical_integration",
+        "numerical_stability",
+        "signal_processing_fft"
+      ],
+      "requirements": [
+        "Avaliar a densidade f(γ) no espaço logarítmico com `scipy.special.gammaln(m)` (suportando m >= 50 sem `OverflowError`).",
+        "Validar `gamma_th >= 0`, `mean_snr > 0`, `m >= 1.0` finitos, `method in {'quad', 'simpson'}` e `n_grid >= 3` ímpar (inteiro não bool).",
+        "Se `gamma_th == 0.0`, retornar `0.0`; limitar a probabilidade retornada ao intervalo fechado [0.0, 1.0].",
+        "Em `stable_capacity_derivative`, validar `callable(func)`, `x` finito e `h` finito `> 0` (ou `None`), retornando erro relativo < 1e-10 para funções suaves."
+      ],
+      "starter_code": "\"\"\"Integração numérica de probabilidade de outage/capacidade Nakagami-m e derivada estável.\"\"\"\n\nfrom __future__ import annotations\n\nfrom collections.abc import Callable\nimport numpy as np\nfrom scipy import integrate, special\n\n\ndef nakagami_outage_probability(\n    gamma_th: float,\n    mean_snr: float,\n    m: float = 1.0,\n    method: str = \"quad\",\n    n_grid: int = 1001,\n) -> float:\n    \"\"\"Calcula P(gamma <= gamma_th) sob Nakagami-m via quad ou regra de Simpson.\"\"\"\n    raise NotImplementedError(\"Implemente nakagami_outage_probability\")\n\n\ndef ergodic_capacity_nakagami(mean_snr: float, m: float = 1.0) -> float:\n    \"\"\"Calcula capacidade ergódica E[log2(1 + gamma)] sob Nakagami-m via quad.\"\"\"\n    raise NotImplementedError(\"Implemente ergodic_capacity_nakagami\")\n\n\ndef stable_capacity_derivative(\n    func: Callable[[float], float],\n    x: float,\n    h: float | None = None,\n) -> float:\n    \"\"\"Calcula f'(x) via estêncil de 5 pontos com passo ótimo consciente de escala.\"\"\"\n    raise NotImplementedError(\"Implemente stable_capacity_derivative\")\n",
+      "examples": [
+        {
+          "input": "nakagami_outage_probability(gamma_th=5.0, mean_snr=10.0, m=1.0, method='quad')",
+          "output": "0.393469340287...",
+          "explanation": "Para Rayleigh (m=1), P_out = 1 - exp(-5/10) = 1 - exp(-0.5) = 0.39346934..."
+        },
+        {
+          "input": "stable_capacity_derivative(lambda g: np.log2(1.0 + g), x=7.0)",
+          "output": "0.18033688011...",
+          "explanation": "Derivada exata 1 / ((1 + 7) * ln(2)) = 0.18033688011..."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Probabilidade de outage Rayleigh/Nakagami via quad e Simpson",
+          "test_code": "import math\np_quad = nakagami_outage_probability(5.0, 10.0, m=1.0, method='quad')\np_simp = nakagami_outage_probability(5.0, 10.0, m=1.0, method='simpson', n_grid=1001)\nexact = 1.0 - math.exp(-0.5)\nassert math.isclose(p_quad, exact, rel_tol=1e-9)\nassert math.isclose(p_simp, exact, rel_tol=1e-8)\nassert nakagami_outage_probability(0.0, 10.0, m=2.0) == 0.0",
+          "hint_on_fail": "Calcule a PDF em log-espaço com gammaln e trate gamma == 0 como 1/mean_snr para m == 1 e 0 para m > 1."
+        },
+        {
+          "id": "pub-02",
+          "name": "Capacidade ergódica Nakagami-m e derivada numérica de 5 pontos",
+          "test_code": "import math\nc1 = ergodic_capacity_nakagami(10.0, m=1.0)\nc10 = ergodic_capacity_nakagami(10.0, m=10.0)\nawgn = math.log2(1.0 + 10.0)\nassert 2.5 < c1 < c10 < awgn\nd = stable_capacity_derivative(lambda g: math.log2(1.0 + g), 15.0)\nd_exact = 1.0 / (16.0 * math.log(2.0))\nassert math.isclose(d, d_exact, rel_tol=1e-10)",
+          "hint_on_fail": "Em ergodic_capacity_nakagami, some quad de [0, mean_snr] com quad de [mean_snr, inf]."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Estabilidade sem overflow para m grande (m=60, SNR=1000) e oráculo gammainc",
+          "test_code": "import math\nfrom scipy import special\np_m60 = nakagami_outage_probability(900.0, 1000.0, m=60.0, method='quad')\np_ref = float(special.gammainc(60.0, 60.0 * 900.0 / 1000.0))\nassert math.isclose(p_m60, p_ref, rel_tol=1e-7)\nc_m60 = ergodic_capacity_nakagami(1000.0, m=60.0)\nassert math.isclose(c_m60, math.log2(1001.0), rel_tol=0.01) and c_m60 < math.log2(1001.0)",
+          "hint_on_fail": "Nunca avalie m**m ou gamma(m) diretamente; calcule sempre via exp(m*log(m) - ... - gammaln(m))."
+        },
+        {
+          "id": "hid-02",
+          "name": "Precisão da derivada numérica em escalas grandes e pequenas",
+          "test_code": "import math\nfor x_val in (1e-3, 1.0, 100.0, 1e5):\n    got = stable_capacity_derivative(lambda z: math.log2(1.0 + z), x_val)\n    exact = 1.0 / ((1.0 + x_val) * math.log(2.0))\n    assert math.isclose(got, exact, rel_tol=1e-10), f'x={x_val}: {got} vs {exact}'",
+          "hint_on_fail": "Escale h por max(1.0, abs(x)) * eps**(1/5) para manter precisão relativa constante em qualquer escala."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de argumentos, método, n_grid par e derivação inválida",
+          "test_code": "for fn in [\n    lambda: nakagami_outage_probability(-1.0, 10.0),\n    lambda: nakagami_outage_probability(1.0, 0.0),\n    lambda: nakagami_outage_probability(1.0, 10.0, m=0.5),\n    lambda: nakagami_outage_probability(1.0, 10.0, method='euler'),\n    lambda: nakagami_outage_probability(1.0, 10.0, method='simpson', n_grid=100),\n    lambda: nakagami_outage_probability(1.0, 10.0, method='simpson', n_grid=1),\n    lambda: ergodic_capacity_nakagami(-5.0, m=1.0),\n    lambda: stable_capacity_derivative('not_callable', 1.0),\n    lambda: stable_capacity_derivative(lambda x: x, float('nan')),\n    lambda: stable_capacity_derivative(lambda x: x, 1.0, h=0.0),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Exija m >= 1.0, n_grid >= 3 ímpar, method em {'quad', 'simpson'} e h > 0."
+        }
+      ],
+      "evaluation_criteria": [
+        "Avaliação da densidade Nakagami-m em log-espaço evitando overflow de funções Gamma.",
+        "Divisão estratégica do intervalo [0, inf) na quadratura ergódica para qualquer m >= 1.",
+        "Implementação do estêncil de 5 pontos com passo ótimo consciente de escala."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Escreva uma função auxiliar `_nakagami_pdf(gamma, mean_snr, m)` que retorne `1/mean_snr` (se `m==1` e `gamma==0`), `0.0` (se `gamma<=0`) e `np.exp(m*np.log(m) - m*np.log(mean_snr) - special.gammaln(m) + (m-1)*np.log(gamma) - m*gamma/mean_snr)`."
+        },
+        {
+          "level": 2,
+          "text": "Na regra de Simpson, gere `x_grid = np.linspace(0.0, gamma_th, n_grid)`, avalie `_nakagami_pdf` vetorizado sobre `x_grid` e chame `integrate.simpson(y_grid, x=x_grid)`."
+        },
+        {
+          "level": 3,
+          "text": "Em `stable_capacity_derivative`, defina `eps = float(np.finfo(np.float64).eps)` e `step = (eps ** 0.2) * max(1.0, abs(x_val))` quando `h is None`."
+        }
+      ],
+      "reference_solution": "\"\"\"Integração numérica de probabilidade de outage/capacidade Nakagami-m e derivada estável.\"\"\"\n\nfrom __future__ import annotations\n\nfrom collections.abc import Callable\nimport math\nimport numpy as np\nfrom scipy import integrate, special\n\n\ndef _validate_float(value: object, name: str, *, min_val: float | None = None, strict_min: bool = False) -> float:\n    if isinstance(value, bool) or not isinstance(value, (int, float, np.number)):\n        raise ValueError(f\"{name} deve ser número real.\")\n    val = float(value)\n    if not math.isfinite(val):\n        raise ValueError(f\"{name} deve ser finito.\")\n    if min_val is not None:\n        if strict_min and not (val > min_val):\n            raise ValueError(f\"{name} deve ser > {min_val}.\")\n        if not strict_min and not (val >= min_val):\n            raise ValueError(f\"{name} deve ser >= {min_val}.\")\n    return val\n\n\ndef _nakagami_pdf_scalar(gamma: float, mean_snr: float, m: float) -> float:\n    if gamma <= 0.0:\n        return (1.0 / mean_snr) if (gamma == 0.0 and m == 1.0) else 0.0\n    log_p = (\n        m * math.log(m)\n        - m * math.log(mean_snr)\n        - float(special.gammaln(m))\n        + (m - 1.0) * math.log(gamma)\n        - (m * gamma) / mean_snr\n    )\n    return math.exp(log_p)\n\n\ndef _nakagami_pdf_array(grid: np.ndarray, mean_snr: float, m: float) -> np.ndarray:\n    out = np.zeros_like(grid, dtype=np.float64)\n    if m == 1.0:\n        out[grid == 0.0] = 1.0 / mean_snr\n    pos = grid > 0.0\n    if np.any(pos):\n        g_pos = grid[pos]\n        log_p = (\n            m * math.log(m)\n            - m * math.log(mean_snr)\n            - float(special.gammaln(m))\n            + (m - 1.0) * np.log(g_pos)\n            - (m * g_pos) / mean_snr\n        )\n        out[pos] = np.exp(log_p)\n    return out\n\n\ndef nakagami_outage_probability(\n    gamma_th: float,\n    mean_snr: float,\n    m: float = 1.0,\n    method: str = \"quad\",\n    n_grid: int = 1001,\n) -> float:\n    \"\"\"Calcula P(gamma <= gamma_th) sob Nakagami-m via quad ou regra de Simpson.\"\"\"\n    g_th = _validate_float(gamma_th, \"gamma_th\", min_val=0.0, strict_min=False)\n    snr_bar = _validate_float(mean_snr, \"mean_snr\", min_val=0.0, strict_min=True)\n    m_val = _validate_float(m, \"m\", min_val=1.0, strict_min=False)\n    if method not in (\"quad\", \"simpson\"):\n        raise ValueError(\"method deve ser 'quad' ou 'simpson'.\")\n    if isinstance(n_grid, bool) or not isinstance(n_grid, int) or n_grid < 3 or n_grid % 2 == 0:\n        raise ValueError(\"n_grid deve ser inteiro ímpar >= 3.\")\n\n    if g_th == 0.0:\n        return 0.0\n\n    if method == \"quad\":\n        val, _ = integrate.quad(\n            lambda g: _nakagami_pdf_scalar(g, snr_bar, m_val),\n            0.0,\n            g_th,\n        )\n    else:\n        grid = np.linspace(0.0, g_th, n_grid, dtype=np.float64)\n        y = _nakagami_pdf_array(grid, snr_bar, m_val)\n        val = float(integrate.simpson(y, x=grid))\n\n    return float(min(1.0, max(0.0, val)))\n\n\ndef ergodic_capacity_nakagami(mean_snr: float, m: float = 1.0) -> float:\n    \"\"\"Calcula capacidade ergódica E[log2(1 + gamma)] sob Nakagami-m via quad.\"\"\"\n    snr_bar = _validate_float(mean_snr, \"mean_snr\", min_val=0.0, strict_min=True)\n    m_val = _validate_float(m, \"m\", min_val=1.0, strict_min=False)\n\n    def integrand(g: float) -> float:\n        return math.log2(1.0 + g) * _nakagami_pdf_scalar(g, snr_bar, m_val)\n\n    part_lo, _ = integrate.quad(integrand, 0.0, snr_bar)\n    part_hi, _ = integrate.quad(integrand, snr_bar, np.inf)\n    return float(part_lo + part_hi)\n\n\ndef stable_capacity_derivative(\n    func: Callable[[float], float],\n    x: float,\n    h: float | None = None,\n) -> float:\n    \"\"\"Calcula f'(x) via estêncil de 5 pontos com passo ótimo consciente de escala.\"\"\"\n    if not callable(func):\n        raise ValueError(\"func deve ser chamável.\")\n    x_val = _validate_float(x, \"x\")\n    if h is None:\n        eps = float(np.finfo(np.float64).eps)\n        step = (eps ** 0.2) * max(1.0, abs(x_val))\n    else:\n        step = _validate_float(h, \"h\", min_val=0.0, strict_min=True)\n\n    f_p2 = float(func(x_val + 2.0 * step))\n    f_p1 = float(func(x_val + step))\n    f_m1 = float(func(x_val - step))\n    f_m2 = float(func(x_val - 2.0 * step))\n    deriv = (-f_p2 + 8.0 * f_p1 - 8.0 * f_m1 + f_m2) / (12.0 * step)\n    if not math.isfinite(deriv):\n        raise ValueError(\"Derivada numérica resultou em valor não finito.\")\n    return float(deriv)\n",
+      "solution_explanation": "Avaliar a densidade de Nakagami-$m$ usando $\\ln\\Gamma(m)$ evita overflow mesmo para $m=60$. Na capacidade ergódica, dividir a integral em $\\bar{\\gamma}$ garante que a quadratura adaptativa capture corretamente o pico concentrado ao redor da SNR média. Para diferenciação, o estêncil de 5 pontos com $h = \\varepsilon_{\\text{mach}}^{1/5} \\max(1, |x|)$ equilibra erros de truncamento e arredondamento em qualquer ordem de grandeza.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m03-ex08",
+      "module_id": "mod-03-scientific-computing",
+      "order": 8,
+      "title": "Grafo Esparso de Interferência Intercelular com scipy.sparse (CSR, Laplaciano e Dijkstra)",
+      "statement": "Redes celulares densas com dezenas de milhares de células formam grafos de interferência altamente **esparsos**: cada gNB interfere apenas com poucas vizinhas locais. Armazenar uma matriz densa $N \\times N$ exigiria gigabytes de memória.\n\nImplemente três rotinas totalmente esparsas com `scipy.sparse`:\n\n1. `build_interference_csr(num_cells: int, edges: Sequence[tuple[int, int, float]]) -> csr_matrix`:\n   Constrói uma matriz de adjacência simétrica `scipy.sparse.csr_matrix` de formato `(num_cells, num_cells)` (`dtype=np.float64`) sem jamais alocar matrizes densas, a partir de arestas não direcionadas `(u, v, weight)` com `0 <= u, v < num_cells`, `u != v` e `weight > 0`.\n\n2. `interference_laplacian_spectrum(adj_csr: csr_matrix, k_smallest: int = 3) -> dict[str, Any]`:\n   Constrói o Laplaciano combinatorial esparso $\\mathbf{L} = \\mathbf{D} - \\mathbf{A}$ (`csr_matrix`), identifica componentes conexas via `scipy.sparse.csgraph.connected_components` e obtém os `min(k_smallest, N)` menores autovalores de $\\mathbf{L}$ (usando solver esparso `scipy.sparse.linalg.eigsh` em grafos grandes ou `eigvalsh` quando $N \\le 32$ ou $k \\ge N$). Retorna:\n   - `\"laplacian\"`: `csr_matrix`;\n   - `\"num_components\"`: `int`;\n   - `\"component_labels\"`: `np.ndarray` (`int64`, shape `(N,)`);\n   - `\"smallest_eigenvalues\"`: `np.ndarray` (`float64`, ordenados em ordem crescente e truncados em `>= 0.0`);\n   - `\"algebraic_connectivity\"`: `float` (valor de Fiedler $\\lambda_2(\\mathbf{L})$, ou `0.0` se $N == 1$).\n\n3. `interference_shortest_paths(adj_csr: csr_matrix, source: int) -> np.ndarray`:\n   Calcula os caminhos mínimos não direcionados a partir do nó `source` com `scipy.sparse.csgraph.dijkstra`, retornando vetor `float64` de comprimento `N` (`0.0` em `source` e `np.inf` em nós inalcançáveis).",
+      "context": "Matrizes CSR, análise espectral do Laplaciano (conectividade algébrica / clustering espectral) e algoritmos de menor caminho em grafos esparsos viabilizam particionamento de interferência e roteamento backhaul em redes 5G/6G com milhares de nós.",
+      "difficulty": "hard",
+      "xp": 50,
+      "concepts": [
+        "sparse_matrices",
+        "linear_algebra",
+        "algorithmic_complexity"
+      ],
+      "requirements": [
+        "Nunca instanciar matrizes densas N x N em `build_interference_csr` nem em `interference_shortest_paths` (deve suportar N = 20.000 abaixo de 1 s).",
+        "Em `build_interference_csr`, rejeitar auto-laços (`u == v`), índices fora de faixa, pesos <= 0 ou não finitos e pares não direcionados duplicados `{u, v}` lançando `ValueError`.",
+        "Em `interference_laplacian_spectrum`, validar que `adj_csr` é matriz esparsa quadrada simétrica não negativa e finita; garantir `algebraic_connectivity` exato mesmo se `k_smallest == 1` quando `N >= 2`.",
+        "Em `interference_shortest_paths`, validar `0 <= source < N` (inteiro não bool)."
+      ],
+      "starter_code": "\"\"\"Grafo esparso de interferência celular com CSR, Laplaciano e Dijkstra.\"\"\"\n\nfrom __future__ import annotations\n\nfrom collections.abc import Sequence\nfrom typing import Any\nimport numpy as np\nfrom scipy import sparse\nfrom scipy.sparse import csr_matrix\n\n\ndef build_interference_csr(\n    num_cells: int,\n    edges: Sequence[tuple[int, int, float]],\n) -> csr_matrix:\n    \"\"\"Constrói matriz de adjacência simétrica esparsa CSR sem alocação densa.\"\"\"\n    raise NotImplementedError(\"Implemente build_interference_csr\")\n\n\ndef interference_laplacian_spectrum(\n    adj_csr: csr_matrix,\n    k_smallest: int = 3,\n) -> dict[str, Any]:\n    \"\"\"Calcula Laplaciano esparso, componentes conexas e menores autovalores (Fiedler).\"\"\"\n    raise NotImplementedError(\"Implemente interference_laplacian_spectrum\")\n\n\ndef interference_shortest_paths(\n    adj_csr: csr_matrix,\n    source: int,\n) -> np.ndarray:\n    \"\"\"Calcula distâncias mínimas a partir de source usando Dijkstra esparso.\"\"\"\n    raise NotImplementedError(\"Implemente interference_shortest_paths\")\n",
+      "examples": [
+        {
+          "input": "A = build_interference_csr(4, [(0, 1, 1.0), (1, 2, 1.0), (2, 3, 1.0)]); interference_laplacian_spectrum(A)",
+          "output": "num_components=1, algebraic_connectivity=0.585786..., smallest_eigenvalues=[0.0, 0.585786..., 2.0]",
+          "explanation": "Caminho de 4 nós com pesos unitários tem 1 componente conexa e lambda_2 = 2 - sqrt(2) = 0.585786..."
+        },
+        {
+          "input": "interference_shortest_paths(A, source=0)",
+          "output": "array([0., 1., 2., 3.])",
+          "explanation": "Distâncias acumuladas ao longo da cadeia 0-1-2-3."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Construção CSR simétrica, Laplaciano e valor de Fiedler",
+          "test_code": "import math, numpy as np\nfrom scipy import sparse\nA = build_interference_csr(4, [(0, 1, 1.0), (1, 2, 1.0), (2, 3, 1.0)])\nassert isinstance(A, sparse.csr_matrix) and A.shape == (4, 4) and A.nnz == 6\nspec = interference_laplacian_spectrum(A, k_smallest=3)\nassert isinstance(spec['laplacian'], sparse.csr_matrix)\nassert spec['num_components'] == 1\nassert math.isclose(spec['smallest_eigenvalues'][0], 0.0, abs_tol=1e-10)\nassert math.isclose(spec['algebraic_connectivity'], 2.0 - math.sqrt(2.0), rel_tol=1e-8)",
+          "hint_on_fail": "Duplique cada aresta (u, v, w) e (v, u, w) na criação do csr_matrix."
+        },
+        {
+          "id": "pub-02",
+          "name": "Grafo desconexo e caminhos mínimos via Dijkstra",
+          "test_code": "import math, numpy as np\nA = build_interference_csr(5, [(0, 1, 2.0), (1, 2, 3.0), (0, 2, 10.0), (3, 4, 1.5)])\nspec = interference_laplacian_spectrum(A, k_smallest=3)\nassert spec['num_components'] == 2\nassert math.isclose(spec['algebraic_connectivity'], 0.0, abs_tol=1e-10)\nd = interference_shortest_paths(A, source=0)\nassert np.allclose(d[:3], [0.0, 2.0, 5.0], atol=1e-12)\nassert math.isinf(d[3]) and math.isinf(d[4])",
+          "hint_on_fail": "Em grafos desconexos, lambda_2 == 0.0 e nós em outra componente têm distância inf."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Grafo grande esparso (N=20.000) em tempo sub-segundo",
+          "test_code": "import time, numpy as np\nn = 20_000\nedges = [(i, i + 1, 1.0) for i in range(n - 1)]\nt0 = time.monotonic()\nA = build_interference_csr(n, edges)\nd = interference_shortest_paths(A, source=0)\nelapsed = time.monotonic() - t0\nassert A.nnz == 2 * (n - 1)\nassert np.isclose(d[-1], float(n - 1), atol=1e-9)\nassert elapsed < 1.0, f'Operação esparsa lenta: {elapsed:.3f}s'",
+          "hint_on_fail": "Nunca chame .toarray() em build_interference_csr nem em interference_shortest_paths."
+        },
+        {
+          "id": "hid-02",
+          "name": "Solver esparso eigsh para N=80 e k_smallest=1 preservando Fiedler",
+          "test_code": "import math, numpy as np\nn = 80\nedges = [(i, (i + 1) % n, 1.0) for i in range(n)]\nA = build_interference_csr(n, edges)\nspec = interference_laplacian_spectrum(A, k_smallest=1)\nassert len(spec['smallest_eigenvalues']) == 1\nexpected_fiedler = 2.0 * (1.0 - math.cos(2.0 * math.pi / n))\nassert math.isclose(spec['algebraic_connectivity'], expected_fiedler, rel_tol=1e-6)",
+          "hint_on_fail": "Use shift-invert eigsh(L, k=max(k,2), sigma=-1e-6, which='LM') para convergir de forma robusta ao redor de zero."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de arestas inválidas, duplicadas, assimetria e source",
+          "test_code": "from scipy import sparse\nfor fn in [\n    lambda: build_interference_csr(0, []),\n    lambda: build_interference_csr(3, [(0, 0, 1.0)]),\n    lambda: build_interference_csr(3, [(0, 3, 1.0)]),\n    lambda: build_interference_csr(3, [(0, 1, 0.0)]),\n    lambda: build_interference_csr(3, [(0, 1, 1.0), (1, 0, 2.0)]),\n    lambda: interference_laplacian_spectrum(sparse.csr_matrix([[0.0, 1.0], [0.0, 0.0]])),\n    lambda: interference_shortest_paths(sparse.csr_matrix([[0.0, 1.0], [1.0, 0.0]]), source=2),\n    lambda: interference_shortest_paths(sparse.csr_matrix([[0.0, 1.0], [1.0, 0.0]]), source=True),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Rastreie pares ordenados (min(u,v), max(u,v)) em um set para detectar arestas repetidas."
+        }
+      ],
+      "evaluation_criteria": [
+        "Construção CSR direta em tempo e espaço O(|E|) sem matrizes densas.",
+        "Cálculo estável do espectro do Laplaciano singular com ARPACK shift-invert (`sigma=-1e-6`).",
+        "Validação de simetria, arestas duplicadas, índices e componentes desconexas."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Acumule listas `rows`, `cols`, `data` adicionando `(u, v, w)` e `(v, u, w)` simultaneamente, e construa `sparse.csr_matrix((data, (rows, cols)), shape=(num_cells, num_cells), dtype=np.float64)`."
+        },
+        {
+          "level": 2,
+          "text": "Use `sparse.csgraph.laplacian(adj_csr, normed=False).tocsr()` e `sparse.csgraph.connected_components(adj_csr, directed=False)`."
+        },
+        {
+          "level": 3,
+          "text": "Como o Laplaciano é semidefinido positivo com $\\lambda_1 = 0$, `sparse.linalg.eigsh(L, k=k_compute, sigma=-1e-6, which='LM', return_eigenvectors=False)` evita singularidade exata em `sigma=0`."
+        }
+      ],
+      "reference_solution": "\"\"\"Grafo esparso de interferência celular com CSR, Laplaciano e Dijkstra.\"\"\"\n\nfrom __future__ import annotations\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Any\nimport numpy as np\nfrom scipy import sparse\nfrom scipy.sparse import csgraph, csr_matrix\nfrom scipy.sparse import linalg as spla\n\n\ndef _strict_int(val: object, name: str) -> int:\n    if isinstance(val, bool) or not isinstance(val, (int, np.integer)):\n        raise ValueError(f\"{name} deve ser inteiro.\")\n    return int(val)\n\n\ndef _validate_sparse_nonneg_square(mat: Any, *, require_symmetric: bool = False) -> csr_matrix:\n    if not sparse.issparse(mat):\n        raise ValueError(\"adj_csr deve ser uma matriz esparsa SciPy.\")\n    csr = mat.tocsr().astype(np.float64, copy=False)\n    if csr.ndim != 2 or csr.shape[0] == 0 or csr.shape[0] != csr.shape[1]:\n        raise ValueError(\"adj_csr deve ser matriz quadrada não vazia.\")\n    if csr.data.size > 0 and (not np.all(np.isfinite(csr.data)) or np.any(csr.data < 0.0)):\n        raise ValueError(\"adj_csr deve conter apenas pesos finitos e >= 0.\")\n    if require_symmetric:\n        diff = csr - csr.T\n        if diff.nnz > 0 and float(np.max(np.abs(diff.data))) > 1e-12:\n            raise ValueError(\"adj_csr deve ser simétrica.\")\n    return csr\n\n\ndef build_interference_csr(\n    num_cells: int,\n    edges: Sequence[tuple[int, int, float]],\n) -> csr_matrix:\n    \"\"\"Constrói matriz de adjacência simétrica esparsa CSR sem alocação densa.\"\"\"\n    n = _strict_int(num_cells, \"num_cells\")\n    if n < 1:\n        raise ValueError(\"num_cells deve ser >= 1.\")\n\n    rows: list[int] = []\n    cols: list[int] = []\n    weights: list[float] = []\n    seen: set[tuple[int, int]] = set()\n\n    for edge in edges:\n        if not isinstance(edge, (tuple, list)) or len(edge) != 3:\n            raise ValueError(\"Cada aresta deve ser uma tupla (u, v, weight).\")\n        u_raw, v_raw, w_raw = edge\n        u = _strict_int(u_raw, \"u\")\n        v = _strict_int(v_raw, \"v\")\n        if not (0 <= u < n and 0 <= v < n):\n            raise ValueError(f\"Índices de célula fora de [0, {n - 1}]: ({u}, {v}).\")\n        if u == v:\n            raise ValueError(f\"Auto-laço não permitido na célula {u}.\")\n        if isinstance(w_raw, bool) or not isinstance(w_raw, (int, float, np.number)):\n            raise ValueError(\"Peso da aresta deve ser número real.\")\n        w = float(w_raw)\n        if not math.isfinite(w) or w <= 0.0:\n            raise ValueError(\"Peso da aresta deve ser finito e > 0.\")\n\n        pair = (u, v) if u < v else (v, u)\n        if pair in seen:\n            raise ValueError(f\"Aresta duplicada: {pair}.\")\n        seen.add(pair)\n\n        rows.extend((u, v))\n        cols.extend((v, u))\n        weights.extend((w, w))\n\n    return sparse.csr_matrix(\n        (np.asarray(weights, dtype=np.float64), (np.asarray(rows, dtype=np.int64), np.asarray(cols, dtype=np.int64))),\n        shape=(n, n),\n        dtype=np.float64,\n    )\n\n\ndef interference_laplacian_spectrum(\n    adj_csr: csr_matrix,\n    k_smallest: int = 3,\n) -> dict[str, Any]:\n    \"\"\"Calcula Laplaciano esparso, componentes conexas e menores autovalores (Fiedler).\"\"\"\n    csr = _validate_sparse_nonneg_square(adj_csr, require_symmetric=True)\n    k = _strict_int(k_smallest, \"k_smallest\")\n    if k < 1:\n        raise ValueError(\"k_smallest deve ser >= 1.\")\n\n    n = csr.shape[0]\n    lap = csgraph.laplacian(csr, normed=False).tocsr()\n    n_comp, labels = csgraph.connected_components(csr, directed=False)\n\n    k_out = min(k, n)\n    k_compute = min(max(k, 2), n)\n\n    if n <= 32 or k_compute >= n:\n        all_eigs = np.linalg.eigvalsh(lap.toarray())\n        computed = np.sort(np.real(all_eigs))[:k_compute]\n    else:\n        raw_eigs = spla.eigsh(\n            lap,\n            k=k_compute,\n            sigma=-1e-6,\n            which=\"LM\",\n            return_eigenvectors=False,\n        )\n        computed = np.sort(np.real(raw_eigs))\n\n    computed = np.maximum(computed, 0.0)\n    smallest_eigs = np.asarray(computed[:k_out], dtype=np.float64)\n    alg_conn = float(computed[1]) if n >= 2 else 0.0\n\n    return {\n        \"laplacian\": lap,\n        \"num_components\": int(n_comp),\n        \"component_labels\": np.asarray(labels, dtype=np.int64),\n        \"smallest_eigenvalues\": smallest_eigs,\n        \"algebraic_connectivity\": alg_conn,\n    }\n\n\ndef interference_shortest_paths(\n    adj_csr: csr_matrix,\n    source: int,\n) -> np.ndarray:\n    \"\"\"Calcula distâncias mínimas a partir de source usando Dijkstra esparso.\"\"\"\n    csr = _validate_sparse_nonneg_square(adj_csr, require_symmetric=False)\n    src = _strict_int(source, \"source\")\n    n = csr.shape[0]\n    if not (0 <= src < n):\n        raise ValueError(f\"source deve estar em [0, {n - 1}].\")\n\n    dists = csgraph.dijkstra(csr, directed=False, indices=src)\n    return np.asarray(dists, dtype=np.float64)\n",
+      "solution_explanation": "`build_interference_csr` monta diretamente uma `csr_matrix` simétrica em $\\mathcal{O}(|E|)$ sem materializar blocos densos. No espectro do Laplaciano, `eigsh(..., sigma=-1e-6, which='LM')` utiliza fatoração shift-invert levemente negativa para convergir com estabilidade mesmo na presença de múltiplos autovalores nulos em grafos desconexos.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m03-ex09",
+      "module_id": "mod-03-scientific-computing",
+      "order": 9,
+      "title": "Algoritmo Water-Filling Exato via Bisseção e Condições KKT",
+      "statement": "Para maximizar a capacidade agregada sobre $K$ subportadoras ortogonais com razões ganho-de-canal/ruído $\\alpha_k = |h_k|^2 / (N_0 B_k) \\ge 0$ sob orçamento total $P_{\\max} > 0$:\n$$\\max_{\\mathbf{p} \\ge 0} \\sum_{k=1}^{K} \\log_2(1 + \\alpha_k p_k) \\quad \\text{s.a.} \\quad \\sum_{k=1}^{K} p_k \\le P_{\\max}$$\nAs condições KKT garantem que a solução ótima assume a forma **Water-Filling**:\n$$p_k^*(\\mu) = \\max\\left(0,\\; \\mu - \\frac{1}{\\alpha_k}\\right), \\qquad \\sum_{k=1}^{K} p_k^*(\\mu) = P_{\\max}$$\n(interpretando $1/\\alpha_k = +\\infty \\implies p_k^* = 0$ quando $\\alpha_k = 0$).\n\nImplemente duas funções de otimização convexa exata:\n\n1. `water_filling(channel_gains_to_noise: ArrayLike, total_power: float, tol: float = 1e-12) -> dict[str, Any]`:\n   Encontra o nível de água $\\mu^*$ por bisseção (com refinamento analítico no conjunto ativo) e retorna:\n   - `\"powers\"`: `np.ndarray` (`float64`, shape `(K,)`);\n   - `\"water_level\"`: `float` ($\\mu^*$);\n   - `\"per_subcarrier_capacity_bps_hz\"`: `np.ndarray` (`float64`, $\\log_2(1 + \\alpha_k p_k^*)$);\n   - `\"total_capacity_bps_hz\"`: `float`;\n   - `\"active_subcarriers\"`: `int` (quantidade de subportadoras com $p_k^* > 0$);\n   - `\"kkt_max_violation\"`: `float` (máximo entre $|\\sum p_k^* - P_{\\max}|$, $\\max_{p_k^*>0} |p_k^* + 1/\\alpha_k - \\mu^*|$ e $\\max_{p_k^*=0,\\alpha_k>0} \\max(0, \\mu^* - 1/\\alpha_k)$).\n\n2. `weighted_water_filling(channel_gains_to_noise: ArrayLike, weights: ArrayLike, total_power: float, tol: float = 1e-12) -> dict[str, Any]`:\n   Resolve a versão ponderada (para escalonamento QoS / Proportional Fair) com pesos $w_k > 0$:\n   $$\\max_{\\mathbf{p} \\ge 0} \\sum_{k=1}^{K} w_k \\log_2(1 + \\alpha_k p_k) \\;\\text{s.a.}\\; \\sum_k p_k \\le P_{\\max} \\implies p_k^*(\\mu) = \\max\\left(0,\\; w_k \\mu - \\frac{1}{\\alpha_k}\\right)$$\n   Retorna `{\"powers\", \"water_level\", \"weighted_capacity_bps_hz\", \"active_subcarriers\"}`.",
+      "context": "O algoritmo Water-Filling é a solução canônica de alocação ótima de potência em OFDM, DSL e canais MIMO decompostos, concentrando potência nos subcanais de melhor razão sinal-ruído.",
+      "difficulty": "advanced",
+      "xp": 75,
+      "concepts": [
+        "numerical_optimization",
+        "numerical_stability",
+        "signal_processing_fft"
+      ],
+      "requirements": [
+        "`channel_gains_to_noise` deve ser 1D não vazio, finito, `>= 0.0`, com pelo menos um elemento estritamente `> 0.0`.",
+        "`total_power > 0` finito e `0 < tol <= 1e-3` finito (não bool). Em `weighted_water_filling`, `weights` 1D de mesmo tamanho com todos `w_k > 0`.",
+        "Garantir conservação de potência (`|sum(powers) - total_power| <= 1e-10`) e violação KKT máxima `< 1e-10`.",
+        "Subportadoras com `cnr == 0.0` nunca podem receber potência positiva (`p_k == 0.0`)."
+      ],
+      "starter_code": "\"\"\"Alocação ótima de potência via Water-Filling exato (bisseção e condições KKT).\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Any\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\n\ndef water_filling(\n    channel_gains_to_noise: ArrayLike,\n    total_power: float,\n    tol: float = 1e-12,\n) -> dict[str, Any]:\n    \"\"\"Resolve alocação ótima de potência sum-rate por Water-Filling exato.\"\"\"\n    raise NotImplementedError(\"Implemente water_filling\")\n\n\ndef weighted_water_filling(\n    channel_gains_to_noise: ArrayLike,\n    weights: ArrayLike,\n    total_power: float,\n    tol: float = 1e-12,\n) -> dict[str, Any]:\n    \"\"\"Resolve Water-Filling ponderado max sum w_k log2(1 + alpha_k p_k).\"\"\"\n    raise NotImplementedError(\"Implemente weighted_water_filling\")\n",
+      "examples": [
+        {
+          "input": "water_filling([1.0, 0.5, 0.1], total_power=2.0)",
+          "output": "powers=[1.5, 0.5, 0.0], water_level=2.5, active_subcarriers=2",
+          "explanation": "Níveis de fundo 1/alpha = [1.0, 2.0, 10.0]. Com mu=2.5, p=[1.5, 0.5, 0.0] soma 2.0 e desliga a 3ª subportadora."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Water-Filling clássico com desligamento de subportadora fraca",
+          "test_code": "import math, numpy as np\nres = water_filling([1.0, 0.5, 0.1], total_power=2.0)\nassert np.allclose(res['powers'], [1.5, 0.5, 0.0], atol=1e-11)\nassert math.isclose(res['water_level'], 2.5, rel_tol=1e-11)\nassert res['active_subcarriers'] == 2\nassert res['kkt_max_violation'] < 1e-11\nexpected_cap = math.log2(1 + 1.5) + math.log2(1 + 0.25)\nassert math.isclose(res['total_capacity_bps_hz'], expected_cap, rel_tol=1e-11)",
+          "hint_on_fail": "1/alpha = [1.0, 2.0, 10.0]; apenas as 2 primeiras subportadoras recebem água até mu=2.5."
+        },
+        {
+          "id": "pub-02",
+          "name": "Water-Filling ponderado priorizando subportadora de maior peso",
+          "test_code": "import math, numpy as np\ncnr = [1.0, 1.0]\nw = [3.0, 1.0]\nres = weighted_water_filling(cnr, w, total_power=4.0)\n# p_k = max(0, w_k * mu - 1); se ambos ativos: 4*mu - 2 = 4 => mu = 1.5 => p = [3.5, 0.5]\nassert np.allclose(res['powers'], [3.5, 0.5], atol=1e-11)\nassert math.isclose(res['water_level'], 1.5, rel_tol=1e-11)\nassert res['active_subcarriers'] == 2",
+          "hint_on_fail": "Para pesos w_k, a lei KKT é p_k = max(0, w_k * mu - 1 / alpha_k)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Validação cruzada contra scipy.optimize.minimize (SLSQP) e subportadora nula",
+          "test_code": "import math, numpy as np\nfrom scipy import optimize\ncnr = np.array([2.5, 0.0, 0.8, 0.15, 4.0])\nP = 3.2\nres = water_filling(cnr, P)\nassert res['powers'][1] == 0.0\nassert res['kkt_max_violation'] < 1e-11\nopt = optimize.minimize(\n    lambda p: -np.sum(np.log2(1.0 + cnr * p)),\n    x0=np.full(5, P / 5),\n    bounds=[(0.0, P)] * 5,\n    constraints={'type': 'eq', 'fun': lambda p: np.sum(p) - P},\n    method='SLSQP',\n    options={'ftol': 1e-12},\n)\nassert math.isclose(res['total_capacity_bps_hz'], -opt.fun, rel_tol=1e-9)\nassert np.allclose(res['powers'], opt.x, atol=1e-5)",
+          "hint_on_fail": "Subportadoras com cnr == 0 devem ser ignoradas no cálculo de 1/alpha e receber potência 0.0."
+        },
+        {
+          "id": "hid-02",
+          "name": "Escalas extremas (P=1e-6 e P=1e6) e subportadoras idênticas",
+          "test_code": "import math, numpy as np\neq = water_filling([2.0, 2.0, 2.0, 2.0], total_power=8.0)\nassert np.allclose(eq['powers'], [2.0, 2.0, 2.0, 2.0], atol=1e-12)\ntiny = water_filling([1e4, 1e2, 1.0], total_power=1e-6)\nassert math.isclose(np.sum(tiny['powers']), 1e-6, rel_tol=1e-10)\nassert tiny['kkt_max_violation'] < 1e-10\nhuge = water_filling([1e-3, 2e-3, 5e-3], total_power=1e6)\nassert math.isclose(np.sum(huge['powers']), 1e6, rel_tol=1e-10)\nassert huge['kkt_max_violation'] < 1e-9",
+          "hint_on_fail": "Construa o bracket dinâmico [lo, hi] a partir de min(1/alpha) e lo + total_power e faça refinamento analítico no conjunto ativo."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de entradas inválidas e verificação KKT em ponderado",
+          "test_code": "import numpy as np\nfor fn in [\n    lambda: water_filling([], 1.0),\n    lambda: water_filling([0.0, 0.0], 1.0),\n    lambda: water_filling([-1.0, 2.0], 1.0),\n    lambda: water_filling([1.0, 2.0], 0.0),\n    lambda: water_filling([1.0, 2.0], 1.0, tol=0.0),\n    lambda: weighted_water_filling([1.0, 2.0], [1.0], 1.0),\n    lambda: weighted_water_filling([1.0, 2.0], [1.0, 0.0], 1.0),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass\nimport math\nw_res = weighted_water_filling([1.0, 0.5, 4.0], [1.0, 2.0, 0.5], 5.0)\nassert math.isclose(float(np.sum(w_res['powers'])), 5.0, rel_tol=1e-11)",
+          "hint_on_fail": "Valide array 1D, pelo menos um cnr > 0, pesos > 0 e total_power > 0."
+        }
+      ],
+      "evaluation_criteria": [
+        "Resolução exata via bisseção garantidamente delimitada e polimento analítico KKT.",
+        "Tratamento seguro de subportadoras com ganho nulo (`cnr == 0`) e escalas extremas de potência.",
+        "Cálculo explícito dos resíduos das condições KKT de otimalidade."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Considere apenas os índices positivos `pos = cnr > 0`. Os níveis de piso são `inv = 1.0 / cnr[pos]`. Para a bisseção sem pesos, `[lo, hi] = [np.min(inv), np.min(inv) + total_power]` sempre contém a raiz exata!"
+        },
+        {
+          "level": 2,
+          "text": "Para o caso ponderado `w_k > 0`, `inv_w = 1.0 / (w[pos] * cnr[pos])`; escolha `idx_min = np.argmin(inv_w)`, `lo = inv_w[idx_min]` e `hi = lo + total_power / w[pos][idx_min]`."
+        },
+        {
+          "level": 3,
+          "text": "Após 100 iterações de bisseção, identifique o conjunto ativo `active = pos & (w * mu > 1 / cnr)` (onde `cnr > 0`) e calcule diretamente `mu = (total_power + sum(1 / cnr[active])) / sum(w[active])` para precisão de máquina!"
+        }
+      ],
+      "reference_solution": "\"\"\"Alocação ótima de potência via Water-Filling exato (bisseção e condições KKT).\"\"\"\n\nfrom __future__ import annotations\n\nimport math\nfrom typing import Any\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\n\ndef _validate_1d_real(values: ArrayLike, name: str) -> np.ndarray:\n    raw = np.asarray(values)\n    if raw.dtype == np.bool_ or np.issubdtype(raw.dtype, np.complexfloating):\n        raise ValueError(f\"{name} deve conter apenas números reais.\")\n    if raw.dtype == object:\n        for item in raw.flat:\n            if isinstance(item, bool) or not isinstance(item, (int, float, np.number)):\n                raise ValueError(f\"{name} contém elemento inválido.\")\n    try:\n        arr = np.asarray(raw, dtype=np.float64)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(f\"{name} deve ser conversível para float64.\") from exc\n    if arr.ndim != 1 or arr.size == 0 or not np.all(np.isfinite(arr)):\n        raise ValueError(f\"{name} deve ser 1D não vazio e finito.\")\n    return arr\n\n\ndef _validate_pos_scalar(val: object, name: str) -> float:\n    if isinstance(val, bool) or not isinstance(val, (int, float, np.number)):\n        raise ValueError(f\"{name} deve ser número real.\")\n    num = float(val)\n    if not math.isfinite(num) or num <= 0.0:\n        raise ValueError(f\"{name} deve ser finito e > 0.\")\n    return num\n\n\ndef _solve_weighted_water_filling(\n    cnr: np.ndarray,\n    weights: np.ndarray,\n    total_power: float,\n    tol: float,\n) -> tuple[np.ndarray, float]:\n    pos = cnr > 0.0\n    cnr_pos = cnr[pos]\n    w_pos = weights[pos]\n    inv_alpha = 1.0 / cnr_pos\n    thresholds = inv_alpha / w_pos\n\n    idx_min = int(np.argmin(thresholds))\n    lo = float(thresholds[idx_min])\n    hi = lo + total_power / float(w_pos[idx_min])\n\n    # Bisseção suficiente para atingir precisão << tol relativa e absoluta\n    n_iters = max(100, int(math.ceil(math.log2(max(1.0, (hi - lo) / tol)))) + 20)\n    n_iters = min(n_iters, 200)\n    for _ in range(n_iters):\n        mid = 0.5 * (lo + hi)\n        used = float(np.sum(np.maximum(0.0, w_pos * mid - inv_alpha)))\n        if used < total_power:\n            lo = mid\n        else:\n            hi = mid\n\n    mu = 0.5 * (lo + hi)\n    # Polimento analítico exato sobre o conjunto ativo quando válido\n    active_pos = (w_pos * mu - inv_alpha) > 0.0\n    if np.any(active_pos):\n        mu_exact = (total_power + float(np.sum(inv_alpha[active_pos]))) / float(np.sum(w_pos[active_pos]))\n        if np.all(w_pos[active_pos] * mu_exact > inv_alpha[active_pos]):\n            inactive_pos = ~active_pos\n            if not np.any(inactive_pos) or np.all(w_pos[inactive_pos] * mu_exact <= inv_alpha[inactive_pos] + 1e-15):\n                mu = mu_exact\n\n    powers = np.zeros_like(cnr, dtype=np.float64)\n    powers[pos] = np.maximum(0.0, w_pos * mu - inv_alpha)\n    return powers, float(mu)\n\n\ndef water_filling(\n    channel_gains_to_noise: ArrayLike,\n    total_power: float,\n    tol: float = 1e-12,\n) -> dict[str, Any]:\n    \"\"\"Resolve alocação ótima de potência sum-rate por Water-Filling exato.\"\"\"\n    cnr = _validate_1d_real(channel_gains_to_noise, \"channel_gains_to_noise\")\n    if np.any(cnr < 0.0) or not np.any(cnr > 0.0):\n        raise ValueError(\"channel_gains_to_noise deve ser >= 0 com ao menos um valor > 0.\")\n    p_max = _validate_pos_scalar(total_power, \"total_power\")\n    tol_val = _validate_pos_scalar(tol, \"tol\")\n    if tol_val > 1e-3:\n        raise ValueError(\"tol deve ser <= 1e-3.\")\n\n    ones = np.ones_like(cnr, dtype=np.float64)\n    powers, mu = _solve_weighted_water_filling(cnr, ones, p_max, tol_val)\n\n    per_cap = np.log2(1.0 + cnr * powers)\n    total_cap = float(np.sum(per_cap))\n    active = powers > 0.0\n\n    power_res = abs(float(np.sum(powers)) - p_max)\n    pos_active = cnr > 0.0\n    inv_all = np.where(pos_active, 1.0 / np.where(pos_active, cnr, 1.0), np.inf)\n    active_viol = float(np.max(np.abs(powers[active] + inv_all[active] - mu))) if np.any(active) else 0.0\n    inactive_pos = (~active) & pos_active\n    inactive_viol = float(np.max(np.maximum(0.0, mu - inv_all[inactive_pos]))) if np.any(inactive_pos) else 0.0\n    kkt_max_viol = max(power_res, active_viol, inactive_viol)\n\n    return {\n        \"powers\": powers,\n        \"water_level\": mu,\n        \"per_subcarrier_capacity_bps_hz\": np.asarray(per_cap, dtype=np.float64),\n        \"total_capacity_bps_hz\": total_cap,\n        \"active_subcarriers\": int(np.count_nonzero(active)),\n        \"kkt_max_violation\": float(kkt_max_viol),\n    }\n\n\ndef weighted_water_filling(\n    channel_gains_to_noise: ArrayLike,\n    weights: ArrayLike,\n    total_power: float,\n    tol: float = 1e-12,\n) -> dict[str, Any]:\n    \"\"\"Resolve Water-Filling ponderado max sum w_k log2(1 + alpha_k p_k).\"\"\"\n    cnr = _validate_1d_real(channel_gains_to_noise, \"channel_gains_to_noise\")\n    if np.any(cnr < 0.0) or not np.any(cnr > 0.0):\n        raise ValueError(\"channel_gains_to_noise deve ser >= 0 com ao menos um valor > 0.\")\n    w = _validate_1d_real(weights, \"weights\")\n    if w.shape != cnr.shape or np.any(w <= 0.0):\n        raise ValueError(\"weights deve ter o mesmo tamanho que channel_gains_to_noise e todos w_k > 0.\")\n    p_max = _validate_pos_scalar(total_power, \"total_power\")\n    tol_val = _validate_pos_scalar(tol, \"tol\")\n    if tol_val > 1e-3:\n        raise ValueError(\"tol deve ser <= 1e-3.\")\n\n    powers, mu = _solve_weighted_water_filling(cnr, w, p_max, tol_val)\n    weighted_cap = float(np.sum(w * np.log2(1.0 + cnr * powers)))\n\n    return {\n        \"powers\": powers,\n        \"water_level\": mu,\n        \"weighted_capacity_bps_hz\": weighted_cap,\n        \"active_subcarriers\": int(np.count_nonzero(powers > 0.0)),\n    }\n",
+      "solution_explanation": "Um único solver `_solve_weighted_water_filling` unifica o caso padrão ($w_k = 1$) e o ponderado. Após delimitar o nível de água $\\mu$ por bisseção garantidamente monótona, o polimento analítico sobre o conjunto ativo $\\mu = \\frac{P_{\\max} + \\sum_{k\\in\\mathcal{A}} 1/\\alpha_k}{\\sum_{k\\in\\mathcal{A}} w_k}$ assegura conservação de potência e satisfação KKT até a precisão de ponto flutuante IEEE-754.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m03-ex10",
+      "module_id": "mod-03-scientific-computing",
+      "order": 10,
+      "title": "Decomposição SVD de Canal MIMO H = UΣV^H, Pré-Codificação por Modo Próprio e Capacidade Ergódica",
+      "statement": "Com conhecimento do canal no transmissor (CSIT), a decomposição SVD compacta $\\mathbf{H} = \\mathbf{U}\\mathbf{\\Sigma}\\mathbf{V}^H$ de um canal MIMO $\\mathbf{H} \\in \\mathbb{C}^{N_r \\times N_t}$ ($r = \\min(N_r, N_t)$) transforma o enlace matricial em $r$ subcanais SISO paralelos desacoplados com ganhos efetivos $\\alpha_i = \\sigma_i^2 / \\sigma_n^2$, usando pré-codificador $\\mathbf{F} = \\mathbf{V}\\operatorname{diag}(\\sqrt{\\mathbf{p}^*})$ e combinador $\\mathbf{G} = \\mathbf{U}^H$.\n\nImplemente duas funções:\n\n1. `svd_eigenmode_precoding(H: ArrayLike, total_tx_power: float, noise_power: float) -> dict[str, Any]`:\n   Calcula a SVD compacta de `H` (`full_matrices=False`) e aloca potência ótima $\\mathbf{p}^*$ via Water-Filling sobre $\\alpha_i = \\sigma_i^2 / \\sigma_n^2$. Retorna:\n   - `\"singular_values\"`: `np.ndarray` (`float64`, shape `(r,)`);\n   - `\"powers\"`: `np.ndarray` (`float64`, shape `(r,)`);\n   - `\"precoder\"`: `np.ndarray` shape `(N_t, r)` ($\\mathbf{V}\\operatorname{diag}(\\sqrt{\\mathbf{p}^*})$);\n   - `\"combiner\"`: `np.ndarray` shape `(r, N_r)` ($\\mathbf{U}^H$);\n   - `\"water_level\"`: `float` (`0.0` se $\\mathbf{H} = \\mathbf{0}$);\n   - `\"capacity_bps_hz\"`: `float`;\n   - `\"active_modes\"`: `int`.\n   Se todos os valores singulares forem nulos ($\\mathbf{H} = \\mathbf{0}$), retornar `powers` zerado, `precoder` zerado, `water_level=0.0`, `capacity_bps_hz=0.0` e `active_modes=0`.\n\n2. `ergodic_mimo_capacity_batch(H_batch: ArrayLike, total_tx_power: float, noise_power: float) -> dict[str, Any]`:\n   Recebe lote 3D `H_batch` de forma `(N_realizations, N_r, N_t)`, calcula SVD em lote (`np.linalg.svd(H_batch, compute_uv=False)`) e compara:\n   - **CSIT (Water-Filling por modo próprio)**: $C_{\\text{CSIT}, m} = \\sum_{i=1}^r \\log_2(1 + \\alpha_{m,i} p_{m,i}^*)$;\n   - **CSIR apenas (Potência Igual nas $N_t$ antenas)**: $C_{\\text{CSIR}, m} = \\sum_{i=1}^r \\log_2\\left(1 + \\alpha_{m,i} \\frac{P_{\\text{tx}}}{N_t}\\right)$.\n   Retorna `{\"csit_capacities\", \"csir_capacities\", \"ergodic_csit_bps_hz\", \"ergodic_csir_bps_hz\", \"csit_gain_bps_hz\"}`.",
+      "context": "A decomposição por modos próprios SVD é a referência teórica de capacidade MIMO em enlaces 5G/6G, permitindo quantificar o ganho ergódico da realimentação de CSI completo (CSIT) frente à alocação uniforme.",
+      "difficulty": "advanced",
+      "xp": 75,
+      "concepts": [
+        "linear_algebra",
+        "numerical_optimization",
+        "signal_processing_fft"
+      ],
+      "requirements": [
+        "`H` deve ser matriz 2D `(N_r, N_t)` e `H_batch` tensor 3D `(N_real, N_r, N_t)` não vazios e finitos (reais ou complexos).",
+        "`total_tx_power > 0` e `noise_power > 0` finitos (não bool).",
+        "As matrizes retornadas devem satisfazer diagonalização exata `combiner @ H @ precoder == diag(singular_values * sqrt(powers))` e norma de Frobenius `||precoder||_F^2 == sum(powers)`.",
+        "Executar lote de 1.000 matrizes MIMO 4x4 abaixo de 1,0 s e garantir `ergodic_csit_bps_hz >= ergodic_csir_bps_hz`."
+      ],
+      "starter_code": "\"\"\"Decomposição SVD de canal MIMO, pré-codificação por modo próprio e capacidade ergódica.\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Any\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\n\ndef svd_eigenmode_precoding(\n    H: ArrayLike,\n    total_tx_power: float,\n    noise_power: float,\n) -> dict[str, Any]:\n    \"\"\"Calcula pré-codificador SVD + Water-Filling e capacidade instantânea MIMO.\"\"\"\n    raise NotImplementedError(\"Implemente svd_eigenmode_precoding\")\n\n\ndef ergodic_mimo_capacity_batch(\n    H_batch: ArrayLike,\n    total_tx_power: float,\n    noise_power: float,\n) -> dict[str, Any]:\n    \"\"\"Calcula capacidades ergódicas CSIT (Water-Filling) vs CSIR (igual) em lote.\"\"\"\n    raise NotImplementedError(\"Implemente ergodic_mimo_capacity_batch\")\n",
+      "examples": [
+        {
+          "input": "svd_eigenmode_precoding(np.diag([2.0, 1.0]), total_tx_power=1.25, noise_power=1.0)",
+          "output": "singular_values=[2.0, 1.0], powers=[1.0, 0.25], active_modes=2",
+          "explanation": "alpha = [4.0, 1.0], pisos 1/alpha = [0.25, 1.0]; com mu=1.25, p=[1.0, 0.25] soma 1.25."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Diagonalização exata combiner @ H @ precoder e Water-Filling SVD",
+          "test_code": "import math, numpy as np\nH = np.array([[2.0, 1j], [-1j, 1.0]], dtype=np.complex128)\nres = svd_eigenmode_precoding(H, total_tx_power=4.0, noise_power=1.0)\ndiag_eff = res['combiner'] @ H @ res['precoder']\nexpected_diag = np.diag(res['singular_values'] * np.sqrt(res['powers']))\nassert np.allclose(diag_eff, expected_diag, atol=1e-11)\nassert math.isclose(np.linalg.norm(res['precoder'], 'fro') ** 2, 4.0, rel_tol=1e-11)\nassert res['capacity_bps_hz'] > 0.0",
+          "hint_on_fail": "Construa precoder = V * np.sqrt(powers)[None, :] e combiner = U.conj().T."
+        },
+        {
+          "id": "pub-02",
+          "name": "Capacidade ergódica em lote CSIT >= CSIR",
+          "test_code": "import math, numpy as np\nrng = np.random.default_rng(42)\nH_batch = (rng.standard_normal((200, 4, 4)) + 1j * rng.standard_normal((200, 4, 4))) / math.sqrt(2.0)\nerg = ergodic_mimo_capacity_batch(H_batch, total_tx_power=4.0, noise_power=1.0)\nassert erg['csit_capacities'].shape == (200,) and erg['csir_capacities'].shape == (200,)\nassert np.all(erg['csit_capacities'] >= erg['csir_capacities'] - 1e-12)\nassert erg['ergodic_csit_bps_hz'] >= erg['ergodic_csir_bps_hz']\nassert math.isclose(erg['csit_gain_bps_hz'], erg['ergodic_csit_bps_hz'] - erg['ergodic_csir_bps_hz'], abs_tol=1e-12)",
+          "hint_on_fail": "Use np.linalg.svd(H_batch, compute_uv=False) para extrair todos os valores singulares de uma só vez."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Canal retangular (Nr != Nt), posto deficiente e canal totalmente nulo",
+          "test_code": "import math, numpy as np\nH_rect = np.array([[3.0, 0.0, 0.0, 0.0], [0.0, 0.5, 0.0, 0.0]])\nres = svd_eigenmode_precoding(H_rect, total_tx_power=1.0, noise_power=1.0)\nassert res['precoder'].shape == (4, 2) and res['combiner'].shape == (2, 2)\n# alpha = [9.0, 0.25], inv=[1/9, 4.0]; com P=1, só modo 0 ativa!\nassert res['active_modes'] == 1\nassert np.allclose(res['powers'], [1.0, 0.0], atol=1e-11)\nassert math.isclose(res['capacity_bps_hz'], math.log2(10.0), rel_tol=1e-11)\nzero_res = svd_eigenmode_precoding(np.zeros((2, 3)), total_tx_power=2.0, noise_power=1.0)\nassert zero_res['active_modes'] == 0 and zero_res['capacity_bps_hz'] == 0.0 and zero_res['water_level'] == 0.0",
+          "hint_on_fail": "Trate canal nulo (all singular_values == 0) retornando powers e precoder zerados e water_level=0.0."
+        },
+        {
+          "id": "hid-02",
+          "name": "Regime de baixa SNR (beamforming puro) vs alta SNR",
+          "test_code": "import math, numpy as np\nH = np.diag([4.0, 1.0])\n# alpha = [16, 1], 1/alpha = [0.0625, 1.0]. Para P=0.5 < 1.0 - 0.0625, apenas 1 modo ativo!\nlow = svd_eigenmode_precoding(H, total_tx_power=0.5, noise_power=1.0)\nassert low['active_modes'] == 1 and math.isclose(low['powers'][0], 0.5, rel_tol=1e-11)\nhigh = svd_eigenmode_precoding(H, total_tx_power=100.0, noise_power=1.0)\nassert high['active_modes'] == 2\nassert math.isclose(high['powers'][0] - high['powers'][1], 1.0 - 0.0625, rel_tol=1e-10)",
+          "hint_on_fail": "Em Water-Filling ativo, p_1 - p_2 == 1/alpha_2 - 1/alpha_1."
+        },
+        {
+          "id": "hid-03",
+          "name": "Desempenho em lote de 1000 canais MIMO 4x4 e validações de forma",
+          "test_code": "import time, numpy as np\nrng = np.random.default_rng(123)\nHb = rng.standard_normal((1000, 4, 4)) + 1j * rng.standard_normal((1000, 4, 4))\nt0 = time.monotonic()\nerg = ergodic_mimo_capacity_batch(Hb, total_tx_power=10.0, noise_power=1.0)\nelapsed = time.monotonic() - t0\nassert erg['csit_capacities'].shape == (1000,) and elapsed < 1.2\nfor fn in [\n    lambda: svd_eigenmode_precoding([1.0, 2.0], 1.0, 1.0),\n    lambda: svd_eigenmode_precoding(np.eye(2), 0.0, 1.0),\n    lambda: svd_eigenmode_precoding(np.eye(2), 1.0, 0.0),\n    lambda: ergodic_mimo_capacity_batch(np.eye(2), 1.0, 1.0),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Compute SVD do lote em uma chamada única np.linalg.svd(H_batch, compute_uv=False)."
+        }
+      ],
+      "evaluation_criteria": [
+        "Construção correta do pré-codificador V diag(sqrt(p*)) e combinador U^H.",
+        "Uso de SVD em lote para cálculo eficiente de capacidades ergódicas CSIT vs CSIR.",
+        "Tratamento exato de canais retangulares, de posto deficiente e canal nulo."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Chame `U, s, Vh = np.linalg.svd(H, full_matrices=False)` e obtenha `V = Vh.conj().T` e `combiner = U.conj().T`."
+        },
+        {
+          "level": 2,
+          "text": "As razões efetivas canal/ruído dos modos próprios são `cnr = (s ** 2) / noise_power`. Se `np.all(cnr <= 0.0)`, retorne matriz `precoder` e vetor `powers` zerados."
+        },
+        {
+          "level": 3,
+          "text": "Em `ergodic_mimo_capacity_batch`, `s_batch = np.linalg.svd(H_batch, compute_uv=False)` tem forma `(N_real, r)`; calcule todas as capacidades CSIR vetorizadas com `np.sum(np.log2(1.0 + cnr_batch * (P / Nt)), axis=1)`."
+        }
+      ],
+      "reference_solution": "\"\"\"Decomposição SVD de canal MIMO, pré-codificação por modo próprio e capacidade ergódica.\"\"\"\n\nfrom __future__ import annotations\n\nimport math\nfrom typing import Any\nimport numpy as np\nfrom numpy.typing import ArrayLike\n\n\ndef _to_numeric_tensor(values: ArrayLike, name: str, expected_ndim: int) -> np.ndarray:\n    raw = np.asarray(values)\n    if raw.dtype == np.bool_:\n        raise ValueError(f\"{name} não pode ser booleano.\")\n    if raw.dtype == object:\n        for item in raw.flat:\n            if isinstance(item, bool) or not isinstance(item, (int, float, complex, np.number)):\n                raise ValueError(f\"{name} contém elemento inválido.\")\n    is_cplx = np.issubdtype(raw.dtype, np.complexfloating) or (\n        raw.dtype == object and any(isinstance(x, (complex, np.complexfloating)) for x in raw.flat)\n    )\n    try:\n        arr = np.asarray(raw, dtype=np.complex128 if is_cplx else np.float64)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(f\"{name} deve ser numérico.\") from exc\n    if arr.ndim != expected_ndim or arr.size == 0 or not np.all(np.isfinite(arr)):\n        raise ValueError(f\"{name} deve ter {expected_ndim}D, não vazio e totalmente finito.\")\n    return arr\n\n\ndef _validate_pos(val: object, name: str) -> float:\n    if isinstance(val, bool) or not isinstance(val, (int, float, np.number)):\n        raise ValueError(f\"{name} deve ser número real.\")\n    num = float(val)\n    if not math.isfinite(num) or num <= 0.0:\n        raise ValueError(f\"{name} deve ser finito e > 0.\")\n    return num\n\n\ndef _water_fill_1d(cnr: np.ndarray, total_power: float) -> tuple[np.ndarray, float]:\n    pos = cnr > 0.0\n    if not np.any(pos):\n        return np.zeros_like(cnr, dtype=np.float64), 0.0\n    cnr_pos = cnr[pos]\n    inv = 1.0 / cnr_pos\n    lo = float(np.min(inv))\n    hi = lo + total_power\n    for _ in range(100):\n        mid = 0.5 * (lo + hi)\n        if float(np.sum(np.maximum(0.0, mid - inv))) < total_power:\n            lo = mid\n        else:\n            hi = mid\n    mu = 0.5 * (lo + hi)\n    active = (mu - inv) > 0.0\n    if np.any(active):\n        mu_exact = (total_power + float(np.sum(inv[active]))) / float(np.count_nonzero(active))\n        if np.all(mu_exact > inv[active]):\n            inactive = ~active\n            if not np.any(inactive) or np.all(mu_exact <= inv[inactive] + 1e-15):\n                mu = mu_exact\n    powers = np.zeros_like(cnr, dtype=np.float64)\n    powers[pos] = np.maximum(0.0, mu - inv)\n    return powers, float(mu)\n\n\ndef svd_eigenmode_precoding(\n    H: ArrayLike,\n    total_tx_power: float,\n    noise_power: float,\n) -> dict[str, Any]:\n    \"\"\"Calcula pré-codificador SVD + Water-Filling e capacidade instantânea MIMO.\"\"\"\n    mat = _to_numeric_tensor(H, \"H\", expected_ndim=2)\n    p_tx = _validate_pos(total_tx_power, \"total_tx_power\")\n    n_pwr = _validate_pos(noise_power, \"noise_power\")\n\n    U, s, Vh = np.linalg.svd(mat, full_matrices=False)\n    s = np.asarray(s, dtype=np.float64)\n    V = Vh.conj().T\n    combiner = U.conj().T\n\n    cnr = (s * s) / n_pwr\n    if not np.any(cnr > 0.0):\n        zeros_p = np.zeros_like(s, dtype=np.float64)\n        zeros_prec = np.zeros((mat.shape[1], s.size), dtype=mat.dtype)\n        return {\n            \"singular_values\": s,\n            \"powers\": zeros_p,\n            \"precoder\": zeros_prec,\n            \"combiner\": combiner,\n            \"water_level\": 0.0,\n            \"capacity_bps_hz\": 0.0,\n            \"active_modes\": 0,\n        }\n\n    powers, mu = _water_fill_1d(cnr, p_tx)\n    precoder = V * np.sqrt(powers)[np.newaxis, :]\n    cap = float(np.sum(np.log2(1.0 + cnr * powers)))\n\n    return {\n        \"singular_values\": s,\n        \"powers\": powers,\n        \"precoder\": precoder,\n        \"combiner\": combiner,\n        \"water_level\": mu,\n        \"capacity_bps_hz\": cap,\n        \"active_modes\": int(np.count_nonzero(powers > 0.0)),\n    }\n\n\ndef ergodic_mimo_capacity_batch(\n    H_batch: ArrayLike,\n    total_tx_power: float,\n    noise_power: float,\n) -> dict[str, Any]:\n    \"\"\"Calcula capacidades ergódicas CSIT (Water-Filling) vs CSIR (igual) em lote.\"\"\"\n    batch = _to_numeric_tensor(H_batch, \"H_batch\", expected_ndim=3)\n    p_tx = _validate_pos(total_tx_power, \"total_tx_power\")\n    n_pwr = _validate_pos(noise_power, \"noise_power\")\n\n    n_real, _, n_tx = batch.shape\n    s_batch = np.asarray(np.linalg.svd(batch, compute_uv=False), dtype=np.float64)\n    cnr_batch = (s_batch * s_batch) / n_pwr\n\n    csir_caps = np.asarray(np.sum(np.log2(1.0 + cnr_batch * (p_tx / n_tx)), axis=1), dtype=np.float64)\n    csit_caps = np.empty(n_real, dtype=np.float64)\n    for idx in range(n_real):\n        p_opt, _ = _water_fill_1d(cnr_batch[idx], p_tx)\n        csit_caps[idx] = float(np.sum(np.log2(1.0 + cnr_batch[idx] * p_opt)))\n\n    erg_csit = float(np.mean(csit_caps))\n    erg_csir = float(np.mean(csir_caps))\n    return {\n        \"csit_capacities\": csit_caps,\n        \"csir_capacities\": csir_caps,\n        \"ergodic_csit_bps_hz\": erg_csit,\n        \"ergodic_csir_bps_hz\": erg_csir,\n        \"csit_gain_bps_hz\": erg_csit - erg_csir,\n    }\n",
+      "solution_explanation": "`svd_eigenmode_precoding` extrai os modos próprios via `np.linalg.svd(..., full_matrices=False)`, converte $\\sigma_i^2/\\sigma_n^2$ em ganhos efetivos de subcanal e executa Water-Filling exato. Na versão em lote, `np.linalg.svd(H_batch, compute_uv=False)` evita computar matrizes $\\mathbf{U}$ e $\\mathbf{V}^H$ para as 1.000 realizações, acelerando o cálculo ergódico.",
+      "timeout_seconds": 8,
+      "memory_limit_mb": 256
+    }
+  ]
+}

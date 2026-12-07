@@ -1,0 +1,860 @@
+{
+  "module_id": "mod-02-oop",
+  "exercises": [
+    {
+      "id": "m02-ex01",
+      "module_id": "mod-02-oop",
+      "order": 1,
+      "title": "Classe RadioCell com Proteção de Invariantes via @property",
+      "statement": "Uma célula rádio 5G NR possui restrições físicas que não podem ser violadas durante toda a vida útil do objeto: o número de blocos de recursos físicos alocados (`allocated_prbs`) deve permanecer em $[0,\\; \\text{total\\_prbs}]$ e a potência de transmissão (`tx_power_dbm`) deve estar em $[-30.0,\\; 50.0]$ dBm.\n\nImplemente `class RadioCell` com encapsulamento por propriedades (`@property`):\n- `__init__(self, cell_id: str, total_prbs: int, tx_power_dbm: float, allocated_prbs: int = 0)`\n- Propriedades somente leitura: `cell_id` (`str` não vazia) e `total_prbs` (`int > 0`, não-bool).\n- Propriedades com getter e setter validados: `tx_power_dbm` (finito em `[-30.0, 50.0]`) e `allocated_prbs` (`int` não-bool em `[0, total_prbs]`).\n- Propriedade calculada `prb_utilization -> float`: `allocated_prbs / total_prbs`.\n- Métodos `allocate(self, prbs: int) -> int` e `release(self, prbs: int) -> int` que validam `prbs >= 0`, atualizam atomicamente a alocação (lançando `ValueError` sem corromper o estado em caso de erro) e retornam o novo `allocated_prbs`.\n- `__repr__(self) -> str` descritivo contendo `cell_id`, PRBs alocados/totais e potência.",
+      "context": "Em simuladores e controladores Open RAN, invariantes de estado garantidas por propriedades impedem que bugs em xApps coloquem células em estados fisicamente impossíveis (ex.: alocação > 100% de PRBs).",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "classes_encapsulation",
+        "type_annotations"
+      ],
+      "requirements": [
+        "`cell_id` e `total_prbs` devem ser propriedades somente leitura (`AttributeError` ao tentar reatribuir).",
+        "Validar no construtor e nos setters: `bool` não é aceito para `int`/`float`; `NaN`/`Inf` e limites inválidos lançam `ValueError`.",
+        "`allocate` e `release` devem ser atômicos: em falha, `allocated_prbs` permanece inalterado.",
+        "`prb_utilization` retorna razão entre `0.0` e `1.0`."
+      ],
+      "starter_code": "\"\"\"Modelagem de célula 5G NR com encapsulamento e invariantes via @property.\"\"\"\n\nimport math\n\n\nclass RadioCell:\n    \"\"\"Representa uma célula 5G NR garantindo invariantes de PRBs e potência RF.\"\"\"\n\n    def __init__(\n        self,\n        cell_id: str,\n        total_prbs: int,\n        tx_power_dbm: float,\n        allocated_prbs: int = 0,\n    ) -> None:\n        raise NotImplementedError(\"Implemente RadioCell.__init__\")\n\n    @property\n    def cell_id(self) -> str:\n        raise NotImplementedError\n\n    @property\n    def total_prbs(self) -> int:\n        raise NotImplementedError\n\n    @property\n    def tx_power_dbm(self) -> float:\n        raise NotImplementedError\n\n    @tx_power_dbm.setter\n    def tx_power_dbm(self, value: float) -> None:\n        raise NotImplementedError\n\n    @property\n    def allocated_prbs(self) -> int:\n        raise NotImplementedError\n\n    @allocated_prbs.setter\n    def allocated_prbs(self, value: int) -> None:\n        raise NotImplementedError\n\n    @property\n    def prb_utilization(self) -> float:\n        raise NotImplementedError\n\n    def allocate(self, prbs: int) -> int:\n        \"\"\"Aloca prbs adicionais atomicamente e retorna o total alocado.\"\"\"\n        raise NotImplementedError(\"Implemente RadioCell.allocate\")\n\n    def release(self, prbs: int) -> int:\n        \"\"\"Libera prbs atomicamente e retorna o total alocado restante.\"\"\"\n        raise NotImplementedError(\"Implemente RadioCell.release\")\n",
+      "examples": [
+        {
+          "input": "cell = RadioCell('gNB-01', 100, 43.0); cell.allocate(40); cell.prb_utilization",
+          "output": "0.4",
+          "explanation": "Aloca 40 de 100 PRBs mantendo utilização em 0.4."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Inicialização, utilização, allocate, release e setter de potência",
+          "test_code": "import math\ncell = RadioCell('gNB-01', 100, 40.0, allocated_prbs=20)\nassert cell.cell_id == 'gNB-01'\nassert cell.total_prbs == 100\nassert math.isclose(cell.prb_utilization, 0.2, rel_tol=1e-9)\nassert cell.allocate(30) == 50\nassert cell.release(10) == 40\ncell.tx_power_dbm = 43.0\nassert math.isclose(cell.tx_power_dbm, 43.0, rel_tol=1e-9)",
+          "hint_on_fail": "Implemente getters/setters com atributos internos _cell_id, _total_prbs, _tx_power_dbm e _allocated_prbs."
+        },
+        {
+          "id": "pub-02",
+          "name": "Proteção de invariantes em setter e métodos",
+          "test_code": "cell = RadioCell('gNB-02', 50, 30.0, allocated_prbs=40)\nfor bad_alloc in (60, -1):\n    try:\n        cell.allocated_prbs = bad_alloc\n        assert False\n    except ValueError:\n        assert cell.allocated_prbs == 40\ntry:\n    cell.tx_power_dbm = 55.0\n    assert False\nexcept ValueError:\n    assert cell.tx_power_dbm == 30.0",
+          "hint_on_fail": "Valide o novo valor nos setters antes de atualizar o atributo privado."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Propriedades somente leitura e validação no construtor",
+          "test_code": "cell = RadioCell('c1', 10, 0.0)\nfor attr, val in (('cell_id', 'c2'), ('total_prbs', 20)):\n    try:\n        setattr(cell, attr, val)\n        assert False, f'{attr} não deveria aceitar reatribuição'\n    except AttributeError:\n        pass\nfor args in [('', 10, 0.0), ('c1', 0, 0.0), ('c1', True, 0.0), ('c1', 10, 0.0, 11)]:\n    try:\n        RadioCell(*args)\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Não defina @cell_id.setter nem @total_prbs.setter para torná-las read-only."
+        },
+        {
+          "id": "hid-02",
+          "name": "Atomicidade em allocate e release",
+          "test_code": "cell = RadioCell('c1', 20, 10.0, allocated_prbs=15)\nfor bad in (6, -1, True):\n    try:\n        cell.allocate(bad)\n        assert False\n    except ValueError:\n        assert cell.allocated_prbs == 15\nfor bad in (16, -2, False):\n    try:\n        cell.release(bad)\n        assert False\n    except ValueError:\n        assert cell.allocated_prbs == 15",
+          "hint_on_fail": "Deixe self.allocated_prbs = self._allocated_prbs + prbs executar a validação do setter."
+        },
+        {
+          "id": "hid-03",
+          "name": "Limites exatos de tx_power_dbm, NaN e __repr__",
+          "test_code": "c_min = RadioCell('c-min', 10, -30.0)\nc_max = RadioCell('c-max', 10, 50.0)\nassert 'c-min' in repr(c_min)\nfor bad_pwr in (-30.1, 50.1, float('nan'), float('inf'), True):\n    try:\n        c_max.tx_power_dbm = bad_pwr\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Aceite [-30.0, 50.0] inclusivo e rejeite bool e não finitos."
+        }
+      ],
+      "evaluation_criteria": [
+        "Encapsulamento com `@property` read-only e setters validados.",
+        "Reutilização das validações nos setters durante `__init__`, `allocate` e `release`.",
+        "Preservação estrita do estado anterior quando qualquer validação falha."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Armazene os valores em atributos privados (`self._cell_id`, `self._total_prbs`) e exponha apenas `@property` (sem `.setter`) para os que são imutáveis."
+        },
+        {
+          "level": 2,
+          "text": "Em `__init__`, valide `cell_id` e `total_prbs` diretamente e depois atribua `self.tx_power_dbm = tx_power_dbm` e `self.allocated_prbs = allocated_prbs` para reaproveitar a validação dos setters."
+        },
+        {
+          "level": 3,
+          "text": "Em `allocate(prbs)` e `release(prbs)`, valide `prbs >= 0` (`int` não-bool) e atribua `self.allocated_prbs = self._allocated_prbs + prbs` (ou `- prbs`)."
+        }
+      ],
+      "reference_solution": "\"\"\"Modelagem de célula 5G NR com encapsulamento e invariantes via @property.\"\"\"\n\nimport math\n\n\ndef _validate_int(value: object, name: str) -> int:\n    if isinstance(value, bool) or not isinstance(value, int):\n        raise ValueError(f\"{name} deve ser int.\")\n    return value\n\n\nclass RadioCell:\n    \"\"\"Representa uma célula 5G NR garantindo invariantes de PRBs e potência RF.\"\"\"\n\n    def __init__(\n        self,\n        cell_id: str,\n        total_prbs: int,\n        tx_power_dbm: float,\n        allocated_prbs: int = 0,\n    ) -> None:\n        if not isinstance(cell_id, str) or not cell_id.strip():\n            raise ValueError(\"cell_id deve ser string não vazia.\")\n        prbs = _validate_int(total_prbs, \"total_prbs\")\n        if prbs <= 0:\n            raise ValueError(\"total_prbs deve ser > 0.\")\n\n        self._cell_id = cell_id.strip()\n        self._total_prbs = prbs\n        self._tx_power_dbm = 0.0\n        self._allocated_prbs = 0\n        self.tx_power_dbm = tx_power_dbm\n        self.allocated_prbs = allocated_prbs\n\n    @property\n    def cell_id(self) -> str:\n        return self._cell_id\n\n    @property\n    def total_prbs(self) -> int:\n        return self._total_prbs\n\n    @property\n    def tx_power_dbm(self) -> float:\n        return self._tx_power_dbm\n\n    @tx_power_dbm.setter\n    def tx_power_dbm(self, value: float) -> None:\n        if isinstance(value, bool) or not isinstance(value, (int, float)):\n            raise ValueError(\"tx_power_dbm deve ser numérico.\")\n        pwr = float(value)\n        if not math.isfinite(pwr) or not (-30.0 <= pwr <= 50.0):\n            raise ValueError(\"tx_power_dbm deve ser finito e estar em [-30.0, 50.0].\")\n        self._tx_power_dbm = pwr\n\n    @property\n    def allocated_prbs(self) -> int:\n        return self._allocated_prbs\n\n    @allocated_prbs.setter\n    def allocated_prbs(self, value: int) -> None:\n        prbs = _validate_int(value, \"allocated_prbs\")\n        if not (0 <= prbs <= self._total_prbs):\n            raise ValueError(f\"allocated_prbs deve estar em [0, {self._total_prbs}].\")\n        self._allocated_prbs = prbs\n\n    @property\n    def prb_utilization(self) -> float:\n        return self._allocated_prbs / self._total_prbs\n\n    def allocate(self, prbs: int) -> int:\n        \"\"\"Aloca prbs adicionais atomicamente e retorna o total alocado.\"\"\"\n        delta = _validate_int(prbs, \"prbs\")\n        if delta < 0:\n            raise ValueError(\"prbs para alocação deve ser >= 0.\")\n        self.allocated_prbs = self._allocated_prbs + delta\n        return self._allocated_prbs\n\n    def release(self, prbs: int) -> int:\n        \"\"\"Libera prbs atomicamente e retorna o total alocado restante.\"\"\"\n        delta = _validate_int(prbs, \"prbs\")\n        if delta < 0:\n            raise ValueError(\"prbs para liberação deve ser >= 0.\")\n        self.allocated_prbs = self._allocated_prbs - delta\n        return self._allocated_prbs\n\n    def __repr__(self) -> str:\n        return (\n            f\"RadioCell(cell_id={self._cell_id!r}, allocated_prbs={self._allocated_prbs}, \"\n            f\"total_prbs={self._total_prbs}, tx_power_dbm={self._tx_power_dbm:.1f})\"\n        )\n",
+      "solution_explanation": "Ao delegar a escrita no `__init__` e nos métodos `allocate`/`release` para os próprios setters `self.tx_power_dbm` e `self.allocated_prbs`, todas as invariantes passam por um único ponto de controle.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m02-ex02",
+      "module_id": "mod-02-oop",
+      "order": 2,
+      "title": "Objeto de Valor Imutável KpmSnapshot com Dataclass Ordenável",
+      "statement": "Leituras de telemetria E2SM-KPM funcionam como **objetos de valor** (*value objects*): devem ser imutáveis, hasháveis (para indexação em conjuntos/dicionários de deduplicação) e naturalmente ordenáveis por instante temporal e identificador da célula.\n\nImplemente `@dataclass(frozen=True, slots=True, order=True)` para `class KpmSnapshot` com os atributos nesta ordem exata:\n1. `timestamp_ms: int` ($\\ge 0$, não-bool)\n2. `cell_id: str` (não vazia)\n3. `sinr_db: float` (finito)\n4. `prb_ratio: float` (finito em $[0.0, 1.0]$)\n5. `throughput_mbps: float = 0.0` (finito $\\ge 0.0$)\n\nAdicione também:\n- Validação e coerção para `float` em `__post_init__` (usando `object.__setattr__` em classe congelada).\n- Propriedade `is_congested -> bool`: retorna `True` se `prb_ratio >= 0.85`.\n- Método `with_throughput(self, throughput_mbps: float) -> KpmSnapshot`: retorna nova instância com `dataclasses.replace` mantendo imutabilidade.",
+      "context": "`@dataclass(frozen=True, slots=True, order=True)` elimina boilerplate de `__eq__`, `__hash__`, `__lt__` e economiza memória por instância quando milhões de snapshots são processados.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "dataclasses_immutability",
+        "type_annotations"
+      ],
+      "requirements": [
+        "Instâncias devem ser imutáveis (atribuição externa lança `FrozenInstanceError`/`AttributeError`).",
+        "Suportar `hash()`, inserção em `set` e ordenação via `sorted()` por `(timestamp_ms, cell_id, ...)`.",
+        "Validar todos os campos em `__post_init__`, lançando `ValueError` em violações de tipo (`bool`) ou faixa.",
+        "`with_throughput` retorna um novo `KpmSnapshot` sem mutar o original e revalidando o novo valor."
+      ],
+      "starter_code": "\"\"\"Objeto de valor imutável e hashável para snapshots de telemetria KPM.\"\"\"\n\nfrom dataclasses import dataclass, replace\nimport math\n\n\n@dataclass(frozen=True, slots=True, order=True)\nclass KpmSnapshot:\n    \"\"\"Snapshot cronológico imutável de indicadores E2SM-KPM.\"\"\"\n\n    timestamp_ms: int\n    cell_id: str\n    sinr_db: float\n    prb_ratio: float\n    throughput_mbps: float = 0.0\n\n    def __post_init__(self) -> None:\n        raise NotImplementedError(\"Implemente KpmSnapshot.__post_init__\")\n\n    @property\n    def is_congested(self) -> bool:\n        raise NotImplementedError(\"Implemente KpmSnapshot.is_congested\")\n\n    def with_throughput(self, throughput_mbps: float) -> \"KpmSnapshot\":\n        raise NotImplementedError(\"Implemente KpmSnapshot.with_throughput\")\n",
+      "examples": [
+        {
+          "input": "s = KpmSnapshot(100, 'c1', 15.0, 0.9); s.is_congested, s.with_throughput(120.0).throughput_mbps",
+          "output": "(True, 120.0)",
+          "explanation": "prb_ratio >= 0.85 indica congestão; with_throughput cria uma cópia atualizada sem alterar s."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Imutabilidade, igualdade e uso em set/dict",
+          "test_code": "s1 = KpmSnapshot(100, 'cell-1', 12, 0.5, 80)\ns2 = KpmSnapshot(100, 'cell-1', 12.0, 0.5, 80.0)\nassert s1 == s2 and hash(s1) == hash(s2)\nassert len({s1, s2}) == 1\ntry:\n    s1.prb_ratio = 0.9\n    assert False\nexcept AttributeError:\n    pass",
+          "hint_on_fail": "Em __post_init__ de dataclass frozen, normalize campos numéricos com object.__setattr__(self, campo, float(val))."
+        },
+        {
+          "id": "pub-02",
+          "name": "Ordenação cronológica, is_congested e with_throughput",
+          "test_code": "a = KpmSnapshot(200, 'b', 10.0, 0.85)\nb = KpmSnapshot(100, 'z', 10.0, 0.84)\nc = KpmSnapshot(200, 'a', 10.0, 0.50)\nassert sorted([a, b, c]) == [b, c, a]\nassert a.is_congested is True and b.is_congested is False\na2 = a.with_throughput(145.5)\nassert a2.throughput_mbps == 145.5 and a.throughput_mbps == 0.0",
+          "hint_on_fail": "Use dataclasses.replace(self, throughput_mbps=throughput_mbps) em with_throughput."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Validações em __post_init__ (limites, bool, NaN, cell_id vazio)",
+          "test_code": "bad_cases = [\n    (-1, 'c1', 10.0, 0.5, 1.0),\n    (True, 'c1', 10.0, 0.5, 1.0),\n    (10, '', 10.0, 0.5, 1.0),\n    (10, 'c1', float('nan'), 0.5, 1.0),\n    (10, 'c1', 10.0, 1.01, 1.0),\n    (10, 'c1', 10.0, -0.01, 1.0),\n    (10, 'c1', 10.0, 0.5, -0.1),\n]\nfor args in bad_cases:\n    try:\n        KpmSnapshot(*args)\n        assert False, f'Esperado ValueError para {args}'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Cheque isinstance(v, bool), math.isfinite e faixas válidas dentro de __post_init__."
+        },
+        {
+          "id": "hid-02",
+          "name": "Revalidação em with_throughput",
+          "test_code": "s = KpmSnapshot(10, 'c1', 12.0, 0.4, 50.0)\ntry:\n    s.with_throughput(-5.0)\n    assert False\nexcept ValueError:\n    pass\nassert s.throughput_mbps == 50.0",
+          "hint_on_fail": "dataclasses.replace() chama __init__ e __post_init__ automaticamente na nova instância."
+        },
+        {
+          "id": "hid-03",
+          "name": "Uso de slots=True sem __dict__ por instância",
+          "test_code": "import dataclasses\ns = KpmSnapshot(0, 'c1', 5.0, 0.0)\nassert dataclasses.is_dataclass(s)\nassert not hasattr(s, '__dict__')",
+          "hint_on_fail": "Mantenha slots=True na decoração @dataclass(frozen=True, slots=True, order=True)."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso correto de `@dataclass(frozen=True, slots=True, order=True)`.",
+        "Padrão `object.__setattr__` para coerção segura em objetos imutáveis.",
+        "Transformação imutável via `dataclasses.replace`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Em dataclasses congeladas (`frozen=True`), não é possível fazer `self.sinr_db = float(self.sinr_db)` diretamente; use `object.__setattr__(self, 'sinr_db', val)`."
+        },
+        {
+          "level": 2,
+          "text": "Valide `timestamp_ms` (`int` não-bool `>= 0`), `cell_id` não vazia e números finitos em `sinr_db`, `prb_ratio` (`[0, 1]`) e `throughput_mbps` (`>= 0`)."
+        },
+        {
+          "level": 3,
+          "text": "Para `with_throughput`, simplesmente retorne `replace(self, throughput_mbps=throughput_mbps)`."
+        }
+      ],
+      "reference_solution": "\"\"\"Objeto de valor imutável e hashável para snapshots de telemetria KPM.\"\"\"\n\nfrom dataclasses import dataclass, replace\nimport math\n\n\ndef _as_finite_float(value: object, name: str) -> float:\n    if isinstance(value, bool) or not isinstance(value, (int, float)):\n        raise ValueError(f\"{name} deve ser numérico.\")\n    num = float(value)\n    if not math.isfinite(num):\n        raise ValueError(f\"{name} deve ser finito.\")\n    return num\n\n\n@dataclass(frozen=True, slots=True, order=True)\nclass KpmSnapshot:\n    \"\"\"Snapshot cronológico imutável de indicadores E2SM-KPM.\"\"\"\n\n    timestamp_ms: int\n    cell_id: str\n    sinr_db: float\n    prb_ratio: float\n    throughput_mbps: float = 0.0\n\n    def __post_init__(self) -> None:\n        if isinstance(self.timestamp_ms, bool) or not isinstance(self.timestamp_ms, int) or self.timestamp_ms < 0:\n            raise ValueError(\"timestamp_ms deve ser int >= 0.\")\n        if not isinstance(self.cell_id, str) or not self.cell_id.strip():\n            raise ValueError(\"cell_id deve ser string não vazia.\")\n\n        sinr = _as_finite_float(self.sinr_db, \"sinr_db\")\n        prb = _as_finite_float(self.prb_ratio, \"prb_ratio\")\n        if not (0.0 <= prb <= 1.0):\n            raise ValueError(\"prb_ratio deve estar no intervalo [0.0, 1.0].\")\n        thr = _as_finite_float(self.throughput_mbps, \"throughput_mbps\")\n        if thr < 0.0:\n            raise ValueError(\"throughput_mbps deve ser >= 0.0.\")\n\n        object.__setattr__(self, \"sinr_db\", sinr)\n        object.__setattr__(self, \"prb_ratio\", prb)\n        object.__setattr__(self, \"throughput_mbps\", thr)\n\n    @property\n    def is_congested(self) -> bool:\n        return self.prb_ratio >= 0.85\n\n    def with_throughput(self, throughput_mbps: float) -> \"KpmSnapshot\":\n        return replace(self, throughput_mbps=throughput_mbps)\n",
+      "solution_explanation": "A combinação `frozen=True, slots=True, order=True` gera automaticamente igualdade estrutural, `__hash__` consistente, ordenação lexicográfica pelos campos na ordem declarada e armazenamento compacto sem `__dict__`. `object.__setattr__` realiza a normalização de `int` para `float` apenas durante a construção.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m02-ex03",
+      "module_id": "mod-02-oop",
+      "order": 3,
+      "title": "Hierarquia Abstrata de Escalonadores 5G (ABC e Polimorfismo)",
+      "statement": "Um simulador MAC 5G precisa alternar entre escalonadores **Round-Robin** e **Proportional Fair** através de uma interface polimórfica comum baseada em `abc.ABC`.\n\nImplemente:\n1. `@dataclass(frozen=True, slots=True) class UeRadioState`: `ue_id: str`, `instant_rate_mbps: float` ($\\ge 0$), `avg_rate_mbps: float` ($> 0$), `buffer_bytes: int` ($\\ge 0$).\n2. `class BaseScheduler(ABC)`:\n   - `__init__(self, name: str)` (valida `name` não vazio).\n   - `@abstractmethod def select_ue(self, ues: Sequence[UeRadioState]) -> UeRadioState`: seleciona um UE com `buffer_bytes > 0`.\n   - Método concreto `allocate_ttis(self, ues: Sequence[UeRadioState], num_ttis: int) -> list[str]`: executa `select_ue` por `num_ttis` intervalos e retorna a lista dos `ue_id` selecionados.\n3. `class RoundRobinScheduler(BaseScheduler)`: alterna ciclicamente entre os UEs ativos (`buffer_bytes > 0`), mantendo cursor persistente entre chamadas consecutivas.\n4. `class ProportionalFairScheduler(BaseScheduler)`: recebe `beta: float = 1.0` ($\\ge 0$), e escolhe o UE ativo que maximiza:\n   $$m_u = \\frac{R_u^{\\text{inst}}}{(\\bar{R}_u)^{\\beta}}$$\n   com desempate determinístico por maior `buffer_bytes` e depois menor `ue_id`.",
+      "context": "O padrão Template Method / Abstract Base Class permite que o laço de simulação de TTI execute `allocate_ttis` de forma idêntica independentemente da política MAC concreta instanciada.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "inheritance_polymorphism",
+        "protocols_abc",
+        "type_annotations"
+      ],
+      "requirements": [
+        "`BaseScheduler` não pode ser instanciada diretamente (`TypeError`).",
+        "`select_ue` deve ignorar UEs com `buffer_bytes == 0` e lançar `ValueError` se não houver nenhum UE elegível.",
+        "Em `allocate_ttis`, validar `num_ttis >= 0` (`int` não-bool); quando `num_ttis == 0`, retornar `[]`.",
+        "Em `ProportionalFairScheduler`, suportar `beta = 0.0` (equivalente a Max-Rate) e rejeitar `beta < 0` com `ValueError`."
+      ],
+      "starter_code": "\"\"\"Hierarquia abstrata de escalonadores MAC 5G usando ABC e polimorfismo.\"\"\"\n\nfrom abc import ABC, abstractmethod\nfrom collections.abc import Sequence\nfrom dataclasses import dataclass\nimport math\n\n\n@dataclass(frozen=True, slots=True)\nclass UeRadioState:\n    \"\"\"Estado instantâneo de rádio e fila RLC de um UE.\"\"\"\n\n    ue_id: str\n    instant_rate_mbps: float\n    avg_rate_mbps: float\n    buffer_bytes: int\n\n    def __post_init__(self) -> None:\n        raise NotImplementedError(\"Implemente validação de UeRadioState\")\n\n\nclass BaseScheduler(ABC):\n    \"\"\"Classe base abstrata para políticas de escalonamento por TTI.\"\"\"\n\n    def __init__(self, name: str) -> None:\n        raise NotImplementedError(\"Implemente BaseScheduler.__init__\")\n\n    @abstractmethod\n    def select_ue(self, ues: Sequence[UeRadioState]) -> UeRadioState:\n        \"\"\"Seleciona o próximo UE elegível (buffer_bytes > 0).\"\"\"\n\n    def allocate_ttis(self, ues: Sequence[UeRadioState], num_ttis: int) -> list[str]:\n        \"\"\"Executa num_ttis ciclos de seleção polimórfica retornando os ue_ids.\"\"\"\n        raise NotImplementedError(\"Implemente BaseScheduler.allocate_ttis\")\n\n\nclass RoundRobinScheduler(BaseScheduler):\n    \"\"\"Escalonador Round-Robin com cursor cíclico entre UEs ativos.\"\"\"\n\n    def __init__(self, name: str = \"round_robin\") -> None:\n        raise NotImplementedError(\"Implemente RoundRobinScheduler.__init__\")\n\n    def select_ue(self, ues: Sequence[UeRadioState]) -> UeRadioState:\n        raise NotImplementedError(\"Implemente RoundRobinScheduler.select_ue\")\n\n\nclass ProportionalFairScheduler(BaseScheduler):\n    \"\"\"Escalonador Proportional Fair parametrizado por expoente beta.\"\"\"\n\n    def __init__(self, beta: float = 1.0, name: str = \"proportional_fair\") -> None:\n        raise NotImplementedError(\"Implemente ProportionalFairScheduler.__init__\")\n\n    def select_ue(self, ues: Sequence[UeRadioState]) -> UeRadioState:\n        raise NotImplementedError(\"Implemente ProportionalFairScheduler.select_ue\")\n",
+      "examples": [
+        {
+          "input": "RoundRobinScheduler().allocate_ttis([UeRadioState('u1', 10, 5, 100), UeRadioState('u2', 20, 10, 0), UeRadioState('u3', 15, 5, 50)], 4)",
+          "output": "['u1', 'u3', 'u1', 'u3']",
+          "explanation": "Ignora 'u2' com buffer vazio e alterna ciclicamente entre 'u1' e 'u3'."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Abstração ABC e Round-Robin ignorando buffer vazio",
+          "test_code": "try:\n    BaseScheduler('base')\n    assert False\nexcept TypeError:\n    pass\nues = [\n    UeRadioState('u1', 10.0, 5.0, 100),\n    UeRadioState('u2', 50.0, 5.0, 0),\n    UeRadioState('u3', 20.0, 5.0, 200),\n]\nrr = RoundRobinScheduler()\nassert isinstance(rr, BaseScheduler)\nassert rr.allocate_ttis(ues, 4) == ['u1', 'u3', 'u1', 'u3']",
+          "hint_on_fail": "BaseScheduler deve herdar de ABC com @abstractmethod select_ue."
+        },
+        {
+          "id": "pub-02",
+          "name": "Proportional Fair com beta=1.0, beta=0.0 e desempate",
+          "test_code": "ues = [\n    UeRadioState('u1', 20.0, 10.0, 100),  # PF=2.0, MaxRate=20\n    UeRadioState('u2', 30.0, 30.0, 500),  # PF=1.0, MaxRate=30\n    UeRadioState('u3', 20.0, 10.0, 300),  # PF=2.0, buffer maior que u1\n]\npf = ProportionalFairScheduler(beta=1.0)\nassert pf.select_ue(ues).ue_id == 'u3'\nmr = ProportionalFairScheduler(beta=0.0)\nassert mr.select_ue(ues).ue_id == 'u2'",
+          "hint_on_fail": "Maximize instant_rate / (avg_rate ** beta) com desempate por (-buffer_bytes, ue_id)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Polimorfismo em allocate_ttis e num_ttis=0",
+          "test_code": "ues = [UeRadioState('u1', 10.0, 5.0, 50), UeRadioState('u2', 12.0, 4.0, 50)]\nfor sched in (RoundRobinScheduler(), ProportionalFairScheduler(beta=1.0)):\n    assert sched.allocate_ttis(ues, 0) == []\n    assert len(sched.allocate_ttis(ues, 3)) == 3",
+          "hint_on_fail": "Valide num_ttis == 0 retornando lista vazia sem chamar select_ue."
+        },
+        {
+          "id": "hid-02",
+          "name": "Sem UEs elegíveis e validação de UeRadioState/beta",
+          "test_code": "empty_buf = [UeRadioState('u1', 10.0, 5.0, 0)]\nfor sched in (RoundRobinScheduler(), ProportionalFairScheduler()):\n    for bad in ([], empty_buf):\n        try:\n            sched.select_ue(bad)\n            assert False\n        except ValueError:\n            pass\nfor args in [('u1', 10.0, 0.0, 10), ('u1', -1.0, 5.0, 10), ('u1', 10.0, 5.0, -1), ('', 10.0, 5.0, 10)]:\n    try:\n        UeRadioState(*args)\n        assert False\n    except ValueError:\n        pass\ntry:\n    ProportionalFairScheduler(beta=-0.5)\n    assert False\nexcept ValueError:\n    pass",
+          "hint_on_fail": "avg_rate_mbps deve ser > 0 para evitar divisão por zero em ProportionalFair."
+        },
+        {
+          "id": "hid-03",
+          "name": "Persistência de cursor Round-Robin quando conjunto ativo muda",
+          "test_code": "rr = RoundRobinScheduler()\nu1 = UeRadioState('u1', 10.0, 5.0, 100)\nu2 = UeRadioState('u2', 10.0, 5.0, 100)\nu3 = UeRadioState('u3', 10.0, 5.0, 100)\nassert rr.select_ue([u1, u2, u3]).ue_id == 'u1'\nassert rr.select_ue([u1, u2, u3]).ue_id == 'u2'\nassert rr.select_ue([u1]).ue_id == 'u1'",
+          "hint_on_fail": "Use idx = self._cursor % len(active) e atualize self._cursor = (idx + 1) % len(active)."
+        }
+      ],
+      "evaluation_criteria": [
+        "Contrato polimórfico limpo via `ABC` e `@abstractmethod`.",
+        "Uso correto de `super().__init__(name)` nas subclasses.",
+        "Desempate determinístico e tratamento de fila vazia."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Escreva um helper `_active_ues(ues)` retornando `[u for u in ues if u.buffer_bytes > 0]` e lançando `ValueError` se vazio."
+        },
+        {
+          "level": 2,
+          "text": "Em `RoundRobinScheduler`, inicialize `super().__init__(name)` e `self._cursor = 0`; use módulo `len(active)` ao avançar."
+        },
+        {
+          "level": 3,
+          "text": "Em `ProportionalFairScheduler`, utilize `min(active, key=lambda u: (-(u.instant_rate_mbps / (u.avg_rate_mbps ** self.beta)), -u.buffer_bytes, u.ue_id))`."
+        }
+      ],
+      "reference_solution": "\"\"\"Hierarquia abstrata de escalonadores MAC 5G usando ABC e polimorfismo.\"\"\"\n\nfrom abc import ABC, abstractmethod\nfrom collections.abc import Sequence\nfrom dataclasses import dataclass\nimport math\n\n\n@dataclass(frozen=True, slots=True)\nclass UeRadioState:\n    \"\"\"Estado instantâneo de rádio e fila RLC de um UE.\"\"\"\n\n    ue_id: str\n    instant_rate_mbps: float\n    avg_rate_mbps: float\n    buffer_bytes: int\n\n    def __post_init__(self) -> None:\n        if not isinstance(self.ue_id, str) or not self.ue_id.strip():\n            raise ValueError(\"ue_id deve ser string não vazia.\")\n        for fname, val in ((\"instant_rate_mbps\", self.instant_rate_mbps), (\"avg_rate_mbps\", self.avg_rate_mbps)):\n            if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)):\n                raise ValueError(f\"{fname} deve ser numérico finito.\")\n        if float(self.instant_rate_mbps) < 0.0:\n            raise ValueError(\"instant_rate_mbps deve ser >= 0.\")\n        if float(self.avg_rate_mbps) <= 0.0:\n            raise ValueError(\"avg_rate_mbps deve ser > 0.\")\n        if isinstance(self.buffer_bytes, bool) or not isinstance(self.buffer_bytes, int) or self.buffer_bytes < 0:\n            raise ValueError(\"buffer_bytes deve ser int >= 0.\")\n\n\ndef _active_ues(ues: Sequence[UeRadioState]) -> list[UeRadioState]:\n    active = [u for u in ues if u.buffer_bytes > 0]\n    if not active:\n        raise ValueError(\"Nenhum UE ativo (buffer_bytes > 0) disponível para escalonamento.\")\n    return active\n\n\nclass BaseScheduler(ABC):\n    \"\"\"Classe base abstrata para políticas de escalonamento por TTI.\"\"\"\n\n    def __init__(self, name: str) -> None:\n        if not isinstance(name, str) or not name.strip():\n            raise ValueError(\"name deve ser string não vazia.\")\n        self.name = name.strip()\n\n    @abstractmethod\n    def select_ue(self, ues: Sequence[UeRadioState]) -> UeRadioState:\n        \"\"\"Seleciona o próximo UE elegível (buffer_bytes > 0).\"\"\"\n\n    def allocate_ttis(self, ues: Sequence[UeRadioState], num_ttis: int) -> list[str]:\n        \"\"\"Executa num_ttis ciclos de seleção polimórfica retornando os ue_ids.\"\"\"\n        if isinstance(num_ttis, bool) or not isinstance(num_ttis, int) or num_ttis < 0:\n            raise ValueError(\"num_ttis deve ser int >= 0.\")\n        if num_ttis == 0:\n            return []\n        return [self.select_ue(ues).ue_id for _ in range(num_ttis)]\n\n\nclass RoundRobinScheduler(BaseScheduler):\n    \"\"\"Escalonador Round-Robin com cursor cíclico entre UEs ativos.\"\"\"\n\n    def __init__(self, name: str = \"round_robin\") -> None:\n        super().__init__(name)\n        self._cursor = 0\n\n    def select_ue(self, ues: Sequence[UeRadioState]) -> UeRadioState:\n        active = _active_ues(ues)\n        idx = self._cursor % len(active)\n        self._cursor = (idx + 1) % len(active)\n        return active[idx]\n\n\nclass ProportionalFairScheduler(BaseScheduler):\n    \"\"\"Escalonador Proportional Fair parametrizado por expoente beta.\"\"\"\n\n    def __init__(self, beta: float = 1.0, name: str = \"proportional_fair\") -> None:\n        super().__init__(name)\n        if isinstance(beta, bool) or not isinstance(beta, (int, float)) or not math.isfinite(float(beta)) or beta < 0.0:\n            raise ValueError(\"beta deve ser numérico finito >= 0.\")\n        self.beta = float(beta)\n\n    def select_ue(self, ues: Sequence[UeRadioState]) -> UeRadioState:\n        active = _active_ues(ues)\n        return min(\n            active,\n            key=lambda u: (\n                -(u.instant_rate_mbps / (u.avg_rate_mbps ** self.beta)),\n                -u.buffer_bytes,\n                u.ue_id,\n            ),\n        )\n",
+      "solution_explanation": "`BaseScheduler` define o contrato abstrato `select_ue` e o algoritmo concreto `allocate_ttis` via despacho polimórfico. `RoundRobinScheduler` e `ProportionalFairScheduler` especializam apenas a regra de seleção, garantindo o princípio da substituição de Liskov.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m02-ex04",
+      "module_id": "mod-02-oop",
+      "order": 4,
+      "title": "Protocolo Estrutural (typing.Protocol) para Métricas Plugáveis",
+      "statement": "Em plataformas científicas extensíveis, pesquisadores precisam plugar métricas personalizadas sem ficarem acoplados a uma superclasse do framework (*subtipagem estrutural* / *duck typing* tipado).\n\nImplemente:\n1. `@runtime_checkable class MetricProtocol(Protocol)`: exige atributo/propriedade `name: str` e método `compute(self, samples: Sequence[float]) -> float`.\n2. Três métricas independentes (**sem herdar de nenhuma classe base comum**):\n   - `MeanMetric`: `name = \"mean\"`, média aritmética.\n   - `JainFairnessMetric`: `name = \"jain_fairness\"`, índice de equidade de Jain para $x_i \\ge 0$ ($\\mathcal{J} = \\frac{(\\sum x_i)^2}{n \\sum x_i^2}$; retorna `1.0` se todos forem `0.0`).\n   - `PercentileMetric(percentile: float = 95.0)`: `name = f\"p{percentile:g}\"`, percentil com interpolação linear em $p \\in [0, 100]$ (`pos = (p / 100.0) * (n - 1)`).\n3. `class TelemetryEvaluator`: recebe `metrics: Sequence[MetricProtocol]`, valida com `isinstance(m, MetricProtocol)` (`TypeError` caso contrário) e nomes únicos não vazios (`ValueError`), e expõe `evaluate(self, samples: Sequence[float]) -> dict[str, float]`.",
+      "context": "`typing.Protocol` desacopla módulos de avaliação de implementações externas, permitindo que classes de terceiros funcionem sem herança explícita.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "protocols_abc",
+        "composition_over_inheritance",
+        "type_annotations"
+      ],
+      "requirements": [
+        "`MeanMetric`, `JainFairnessMetric` e `PercentileMetric` devem herdar apenas de `object` (não usar herança comum).",
+        "Validar amostras não vazias, finitas e sem `bool` (`ValueError`); em `JainFairnessMetric`, rejeitar valores $< 0$.",
+        "`TelemetryEvaluator` deve lançar `TypeError` para objetos que não atendam a `MetricProtocol` e `ValueError` para nomes duplicados ou vazios."
+      ],
+      "starter_code": "\"\"\"Métricas plugáveis via subtipagem estrutural (typing.Protocol).\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Protocol, runtime_checkable\n\n\n@runtime_checkable\nclass MetricProtocol(Protocol):\n    \"\"\"Contrato estrutural para qualquer métrica avaliável sobre uma série.\"\"\"\n\n    name: str\n\n    def compute(self, samples: Sequence[float]) -> float:\n        ...\n\n\nclass MeanMetric:\n    \"\"\"Calcula a média aritmética das amostras.\"\"\"\n\n    name: str = \"mean\"\n\n    def compute(self, samples: Sequence[float]) -> float:\n        raise NotImplementedError(\"Implemente MeanMetric.compute\")\n\n\nclass JainFairnessMetric:\n    \"\"\"Calcula o índice de equidade de Jain para valores não negativos.\"\"\"\n\n    name: str = \"jain_fairness\"\n\n    def compute(self, samples: Sequence[float]) -> float:\n        raise NotImplementedError(\"Implemente JainFairnessMetric.compute\")\n\n\nclass PercentileMetric:\n    \"\"\"Calcula percentil com interpolação linear (p in [0, 100]).\"\"\"\n\n    def __init__(self, percentile: float = 95.0) -> None:\n        raise NotImplementedError(\"Implemente PercentileMetric.__init__\")\n\n    def compute(self, samples: Sequence[float]) -> float:\n        raise NotImplementedError(\"Implemente PercentileMetric.compute\")\n\n\nclass TelemetryEvaluator:\n    \"\"\"Executa um conjunto plugável de métricas conformes a MetricProtocol.\"\"\"\n\n    def __init__(self, metrics: Sequence[MetricProtocol]) -> None:\n        raise NotImplementedError(\"Implemente TelemetryEvaluator.__init__\")\n\n    def evaluate(self, samples: Sequence[float]) -> dict[str, float]:\n        raise NotImplementedError(\"Implemente TelemetryEvaluator.evaluate\")\n",
+      "examples": [
+        {
+          "input": "TelemetryEvaluator([MeanMetric(), JainFairnessMetric()]).evaluate([10.0, 10.0])",
+          "output": "{'mean': 10.0, 'jain_fairness': 1.0}",
+          "explanation": "Amostras idênticas têm média 10.0 e equidade máxima 1.0."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Métricas nativas satisfazem MetricProtocol sem herança",
+          "test_code": "import math\nmetrics = [MeanMetric(), JainFairnessMetric(), PercentileMetric(95)]\nfor m in metrics:\n    assert isinstance(m, MetricProtocol)\n    assert type(m).__bases__ == (object,)\nev = TelemetryEvaluator(metrics)\nres = ev.evaluate([10.0, 20.0, 30.0, 40.0])\nassert math.isclose(res['mean'], 25.0, rel_tol=1e-9)\nassert math.isclose(res['p95'], 38.5, rel_tol=1e-9)",
+          "hint_on_fail": "Mantenha as métricas herdando implicitamente apenas de object."
+        },
+        {
+          "id": "pub-02",
+          "name": "Plug-in estrutural customizado sem herdar do framework",
+          "test_code": "class CustomMax:\n    name = 'peak'\n    def compute(self, samples):\n        return float(max(samples))\nev = TelemetryEvaluator([CustomMax(), MeanMetric()])\nassert ev.evaluate([2.0, 8.0]) == {'peak': 8.0, 'mean': 5.0}",
+          "hint_on_fail": "TelemetryEvaluator deve aceitar qualquer objeto com isinstance(m, MetricProtocol)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Índice de Jain: igualdade, zeros, assimetria e negativos",
+          "test_code": "import math\njm = JainFairnessMetric()\nassert math.isclose(jm.compute([0.0, 0.0, 0.0]), 1.0, rel_tol=1e-9)\nassert math.isclose(jm.compute([10.0, 0.0]), 0.5, rel_tol=1e-9)\ntry:\n    jm.compute([10.0, -1.0])\n    assert False\nexcept ValueError:\n    pass",
+          "hint_on_fail": "Em Jain, se sum(x^2) == 0.0 (todos zero), retorne 1.0; se algum x < 0, lance ValueError."
+        },
+        {
+          "id": "hid-02",
+          "name": "Interpolação linear exata de PercentileMetric e limites",
+          "test_code": "import math\ndata = [40.0, 10.0, 30.0, 20.0]\nassert math.isclose(PercentileMetric(0).compute(data), 10.0, rel_tol=1e-9)\nassert math.isclose(PercentileMetric(25).compute(data), 17.5, rel_tol=1e-9)\nassert math.isclose(PercentileMetric(50).compute(data), 25.0, rel_tol=1e-9)\nassert math.isclose(PercentileMetric(100).compute(data), 40.0, rel_tol=1e-9)\nfor bad_p in (-1.0, 100.1, float('nan'), True):\n    try:\n        PercentileMetric(bad_p)\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Ordene uma cópia e interpole entre idx_low=math.floor(pos) e idx_high=math.ceil(pos)."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações do TelemetryEvaluator (TypeError e duplicidade)",
+          "test_code": "class NotAMetric:\n    name = 'broken'\ntry:\n    TelemetryEvaluator([NotAMetric()])\n    assert False\nexcept TypeError:\n    pass\ntry:\n    TelemetryEvaluator([MeanMetric(), MeanMetric()])\n    assert False\nexcept ValueError:\n    pass\ntry:\n    MeanMetric().compute([])\n    assert False\nexcept ValueError:\n    pass",
+          "hint_on_fail": "Verifique isinstance(m, MetricProtocol) -> TypeError, depois nome único não vazio -> ValueError."
+        }
+      ],
+      "evaluation_criteria": [
+        "Adoção fiel de subtipagem estrutural com `@runtime_checkable` `Protocol`.",
+        "Independência entre classes concretas de métricas.",
+        "Precisão matemática de Jain e interpolação linear de percentis."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Compartilhe uma função privada `_validate_samples(samples)` para converter a sequência em `list[float]` validada."
+        },
+        {
+          "level": 2,
+          "text": "Para interpolar percentil `p`: `pos = (self.percentile / 100.0) * (len(s) - 1)`, `lo = math.floor(pos)`, `hi = math.ceil(pos)`, `frac = pos - lo`, resultado `s[lo] + frac * (s[hi] - s[lo])`."
+        },
+        {
+          "level": 3,
+          "text": "No `TelemetryEvaluator.__init__`, cheque `if not isinstance(m, MetricProtocol): raise TypeError(...)` e mantenha um `set` de nomes vistos."
+        }
+      ],
+      "reference_solution": "\"\"\"Métricas plugáveis via subtipagem estrutural (typing.Protocol).\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Protocol, runtime_checkable\n\n\n@runtime_checkable\nclass MetricProtocol(Protocol):\n    \"\"\"Contrato estrutural para qualquer métrica avaliável sobre uma série.\"\"\"\n\n    name: str\n\n    def compute(self, samples: Sequence[float]) -> float:\n        ...\n\n\ndef _validate_samples(samples: Sequence[float]) -> list[float]:\n    if len(samples) == 0:\n        raise ValueError(\"samples não pode estar vazio.\")\n    cleaned: list[float] = []\n    for item in samples:\n        if isinstance(item, bool) or not isinstance(item, (int, float)):\n            raise ValueError(\"samples deve conter apenas números reais.\")\n        val = float(item)\n        if not math.isfinite(val):\n            raise ValueError(\"samples contém valor não finito.\")\n        cleaned.append(val)\n    return cleaned\n\n\nclass MeanMetric:\n    \"\"\"Calcula a média aritmética das amostras.\"\"\"\n\n    name: str = \"mean\"\n\n    def compute(self, samples: Sequence[float]) -> float:\n        vals = _validate_samples(samples)\n        return sum(vals) / len(vals)\n\n\nclass JainFairnessMetric:\n    \"\"\"Calcula o índice de equidade de Jain para valores não negativos.\"\"\"\n\n    name: str = \"jain_fairness\"\n\n    def compute(self, samples: Sequence[float]) -> float:\n        vals = _validate_samples(samples)\n        if any(x < 0.0 for x in vals):\n            raise ValueError(\"JainFairnessMetric requer valores >= 0.\")\n        sum_sq = sum(x * x for x in vals)\n        if sum_sq == 0.0:\n            return 1.0\n        total = sum(vals)\n        return (total * total) / (len(vals) * sum_sq)\n\n\nclass PercentileMetric:\n    \"\"\"Calcula percentil com interpolação linear (p in [0, 100]).\"\"\"\n\n    def __init__(self, percentile: float = 95.0) -> None:\n        if (\n            isinstance(percentile, bool)\n            or not isinstance(percentile, (int, float))\n            or not math.isfinite(float(percentile))\n            or not (0.0 <= float(percentile) <= 100.0)\n        ):\n            raise ValueError(\"percentile deve estar em [0.0, 100.0].\")\n        self.percentile = float(percentile)\n        self.name = f\"p{self.percentile:g}\"\n\n    def compute(self, samples: Sequence[float]) -> float:\n        vals = sorted(_validate_samples(samples))\n        pos = (self.percentile / 100.0) * (len(vals) - 1)\n        lo = math.floor(pos)\n        hi = math.ceil(pos)\n        if lo == hi:\n            return vals[lo]\n        frac = pos - lo\n        return vals[lo] + frac * (vals[hi] - vals[lo])\n\n\nclass TelemetryEvaluator:\n    \"\"\"Executa um conjunto plugável de métricas conformes a MetricProtocol.\"\"\"\n\n    def __init__(self, metrics: Sequence[MetricProtocol]) -> None:\n        seen_names: set[str] = set()\n        validated: list[MetricProtocol] = []\n        for metric in metrics:\n            if not isinstance(metric, MetricProtocol):\n                raise TypeError(f\"Objeto {metric!r} não satisfaz MetricProtocol.\")\n            name = getattr(metric, \"name\", \"\")\n            if not isinstance(name, str) or not name.strip():\n                raise ValueError(\"Cada métrica deve possuir name string não vazia.\")\n            if name in seen_names:\n                raise ValueError(f\"Nome de métrica duplicado: {name!r}.\")\n            seen_names.add(name)\n            validated.append(metric)\n        self._metrics = validated\n\n    def evaluate(self, samples: Sequence[float]) -> dict[str, float]:\n        return {metric.name: float(metric.compute(samples)) for metric in self._metrics}\n",
+      "solution_explanation": "Nenhuma métrica herda de uma classe abstrata compartilhada; basta expor `name` e `compute(samples)` para satisfazer `MetricProtocol` em tempo de verificação estática e em tempo de execução (`@runtime_checkable`).",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m02-ex05",
+      "module_id": "mod-02-oop",
+      "order": 5,
+      "title": "Gerenciador de Contexto ExperimentSession com Rollback Transacional",
+      "statement": "Em experimentos de calibração de parâmetros de rede, um ensaio pode alterar dicionários aninhados de configuração em memória. Caso uma falha ocorra durante o bloco `with`, a configuração precisa sofrer **rollback automático** ao estado inicial sem suprimir a exceção original.\n\nImplemente `class ExperimentSession` seguindo o protocolo de gerenciador de contexto (`__enter__` / `__exit__`):\n- `__init__(self, session_id: str, config: dict[str, Any])`: valida `session_id` não vazio (`ValueError`) e `isinstance(config, dict)` (`TypeError`). Inicia `status = \"created\"`, `events = []`, `duration_ms = None`, `error_info = None`.\n- `__enter__(self) -> ExperimentSession`: proíbe reentrada (se `status != \"created\"`, lança `RuntimeError`), salva `copy.deepcopy(config)`, muda `status = \"running\"` e registra o instante inicial.\n- `log_event(self, event_type: str, **payload: Any) -> None`: só permitido com `status == \"running\"` (senão `RuntimeError`); anexa `{\"type\": event_type, \"payload\": dict(payload)}`.\n- `__exit__(self, exc_type, exc_val, exc_tb) -> bool`: calcula `duration_ms >= 0.0`; se `exc_type is None`, define `status = \"completed\"`; caso contrário, restaura `config` **in-place** (`config.clear(); config.update(snapshot)`), define `status = \"failed\"`, `error_info = (exc_type.__name__, str(exc_val))` e retorna `False` para propagar a exceção.",
+      "context": "Gerenciadores de contexto com semântica transacional protegem experimentos em lote contra estados corrompidos após falhas parciais e garantem rastreabilidade completa de duração e erros.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "dunder_methods",
+        "classes_encapsulation",
+        "exception_handling"
+      ],
+      "requirements": [
+        "O rollback deve preservar a mesma referência de objeto `config` (mutação *in-place* com `clear()` + `update()`), restaurando inclusive dicts/listas aninhados via `copy.deepcopy`.",
+        "Nunca suprimir exceções levantadas dentro do bloco `with` (`__exit__` retorna `False`).",
+        "Impedir reutilização/reentrada da mesma instância de `ExperimentSession` (`RuntimeError`).",
+        "Bloquear `log_event` fora do estado `\"running\"` (`RuntimeError`)."
+      ],
+      "starter_code": "\"\"\"Gerenciador de contexto transacional para sessões de experimento científico.\"\"\"\n\nimport copy\nimport time\nfrom typing import Any\n\n\nclass ExperimentSession:\n    \"\"\"Controla ciclo de vida, auditoria de eventos e rollback de config em blocos with.\"\"\"\n\n    def __init__(self, session_id: str, config: dict[str, Any]) -> None:\n        raise NotImplementedError(\"Implemente ExperimentSession.__init__\")\n\n    def __enter__(self) -> \"ExperimentSession\":\n        raise NotImplementedError(\"Implemente ExperimentSession.__enter__\")\n\n    def log_event(self, event_type: str, **payload: Any) -> None:\n        raise NotImplementedError(\"Implemente ExperimentSession.log_event\")\n\n    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> bool:\n        raise NotImplementedError(\"Implemente ExperimentSession.__exit__\")\n",
+      "examples": [
+        {
+          "input": "cfg = {'prbs': 50}; with ExperimentSession('exp-1', cfg) as s: cfg['prbs'] = 80; s.log_event('step', ok=True)",
+          "output": "s.status == 'completed', cfg == {'prbs': 50 -> 80}",
+          "explanation": "Sem exceção, alterações em cfg são mantidas e status torna-se 'completed'."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Ciclo completo sem erro e log de eventos",
+          "test_code": "cfg = {'mcs': 10, 'slices': ['eMBB']}\nsess = ExperimentSession('run-01', cfg)\nassert sess.status == 'created'\nwith sess as active:\n    assert active is sess and sess.status == 'running'\n    cfg['mcs'] = 15\n    sess.log_event('reconfig', mcs=15)\nassert sess.status == 'completed'\nassert sess.duration_ms is not None and sess.duration_ms >= 0.0\nassert sess.error_info is None\nassert sess.events == [{'type': 'reconfig', 'payload': {'mcs': 15}}]\nassert cfg['mcs'] == 15",
+          "hint_on_fail": "Atualize status='running' no __enter__ e status='completed' no __exit__ quando exc_type is None."
+        },
+        {
+          "id": "pub-02",
+          "name": "Rollback profundo in-place e propagação de exceção",
+          "test_code": "cfg = {'nested': {'alpha': 0.1}, 'tags': ['base']}\ncfg_ref = cfg\nsess = ExperimentSession('run-fail', cfg)\ntry:\n    with sess:\n        cfg['nested']['alpha'] = 0.9\n        cfg['tags'].append('corrupted')\n        cfg['extra'] = 123\n        raise ValueError('Divergência numérica')\n    assert False, 'Exceção não deveria ser suprimida'\nexcept ValueError:\n    pass\nassert cfg is cfg_ref\nassert cfg == {'nested': {'alpha': 0.1}, 'tags': ['base']}\nassert sess.status == 'failed'\nassert sess.error_info == ('ValueError', 'Divergência numérica')",
+          "hint_on_fail": "Use copy.deepcopy(config) no __enter__ e config.clear(); config.update(snapshot) no __exit__."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Bloqueio de log_event fora do contexto ativo",
+          "test_code": "sess = ExperimentSession('s1', {})\ntry:\n    sess.log_event('early')\n    assert False\nexcept RuntimeError:\n    pass\nwith sess:\n    pass\ntry:\n    sess.log_event('late')\n    assert False\nexcept RuntimeError:\n    pass",
+          "hint_on_fail": "Exija self.status == 'running' dentro de log_event."
+        },
+        {
+          "id": "hid-02",
+          "name": "Proibição de reentrada na mesma sessão",
+          "test_code": "sess = ExperimentSession('s2', {'x': 1})\nwith sess:\n    pass\ntry:\n    with sess:\n        assert False\nexcept RuntimeError:\n    pass",
+          "hint_on_fail": "No __enter__, cheque if self.status != 'created': raise RuntimeError(...)."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de session_id e config no __init__",
+          "test_code": "try:\n    ExperimentSession('  ', {})\n    assert False\nexcept ValueError:\n    pass\ntry:\n    ExperimentSession('ok', ['not', 'a', 'dict'])\n    assert False\nexcept TypeError:\n    pass",
+          "hint_on_fail": "Valide session_id não vazio (ValueError) e isinstance(config, dict) (TypeError)."
+        }
+      ],
+      "evaluation_criteria": [
+        "Conformidade estrita ao protocolo `__enter__`/`__exit__` sem supressão acidental de exceções.",
+        "Rollback profundo preservando identidade da referência original de `config`.",
+        "Máquina de estado segura impedindo reentrada e logging fora da janela ativa."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Guarde `self._config = config` e, em `__enter__`, faça `self._snapshot = copy.deepcopy(self._config)`."
+        },
+        {
+          "level": 2,
+          "text": "Meça duração com `self._start = time.perf_counter()` no `__enter__` e `(time.perf_counter() - self._start) * 1000.0` no `__exit__`."
+        },
+        {
+          "level": 3,
+          "text": "Quando `exc_type is not None`, faça `self._config.clear(); self._config.update(self._snapshot)` e retorne `False` explicitamente ao fim de `__exit__`."
+        }
+      ],
+      "reference_solution": "\"\"\"Gerenciador de contexto transacional para sessões de experimento científico.\"\"\"\n\nimport copy\nimport time\nfrom typing import Any\n\n\nclass ExperimentSession:\n    \"\"\"Controla ciclo de vida, auditoria de eventos e rollback de config em blocos with.\"\"\"\n\n    def __init__(self, session_id: str, config: dict[str, Any]) -> None:\n        if not isinstance(session_id, str) or not session_id.strip():\n            raise ValueError(\"session_id deve ser string não vazia.\")\n        if not isinstance(config, dict):\n            raise TypeError(\"config deve ser um dict.\")\n\n        self.session_id = session_id.strip()\n        self._config = config\n        self._snapshot: dict[str, Any] | None = None\n        self._start_perf: float | None = None\n\n        self.status: str = \"created\"\n        self.events: list[dict[str, Any]] = []\n        self.duration_ms: float | None = None\n        self.error_info: tuple[str, str] | None = None\n\n    def __enter__(self) -> \"ExperimentSession\":\n        if self.status != \"created\":\n            raise RuntimeError(f\"Sessão {self.session_id!r} não pode ser reaberta (status={self.status!r}).\")\n        self._snapshot = copy.deepcopy(self._config)\n        self._start_perf = time.perf_counter()\n        self.status = \"running\"\n        return self\n\n    def log_event(self, event_type: str, **payload: Any) -> None:\n        if self.status != \"running\":\n            raise RuntimeError(\"log_event só pode ser chamado enquanto a sessão está 'running'.\")\n        if not isinstance(event_type, str) or not event_type.strip():\n            raise ValueError(\"event_type deve ser string não vazia.\")\n        self.events.append({\"type\": event_type.strip(), \"payload\": dict(payload)})\n\n    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> bool:\n        elapsed = 0.0\n        if self._start_perf is not None:\n            elapsed = max(0.0, (time.perf_counter() - self._start_perf) * 1000.0)\n        self.duration_ms = elapsed\n\n        if exc_type is None:\n            self.status = \"completed\"\n        else:\n            if self._snapshot is not None:\n                self._config.clear()\n                self._config.update(self._snapshot)\n            self.status = \"failed\"\n            self.error_info = (exc_type.__name__, str(exc_val))\n        return False\n",
+      "solution_explanation": "`copy.deepcopy` isola objetos aninhados contra mutações parciais, enquanto `clear()` + `update()` restauram o mesmo dicionário em memória sem quebrar referências externas. Retornar `False` em `__exit__` assegura que falhas nunca sejam silenciadas.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m02-ex06",
+      "module_id": "mod-02-oop",
+      "order": 6,
+      "title": "Composição Open RAN: BaseStation(RadioUnit, BasebandUnit)",
+      "statement": "A arquitetura Open RAN desagrega a estação rádio-base em Unidade de Rádio (**RU**) e Unidade de Banda Base (**DU/BBU**). Modelar essa arquitetura por **composição** (em vez de herança múltipla) permite trocar módulos de hardware em tempo de execução.\n\nImplemente três classes colaboradoras:\n1. `RadioUnit(ru_id: str, carrier_freq_ghz: float, max_tx_power_dbm: float, antenna_ports: int = 4)`:\n   - Valida `ru_id` não vazio, `carrier_freq_ghz > 0`, `max_tx_power_dbm` em `[-30, 55]` e `antenna_ports >= 1` (`int` não-bool).\n   - `estimate_eirp_dbm(self, tx_power_dbm: float, antenna_gain_dbi: float = 0.0) -> float`: valida `tx_power_dbm <= max_tx_power_dbm` e retorna `tx_power_dbm + antenna_gain_dbi + 10.0 * math.log10(antenna_ports)`.\n2. `BasebandUnit(bbu_id: str, max_prbs: int, bandwidth_mhz: float)`:\n   - Valida `bbu_id` não vazio, `max_prbs > 0` e `bandwidth_mhz > 0`.\n   - `compute_capacity_mbps(self, allocated_prbs: int, sinr_db: float, overhead: float = 0.14) -> float`: valida `0 <= allocated_prbs <= max_prbs` e `0.0 <= overhead < 1.0`, calculando $B_{\\text{eff}} = B \\cdot \\frac{N_{\\text{PRB}}}{N_{\\max}}$, $\\gamma = 10^{\\text{sinr\\_db}/10}$ e $C = (1 - \\text{overhead}) \\cdot B_{\\text{eff}} \\cdot \\log_2(1 + \\gamma)$.\n3. `BaseStation(site_id: str, radio_unit: RadioUnit, baseband_unit: BasebandUnit)`:\n   - Valida `site_id` não vazio (`ValueError`) e tipos exatos de `radio_unit` e `baseband_unit` (`TypeError`).\n   - `swap_radio_unit(self, new_ru: RadioUnit) -> RadioUnit`: substitui a RU retornando a anterior.\n   - `serve_link(self, allocated_prbs: int, tx_power_dbm: float, path_loss_db: float, noise_power_dbm: float = -100.0, antenna_gain_dbi: float = 0.0) -> dict[str, float]`: valida `path_loss_db >= 0`, calcula `eirp_dbm`, `rx_power_dbm = eirp_dbm - path_loss_db`, `sinr_db = rx_power_dbm - noise_power_dbm` e `capacity_mbps`, retornando dicionário com essas 4 chaves.",
+      "context": "Composição explícita com injeção de dependências torna cada componente testável isoladamente e permite substituir RUs (ex.: Sub-6 GHz para mmWave) dinamicamente.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "composition_over_inheritance",
+        "classes_encapsulation",
+        "type_annotations"
+      ],
+      "requirements": [
+        "Validar tipos com `isinstance` em `BaseStation.__init__` e `swap_radio_unit`, lançando `TypeError` em tipo incompatível.",
+        "Em `compute_capacity_mbps`, garantir `allocated_prbs == 0` retornando `0.0` exato.",
+        "Validar finitude de todos os números e proibir `bool` como valor numérico."
+      ],
+      "starter_code": "\"\"\"Composição O-RAN de BaseStation com RadioUnit e BasebandUnit injetados.\"\"\"\n\nimport math\n\n\nclass RadioUnit:\n    \"\"\"Unidade de Rádio (O-RU) responsável pela frente RF e cálculo de EIRP.\"\"\"\n\n    def __init__(\n        self,\n        ru_id: str,\n        carrier_freq_ghz: float,\n        max_tx_power_dbm: float,\n        antenna_ports: int = 4,\n    ) -> None:\n        raise NotImplementedError(\"Implemente RadioUnit.__init__\")\n\n    def estimate_eirp_dbm(self, tx_power_dbm: float, antenna_gain_dbi: float = 0.0) -> float:\n        raise NotImplementedError(\"Implemente RadioUnit.estimate_eirp_dbm\")\n\n\nclass BasebandUnit:\n    \"\"\"Unidade de Banda Base (O-DU/BBU) responsável por PRBs e capacidade de Shannon.\"\"\"\n\n    def __init__(self, bbu_id: str, max_prbs: int, bandwidth_mhz: float) -> None:\n        raise NotImplementedError(\"Implemente BasebandUnit.__init__\")\n\n    def compute_capacity_mbps(\n        self,\n        allocated_prbs: int,\n        sinr_db: float,\n        overhead: float = 0.14,\n    ) -> float:\n        raise NotImplementedError(\"Implemente BasebandUnit.compute_capacity_mbps\")\n\n\nclass BaseStation:\n    \"\"\"gNodeB desagregado composto por uma RadioUnit e uma BasebandUnit.\"\"\"\n\n    def __init__(\n        self,\n        site_id: str,\n        radio_unit: RadioUnit,\n        baseband_unit: BasebandUnit,\n    ) -> None:\n        raise NotImplementedError(\"Implemente BaseStation.__init__\")\n\n    def swap_radio_unit(self, new_ru: RadioUnit) -> RadioUnit:\n        raise NotImplementedError(\"Implemente BaseStation.swap_radio_unit\")\n\n    def serve_link(\n        self,\n        allocated_prbs: int,\n        tx_power_dbm: float,\n        path_loss_db: float,\n        noise_power_dbm: float = -100.0,\n        antenna_gain_dbi: float = 0.0,\n    ) -> dict[str, float]:\n        raise NotImplementedError(\"Implemente BaseStation.serve_link\")\n",
+      "examples": [
+        {
+          "input": "bs = BaseStation('site-1', RadioUnit('ru-1', 3.5, 43.0, 1), BasebandUnit('bbu-1', 100, 20.0)); bs.serve_link(50, 30.0, 110.0)",
+          "output": "{'eirp_dbm': 30.0, 'rx_power_dbm': -80.0, 'sinr_db': 20.0, 'capacity_mbps': ~57.26}",
+          "explanation": "10 MHz efetivos com SINR=20 dB (linear=100) e overhead 14% resulta em 0.86 * 10 * log2(101) Mbps."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Composição e cálculo completo de serve_link",
+          "test_code": "import math\nru = RadioUnit('ru-a', 3.5, 43.0, antenna_ports=4)\nbbu = BasebandUnit('bbu-a', 100, 20.0)\nbs = BaseStation('gnb-01', ru, bbu)\nres = bs.serve_link(allocated_prbs=50, tx_power_dbm=30.0, path_loss_db=110.0, noise_power_dbm=-100.0, antenna_gain_dbi=4.0)\nexpected_eirp = 30.0 + 4.0 + 10.0 * math.log10(4)\nexpected_sinr = expected_eirp - 110.0 - (-100.0)\nexpected_cap = 0.86 * 10.0 * math.log2(1.0 + 10.0 ** (expected_sinr / 10.0))\nassert math.isclose(res['eirp_dbm'], expected_eirp, rel_tol=1e-9)\nassert math.isclose(res['sinr_db'], expected_sinr, rel_tol=1e-9)\nassert math.isclose(res['capacity_mbps'], expected_cap, rel_tol=1e-9)",
+          "hint_on_fail": "Verifique EIRP = tx_power + gain + 10*log10(ports) e capacidade com (1 - overhead) * B_eff * log2(1 + 10**(sinr/10))."
+        },
+        {
+          "id": "pub-02",
+          "name": "Troca dinâmica de RadioUnit com swap_radio_unit",
+          "test_code": "ru1 = RadioUnit('ru-1', 3.5, 40.0, antenna_ports=1)\nru2 = RadioUnit('ru-2', 28.0, 45.0, antenna_ports=8)\nbbu = BasebandUnit('bbu-1', 100, 100.0)\nbs = BaseStation('gnb-02', ru1, bbu)\nold = bs.swap_radio_unit(ru2)\nassert old is ru1 and bs.radio_unit is ru2\nout = bs.serve_link(100, 42.0, 120.0)\nassert out['eirp_dbm'] > 42.0",
+          "hint_on_fail": "swap_radio_unit deve atualizar self.radio_unit e retornar a instância anterior."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Checagem de TypeError e ValueError nas fronteiras",
+          "test_code": "ru = RadioUnit('ru', 3.5, 40.0)\nbbu = BasebandUnit('bbu', 100, 20.0)\ntry:\n    BaseStation('s1', bbu, bbu)\n    assert False\nexcept TypeError:\n    pass\nbs = BaseStation('s1', ru, bbu)\ntry:\n    bs.swap_radio_unit('invalid')\n    assert False\nexcept TypeError:\n    pass\nfor fn_call in [\n    lambda: bs.serve_link(10, 41.0, 100.0),\n    lambda: bs.serve_link(101, 30.0, 100.0),\n    lambda: bs.serve_link(10, 30.0, -1.0),\n]:\n    try:\n        fn_call()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide isinstance para RU/BBU (TypeError) e limites físicos (ValueError)."
+        },
+        {
+          "id": "hid-02",
+          "name": "Zero PRBs alocados e antena única (1 porta)",
+          "test_code": "import math\nru = RadioUnit('ru1', 2.6, 40.0, antenna_ports=1)\nbbu = BasebandUnit('bbu1', 50, 10.0)\nbs = BaseStation('s', ru, bbu)\nres = bs.serve_link(0, 20.0, 100.0)\nassert math.isclose(res['eirp_dbm'], 20.0, rel_tol=1e-9)\nassert res['capacity_mbps'] == 0.0",
+          "hint_on_fail": "Quando allocated_prbs == 0, B_eff é 0 e a capacidade deve ser 0.0."
+        },
+        {
+          "id": "hid-03",
+          "name": "SINR muito negativo e overhead zero",
+          "test_code": "import math\nbbu = BasebandUnit('b', 100, 20.0)\ncap = bbu.compute_capacity_mbps(100, -40.0, overhead=0.0)\nexpected = 20.0 * math.log2(1.0 + 1e-4)\nassert math.isclose(cap, expected, rel_tol=1e-9)",
+          "hint_on_fail": "Use math.log2(1.0 + 10.0 ** (sinr_db / 10.0)) suportando sinr_db negativo."
+        }
+      ],
+      "evaluation_criteria": [
+        "Desacoplamento claro entre domínio RF (`RadioUnit`), banda base (`BasebandUnit`) e orquestrador (`BaseStation`).",
+        "Verificação estrita de contratos de tipo (`TypeError`) e domínio (`ValueError`).",
+        "Exatidão física na equação de EIRP e capacidade de Shannon."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Armazene `self.radio_unit` e `self.baseband_unit` na `BaseStation` após conferir `isinstance(...)`."
+        },
+        {
+          "level": 2,
+          "text": "Em `serve_link`, chame `self.radio_unit.estimate_eirp_dbm(...)` e depois `self.baseband_unit.compute_capacity_mbps(...)`."
+        },
+        {
+          "level": 3,
+          "text": "Use `math.log1p(gamma) / math.log(2.0)` ou `math.log2(1.0 + gamma)` para estabilidade mesmo em SINR muito baixo."
+        }
+      ],
+      "reference_solution": "\"\"\"Composição O-RAN de BaseStation com RadioUnit e BasebandUnit injetados.\"\"\"\n\nimport math\n\n\ndef _finite_float(value: object, name: str) -> float:\n    if isinstance(value, bool) or not isinstance(value, (int, float)):\n        raise ValueError(f\"{name} deve ser numérico.\")\n    num = float(value)\n    if not math.isfinite(num):\n        raise ValueError(f\"{name} deve ser finito.\")\n    return num\n\n\ndef _strict_int(value: object, name: str) -> int:\n    if isinstance(value, bool) or not isinstance(value, int):\n        raise ValueError(f\"{name} deve ser int.\")\n    return value\n\n\nclass RadioUnit:\n    \"\"\"Unidade de Rádio (O-RU) responsável pela frente RF e cálculo de EIRP.\"\"\"\n\n    def __init__(\n        self,\n        ru_id: str,\n        carrier_freq_ghz: float,\n        max_tx_power_dbm: float,\n        antenna_ports: int = 4,\n    ) -> None:\n        if not isinstance(ru_id, str) or not ru_id.strip():\n            raise ValueError(\"ru_id deve ser string não vazia.\")\n        freq = _finite_float(carrier_freq_ghz, \"carrier_freq_ghz\")\n        if freq <= 0.0:\n            raise ValueError(\"carrier_freq_ghz deve ser > 0.\")\n        max_pwr = _finite_float(max_tx_power_dbm, \"max_tx_power_dbm\")\n        if not (-30.0 <= max_pwr <= 55.0):\n            raise ValueError(\"max_tx_power_dbm deve estar em [-30.0, 55.0].\")\n        ports = _strict_int(antenna_ports, \"antenna_ports\")\n        if ports < 1:\n            raise ValueError(\"antenna_ports deve ser >= 1.\")\n\n        self.ru_id = ru_id.strip()\n        self.carrier_freq_ghz = freq\n        self.max_tx_power_dbm = max_pwr\n        self.antenna_ports = ports\n\n    def estimate_eirp_dbm(self, tx_power_dbm: float, antenna_gain_dbi: float = 0.0) -> float:\n        tx_pwr = _finite_float(tx_power_dbm, \"tx_power_dbm\")\n        gain = _finite_float(antenna_gain_dbi, \"antenna_gain_dbi\")\n        if tx_pwr > self.max_tx_power_dbm:\n            raise ValueError(\n                f\"tx_power_dbm ({tx_pwr}) excede max_tx_power_dbm ({self.max_tx_power_dbm}).\"\n            )\n        return tx_pwr + gain + 10.0 * math.log10(self.antenna_ports)\n\n\nclass BasebandUnit:\n    \"\"\"Unidade de Banda Base (O-DU/BBU) responsável por PRBs e capacidade de Shannon.\"\"\"\n\n    def __init__(self, bbu_id: str, max_prbs: int, bandwidth_mhz: float) -> None:\n        if not isinstance(bbu_id, str) or not bbu_id.strip():\n            raise ValueError(\"bbu_id deve ser string não vazia.\")\n        prbs = _strict_int(max_prbs, \"max_prbs\")\n        if prbs < 1:\n            raise ValueError(\"max_prbs deve ser >= 1.\")\n        bw = _finite_float(bandwidth_mhz, \"bandwidth_mhz\")\n        if bw <= 0.0:\n            raise ValueError(\"bandwidth_mhz deve ser > 0.\")\n\n        self.bbu_id = bbu_id.strip()\n        self.max_prbs = prbs\n        self.bandwidth_mhz = bw\n\n    def compute_capacity_mbps(\n        self,\n        allocated_prbs: int,\n        sinr_db: float,\n        overhead: float = 0.14,\n    ) -> float:\n        prbs = _strict_int(allocated_prbs, \"allocated_prbs\")\n        if not (0 <= prbs <= self.max_prbs):\n            raise ValueError(f\"allocated_prbs deve estar em [0, {self.max_prbs}].\")\n        sinr = _finite_float(sinr_db, \"sinr_db\")\n        oh = _finite_float(overhead, \"overhead\")\n        if not (0.0 <= oh < 1.0):\n            raise ValueError(\"overhead deve estar em [0.0, 1.0).\")\n        if prbs == 0:\n            return 0.0\n\n        b_eff = self.bandwidth_mhz * (prbs / self.max_prbs)\n        snr_linear = 10.0 ** (sinr / 10.0)\n        return (1.0 - oh) * b_eff * (math.log1p(snr_linear) / math.log(2.0))\n\n\nclass BaseStation:\n    \"\"\"gNodeB desagregado composto por uma RadioUnit e uma BasebandUnit.\"\"\"\n\n    def __init__(\n        self,\n        site_id: str,\n        radio_unit: RadioUnit,\n        baseband_unit: BasebandUnit,\n    ) -> None:\n        if not isinstance(site_id, str) or not site_id.strip():\n            raise ValueError(\"site_id deve ser string não vazia.\")\n        if not isinstance(radio_unit, RadioUnit):\n            raise TypeError(\"radio_unit deve ser uma instância de RadioUnit.\")\n        if not isinstance(baseband_unit, BasebandUnit):\n            raise TypeError(\"baseband_unit deve ser uma instância de BasebandUnit.\")\n        self.site_id = site_id.strip()\n        self.radio_unit = radio_unit\n        self.baseband_unit = baseband_unit\n\n    def swap_radio_unit(self, new_ru: RadioUnit) -> RadioUnit:\n        if not isinstance(new_ru, RadioUnit):\n            raise TypeError(\"new_ru deve ser uma instância de RadioUnit.\")\n        previous = self.radio_unit\n        self.radio_unit = new_ru\n        return previous\n\n    def serve_link(\n        self,\n        allocated_prbs: int,\n        tx_power_dbm: float,\n        path_loss_db: float,\n        noise_power_dbm: float = -100.0,\n        antenna_gain_dbi: float = 0.0,\n    ) -> dict[str, float]:\n        pl = _finite_float(path_loss_db, \"path_loss_db\")\n        if pl < 0.0:\n            raise ValueError(\"path_loss_db deve ser >= 0.\")\n        noise = _finite_float(noise_power_dbm, \"noise_power_dbm\")\n        eirp = self.radio_unit.estimate_eirp_dbm(tx_power_dbm, antenna_gain_dbi)\n        rx_pwr = eirp - pl\n        sinr_db = rx_pwr - noise\n        capacity = self.baseband_unit.compute_capacity_mbps(allocated_prbs, sinr_db)\n        return {\n            \"eirp_dbm\": eirp,\n            \"rx_power_dbm\": rx_pwr,\n            \"sinr_db\": sinr_db,\n            \"capacity_mbps\": capacity,\n        }\n",
+      "solution_explanation": "`BaseStation` delega o orçamento de potência à `RadioUnit` e o cálculo de capacidade espectral à `BasebandUnit`. Como a relação é de composição, `swap_radio_unit` altera o hardware RF em tempo de execução sem recriar a estação.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m02-ex07",
+      "module_id": "mod-02-oop",
+      "order": 7,
+      "title": "Vetor de Canal RF ChannelVector com Dunder Methods Semânticos",
+      "statement": "Em simulações de múltiplas subportadoras OFDM ou beamforming MIMO, vetores de ganho de canal se comportam simultaneamente como sequências imutáveis, operadores algébricos e objetos chamáveis (projeção linear).\n\nImplemente `class ChannelVector` respeitando rigorosamente o modelo de dados do Python:\n- `__init__(self, values: Iterable[float])`: armazena tupla imutável de floats finitos (não vazia; rejeita `bool`/não numéricos com `TypeError` e vazio/não finito com `ValueError`).\n- Protocolo de sequência: `__len__`, `__iter__`, `__getitem__` (índice `int` retorna `float`; `slice` retorna novo `ChannelVector`, lançando `ValueError` se o slice for vazio).\n- Operadores aritméticos e matriciais:\n  - `__add__`, `__sub__`: soma/subtração elemento a elemento (retorna `NotImplemented` se outro tipo; lança `ValueError` se tamanhos divergirem);\n  - `__mul__`, `__rmul__`: multiplicação por escalar finito (`int`/`float` não-bool; retorna `NotImplemented` caso contrário);\n  - `__matmul__`: produto interno `v1 @ v2` -> `float` (`NotImplemented` se outro tipo; `ValueError` se tamanhos divergirem);\n  - `__call__(self, weights: Sequence[float] | ChannelVector) -> float`: projeção ponderada $\\sum_i v_i w_i$.\n- Igualdade e hash: `__eq__` (retorna `NotImplemented` se não for `ChannelVector`) e `__hash__` consistentes, além de `__repr__` e `l2_norm() -> float`.",
+      "context": "Retornar `NotImplemented` (em vez de lançar `TypeError` diretamente) em dunder methods binários permite ao interpretador Python tentar o método reverso (`__radd__`, `__rmul__`) do outro operando antes de gerar `TypeError`.",
+      "difficulty": "hard",
+      "xp": 50,
+      "concepts": [
+        "dunder_methods",
+        "numerical_stability",
+        "type_annotations"
+      ],
+      "requirements": [
+        "Retornar `NotImplemented` (não `TypeError`) quando o tipo do operando for incompatível em `__add__`, `__sub__`, `__mul__`, `__rmul__`, `__matmul__` e `__eq__`.",
+        "Garantir imutabilidade completa e consistência `v1 == v2 => hash(v1) == hash(v2)`.",
+        "Rejeitar vetores vazios, slices vazios e elementos não finitos com `ValueError`, e `bool` com `TypeError`.",
+        "Calcular `l2_norm()` via `math.hypot(*self._values)` para evitar overflow/underflow."
+      ],
+      "starter_code": "\"\"\"Modelo de dados Python e sobrecarga semântica para vetores de canal RF.\"\"\"\n\nfrom collections.abc import Iterable, Iterator, Sequence\nimport math\n\n\nclass ChannelVector:\n    \"\"\"Vetor imutável de ganhos de subportadora com operadores algébricos e de sequência.\"\"\"\n\n    def __init__(self, values: Iterable[float]) -> None:\n        raise NotImplementedError(\"Implemente ChannelVector.__init__\")\n\n    def __len__(self) -> int:\n        raise NotImplementedError\n\n    def __iter__(self) -> Iterator[float]:\n        raise NotImplementedError\n\n    def __getitem__(self, index: int | slice) -> \"float | ChannelVector\":\n        raise NotImplementedError\n\n    def __add__(self, other: object) -> \"ChannelVector\":\n        raise NotImplementedError\n\n    def __sub__(self, other: object) -> \"ChannelVector\":\n        raise NotImplementedError\n\n    def __mul__(self, scalar: object) -> \"ChannelVector\":\n        raise NotImplementedError\n\n    def __rmul__(self, scalar: object) -> \"ChannelVector\":\n        raise NotImplementedError\n\n    def __matmul__(self, other: object) -> float:\n        raise NotImplementedError\n\n    def __call__(self, weights: \"Sequence[float] | ChannelVector\") -> float:\n        raise NotImplementedError\n\n    def __eq__(self, other: object) -> bool:\n        raise NotImplementedError\n\n    def __hash__(self) -> int:\n        raise NotImplementedError\n\n    def l2_norm(self) -> float:\n        raise NotImplementedError\n",
+      "examples": [
+        {
+          "input": "v1 = ChannelVector([1.0, 2.0]); v2 = ChannelVector([3.0, 4.0]); (v1 + v2) @ (2 * v1)",
+          "output": "32.0",
+          "explanation": "(v1 + v2) = [4.0, 6.0], 2 * v1 = [2.0, 4.0], produto escalar = 4*2 + 6*4 = 32.0."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Operadores algébricos, @ e objeto chamável __call__",
+          "test_code": "import math\nv1 = ChannelVector([1.0, 2.0, 3.0])\nv2 = ChannelVector([4.0, 5.0, 6.0])\nassert v1 + v2 == ChannelVector([5.0, 7.0, 9.0])\nassert v2 - v1 == ChannelVector([3.0, 3.0, 3.0])\nassert 2.0 * v1 == ChannelVector([2.0, 4.0, 6.0])\nassert v1 * 3 == ChannelVector([3.0, 6.0, 9.0])\nassert math.isclose(v1 @ v2, 32.0, rel_tol=1e-9)\nassert math.isclose(v1([0.5, 0.5, 1.0]), 4.5, rel_tol=1e-9)\nassert math.isclose(v1(v2), 32.0, rel_tol=1e-9)",
+          "hint_on_fail": "Implemente __add__, __sub__, __mul__, __rmul__, __matmul__ e __call__."
+        },
+        {
+          "id": "pub-02",
+          "name": "Sequência, fatiamento, iteração e norma L2",
+          "test_code": "import math\nv = ChannelVector([3.0, 4.0, 0.0])\nassert len(v) == 3\nassert v[0] == 3.0 and v[-1] == 0.0\nsub = v[:2]\nassert isinstance(sub, ChannelVector) and list(sub) == [3.0, 4.0]\nassert math.isclose(sub.l2_norm(), 5.0, rel_tol=1e-9)",
+          "hint_on_fail": "Quando index for slice em __getitem__, devolva ChannelVector(self._values[index])."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "NotImplemented para tipos incompatíveis e ValueError para dimensões distintas",
+          "test_code": "v = ChannelVector([1.0, 2.0])\nassert v.__add__([1.0, 2.0]) is NotImplemented\nassert v.__mul__(True) is NotImplemented\nfor op in (lambda: v + [1.0, 2.0], lambda: v - 'x', lambda: v @ [1.0, 2.0], lambda: True * v):\n    try:\n        op()\n        assert False\n    except TypeError:\n        pass\nw = ChannelVector([1.0, 2.0, 3.0])\nfor op in (lambda: v + w, lambda: v - w, lambda: v @ w, lambda: v([1.0])):\n    try:\n        op()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Operadores binários devem retornar NotImplemented (e nunca levantar TypeError manualmente) para tipos não suportados."
+        },
+        {
+          "id": "hid-02",
+          "name": "Hashabilidade, igualdade e rejeição de bool no construtor",
+          "test_code": "a = ChannelVector([1, 2])\nb = ChannelVector([1.0, 2.0])\nassert a == b and hash(a) == hash(b)\nassert len({a, b}) == 1\nassert (a == [1.0, 2.0]) is False\nfor bad in ([True, 1.0], ['1.0']):\n    try:\n        ChannelVector(bad)\n        assert False\n    except TypeError:\n        pass",
+          "hint_on_fail": "Use tupla interna de floats para __eq__ e __hash__, retornando NotImplemented em __eq__ para outros tipos."
+        },
+        {
+          "id": "hid-03",
+          "name": "Vetor vazio, slice vazio e valores não finitos",
+          "test_code": "for bad in ([], [1.0, float('nan')], [float('inf')]):\n    try:\n        ChannelVector(bad)\n        assert False\n    except ValueError:\n        pass\nv = ChannelVector([1.0, 2.0, 3.0])\ntry:\n    _ = v[2:2]\n    assert False\nexcept ValueError:\n    pass",
+          "hint_on_fail": "Um slice vazio passa [] para ChannelVector(...), disparando ValueError naturalmente."
+        }
+      ],
+      "evaluation_criteria": [
+        "Aderência rigorosa ao protocolo de dunder methods do Python (incluindo retorno de `NotImplemented`).",
+        "Consistência entre `__eq__` e `__hash__` sobre armazenamento imutável.",
+        "Estabilidade numérica da norma L2 com `math.hypot`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Converta o iterável no `__init__` para uma `tuple[float, ...]`, validando tipo (`TypeError` para `bool` ou não numérico) e finitude/não-vazio (`ValueError`)."
+        },
+        {
+          "level": 2,
+          "text": "Em `__mul__(self, scalar)`: cheque `if isinstance(scalar, bool) or not isinstance(scalar, (int, float)): return NotImplemented`; valide `math.isfinite(scalar)` e retorne `ChannelVector(x * scalar for x in self._values)`."
+        },
+        {
+          "level": 3,
+          "text": "Faça `__rmul__ = __mul__` (ou chame `return self.__mul__(scalar)`). Em `__getitem__`, se `isinstance(index, slice)` retorne `ChannelVector(self._values[index])`."
+        }
+      ],
+      "reference_solution": "\"\"\"Modelo de dados Python e sobrecarga semântica para vetores de canal RF.\"\"\"\n\nfrom collections.abc import Iterable, Iterator, Sequence\nimport math\n\n\nclass ChannelVector:\n    \"\"\"Vetor imutável de ganhos de subportadora com operadores algébricos e de sequência.\"\"\"\n\n    __slots__ = (\"_values\",)\n\n    def __init__(self, values: Iterable[float]) -> None:\n        cleaned: list[float] = []\n        for item in values:\n            if isinstance(item, bool) or not isinstance(item, (int, float)):\n                raise TypeError(f\"Elemento deve ser int ou float, recebido {type(item).__name__}.\")\n            num = float(item)\n            if not math.isfinite(num):\n                raise ValueError(\"ChannelVector não aceita NaN ou Inf.\")\n            cleaned.append(num)\n        if not cleaned:\n            raise ValueError(\"ChannelVector não pode ser vazio.\")\n        self._values: tuple[float, ...] = tuple(cleaned)\n\n    def __len__(self) -> int:\n        return len(self._values)\n\n    def __iter__(self) -> Iterator[float]:\n        return iter(self._values)\n\n    def __getitem__(self, index: int | slice) -> \"float | ChannelVector\":\n        if isinstance(index, slice):\n            return ChannelVector(self._values[index])\n        return self._values[index]\n\n    def _check_same_dim(self, other: \"ChannelVector\") -> None:\n        if len(self._values) != len(other._values):\n            raise ValueError(\n                f\"Dimensões incompatíveis: {len(self._values)} vs {len(other._values)}.\"\n            )\n\n    def __add__(self, other: object) -> \"ChannelVector\":\n        if not isinstance(other, ChannelVector):\n            return NotImplemented\n        self._check_same_dim(other)\n        return ChannelVector(a + b for a, b in zip(self._values, other._values))\n\n    def __sub__(self, other: object) -> \"ChannelVector\":\n        if not isinstance(other, ChannelVector):\n            return NotImplemented\n        self._check_same_dim(other)\n        return ChannelVector(a - b for a, b in zip(self._values, other._values))\n\n    def __mul__(self, scalar: object) -> \"ChannelVector\":\n        if isinstance(scalar, bool) or not isinstance(scalar, (int, float)):\n            return NotImplemented\n        s = float(scalar)\n        if not math.isfinite(s):\n            raise ValueError(\"Escalar multiplicador deve ser finito.\")\n        return ChannelVector(x * s for x in self._values)\n\n    def __rmul__(self, scalar: object) -> \"ChannelVector\":\n        return self.__mul__(scalar)\n\n    def __matmul__(self, other: object) -> float:\n        if not isinstance(other, ChannelVector):\n            return NotImplemented\n        self._check_same_dim(other)\n        return sum(a * b for a, b in zip(self._values, other._values))\n\n    def __call__(self, weights: \"Sequence[float] | ChannelVector\") -> float:\n        weight_vec = weights if isinstance(weights, ChannelVector) else ChannelVector(weights)\n        return self.__matmul__(weight_vec)\n\n    def __eq__(self, other: object) -> bool:\n        if not isinstance(other, ChannelVector):\n            return NotImplemented\n        return self._values == other._values\n\n    def __hash__(self) -> int:\n        return hash(self._values)\n\n    def l2_norm(self) -> float:\n        return math.hypot(*self._values)\n\n    def __repr__(self) -> str:\n        return f\"ChannelVector({list(self._values)!r})\"\n",
+      "solution_explanation": "Armazenar `tuple[float, ...]` com `__slots__` assegura imutabilidade real e hashing seguro. Retornar `NotImplemented` permite ao Python tentar reflexão de operadores e emitir `TypeError` padrão.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m02-ex08",
+      "module_id": "mod-02-oop",
+      "order": 8,
+      "title": "Registry e Factory Pattern para Políticas de xApps Open RAN",
+      "statement": "Uma plataforma Near-RT RIC instancia dinamicamente políticas de controle de xApps a partir do nome declarado em arquivos de configuração A1.\n\nImplemente os padrões **Registry + Factory**:\n1. `class XAppPolicy(ABC)`: método abstrato `decide(self, kpm: Mapping[str, float]) -> dict[str, Any]`.\n2. `class PolicyRegistry` (com estado isolado por instância):\n   - `register(self, name: str, *, overwrite: bool = False)`: decorador de classe que valida `name` não vazio (`ValueError`), garante `issubclass(cls, XAppPolicy)` (`TypeError`), impede sobrescrita acidental (`ValueError` salvo `overwrite=True`) e retorna a própria classe.\n   - `create(self, name: str, **params: Any) -> XAppPolicy`: busca `name` (`KeyError` se ausente) e instancia com `**params`.\n   - `available_policies(self) -> list[str]`: retorna lista ordenada de nomes registrados.\n3. Políticas concretas:\n   - `ThresholdPrbPolicy(target_ratio: float = 0.8, step_prbs: int = 5)`: valida `0 < target_ratio <= 1.0` e `step_prbs >= 1`; `decide` avalia `kpm[\"prb_ratio\"]`: se `> target_ratio` retorna `{\"action\": \"scale_up\", \"delta_prbs\": step_prbs}`; se `< target_ratio * 0.5` retorna `{\"action\": \"scale_down\", \"delta_prbs\": -step_prbs}`; senão `{\"action\": \"hold\", \"delta_prbs\": 0}`.\n   - `LatencyGuardPolicy(max_latency_ms: float = 10.0)`: valida `max_latency_ms > 0`; `decide` avalia `kpm[\"latency_ms\"]`: se `> max_latency_ms` retorna `{\"action\": \"prioritize_urllc\", \"preempt\": True}`; senão `{\"action\": \"normal\", \"preempt\": False}`.\n4. `build_default_registry() -> PolicyRegistry`: retorna um novo `PolicyRegistry` com `\"threshold_prb\"` e `\"latency_guard\"` registrados.",
+      "context": "O padrão Registry + Factory elimina cadeias rígidas `if/elif` na criação de políticas e permite que novos xApps sejam plugados declarativamente via decorador `@registry.register(...)`.",
+      "difficulty": "hard",
+      "xp": 50,
+      "concepts": [
+        "design_patterns_scientific",
+        "protocols_abc",
+        "classes_encapsulation"
+      ],
+      "requirements": [
+        "Cada `PolicyRegistry()` deve manter seu próprio catálogo isolado (sem estado global compartilhado).",
+        "Decorador `register` deve retornar a classe original inalterada para preservar herança e instanciação direta.",
+        "Validar subclasse de `XAppPolicy` (`TypeError`), nomes duplicados (`ValueError`) e política desconhecida em `create` (`KeyError`)."
+      ],
+      "starter_code": "\"\"\"Registry e Factory Pattern para instanciação dinâmica de políticas xApp.\"\"\"\n\nfrom abc import ABC, abstractmethod\nfrom collections.abc import Callable, Mapping\nimport math\nfrom typing import Any, TypeVar\n\nP = TypeVar(\"P\", bound=\"XAppPolicy\")\n\n\nclass XAppPolicy(ABC):\n    \"\"\"Interface base para políticas de controle em Near-RT RIC.\"\"\"\n\n    @abstractmethod\n    def decide(self, kpm: Mapping[str, float]) -> dict[str, Any]:\n        \"\"\"Emite decisão de controle a partir do vetor KPM observado.\"\"\"\n\n\nclass PolicyRegistry:\n    \"\"\"Catálogo e fábrica isolada de políticas xApp.\"\"\"\n\n    def __init__(self) -> None:\n        raise NotImplementedError(\"Implemente PolicyRegistry.__init__\")\n\n    def register(\n        self,\n        name: str,\n        *,\n        overwrite: bool = False,\n    ) -> Callable[[type[P]], type[P]]:\n        raise NotImplementedError(\"Implemente PolicyRegistry.register\")\n\n    def create(self, name: str, **params: Any) -> XAppPolicy:\n        raise NotImplementedError(\"Implemente PolicyRegistry.create\")\n\n    def available_policies(self) -> list[str]:\n        raise NotImplementedError(\"Implemente PolicyRegistry.available_policies\")\n\n\nclass ThresholdPrbPolicy(XAppPolicy):\n    \"\"\"Ajusta alocação de PRBs com histerese simples em torno de target_ratio.\"\"\"\n\n    def __init__(self, target_ratio: float = 0.8, step_prbs: int = 5) -> None:\n        raise NotImplementedError(\"Implemente ThresholdPrbPolicy.__init__\")\n\n    def decide(self, kpm: Mapping[str, float]) -> dict[str, Any]:\n        raise NotImplementedError(\"Implemente ThresholdPrbPolicy.decide\")\n\n\nclass LatencyGuardPolicy(XAppPolicy):\n    \"\"\"Ativa preempção URLLC quando latency_ms excede max_latency_ms.\"\"\"\n\n    def __init__(self, max_latency_ms: float = 10.0) -> None:\n        raise NotImplementedError(\"Implemente LatencyGuardPolicy.__init__\")\n\n    def decide(self, kpm: Mapping[str, float]) -> dict[str, Any]:\n        raise NotImplementedError(\"Implemente LatencyGuardPolicy.decide\")\n\n\ndef build_default_registry() -> PolicyRegistry:\n    \"\"\"Cria um PolicyRegistry preenchido com as políticas padrão.\"\"\"\n    raise NotImplementedError(\"Implemente build_default_registry\")\n",
+      "examples": [
+        {
+          "input": "reg = build_default_registry(); p = reg.create('threshold_prb', target_ratio=0.7, step_prbs=4); p.decide({'prb_ratio': 0.85})",
+          "output": "{'action': 'scale_up', 'delta_prbs': 4}",
+          "explanation": "0.85 > 0.7 dispara ação scale_up com delta +4."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "build_default_registry e execução de políticas padrão",
+          "test_code": "reg = build_default_registry()\nassert reg.available_policies() == ['latency_guard', 'threshold_prb']\np1 = reg.create('threshold_prb', target_ratio=0.8, step_prbs=5)\nassert p1.decide({'prb_ratio': 0.9}) == {'action': 'scale_up', 'delta_prbs': 5}\nassert p1.decide({'prb_ratio': 0.5}) == {'action': 'hold', 'delta_prbs': 0}\nassert p1.decide({'prb_ratio': 0.2}) == {'action': 'scale_down', 'delta_prbs': -5}\np2 = reg.create('latency_guard', max_latency_ms=5.0)\nassert p2.decide({'latency_ms': 6.0}) == {'action': 'prioritize_urllc', 'preempt': True}\nassert p2.decide({'latency_ms': 5.0}) == {'action': 'normal', 'preempt': False}",
+          "hint_on_fail": "Verifique nomes 'latency_guard'/'threshold_prb' e limiares estritos (> target_ratio e < 0.5*target_ratio)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Registro de xApp customizado via decorador",
+          "test_code": "reg = PolicyRegistry()\n@reg.register('echo_policy')\nclass EchoPolicy(XAppPolicy):\n    def __init__(self, factor: int = 2) -> None:\n        self.factor = factor\n    def decide(self, kpm):\n        return {'scaled': kpm['x'] * self.factor}\ninst = reg.create('echo_policy', factor=3)\nassert isinstance(inst, EchoPolicy)\nassert inst.decide({'x': 4}) == {'scaled': 12}",
+          "hint_on_fail": "O decorador @reg.register(...) deve retornar a classe cls sem substituí-la."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Proteção contra duplicidade, overwrite e classe não-XAppPolicy",
+          "test_code": "reg = PolicyRegistry()\nclass Bad:\n    pass\ntry:\n    reg.register('bad')(Bad)\n    assert False\nexcept TypeError:\n    pass\nreg.register('p')(ThresholdPrbPolicy)\ntry:\n    reg.register('p')(LatencyGuardPolicy)\n    assert False\nexcept ValueError:\n    pass\nreg.register('p', overwrite=True)(LatencyGuardPolicy)\nassert isinstance(reg.create('p'), LatencyGuardPolicy)",
+          "hint_on_fail": "Verifique isinstance(cls, type) and issubclass(cls, XAppPolicy)."
+        },
+        {
+          "id": "hid-02",
+          "name": "KeyError para política ausente e validação de parâmetros",
+          "test_code": "reg = build_default_registry()\ntry:\n    reg.create('desconhecida')\n    assert False\nexcept KeyError:\n    pass\nfor fn in [\n    lambda: reg.create('threshold_prb', target_ratio=1.2),\n    lambda: reg.create('threshold_prb', target_ratio=0.0),\n    lambda: reg.create('threshold_prb', step_prbs=0),\n    lambda: reg.create('latency_guard', max_latency_ms=0.0),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Cheque limites 0 < target_ratio <= 1.0, step_prbs >= 1 e max_latency_ms > 0."
+        },
+        {
+          "id": "hid-03",
+          "name": "Isolamento entre múltiplas instâncias de PolicyRegistry",
+          "test_code": "r1 = PolicyRegistry()\nr2 = PolicyRegistry()\nr1.register('only_r1')(ThresholdPrbPolicy)\nassert r1.available_policies() == ['only_r1']\nassert r2.available_policies() == []",
+          "hint_on_fail": "Inicialize self._policies = {} dentro de __init__, nunca como atributo mutável de classe."
+        }
+      ],
+      "evaluation_criteria": [
+        "Separação limpa entre registro por instância e criação dinâmica via Factory.",
+        "Preservação da classe decorada e verificação estrita de subclasse.",
+        "Isolamento entre instâncias de registro."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Guarde `self._creators: dict[str, type[XAppPolicy]] = {}` dentro de `PolicyRegistry.__init__`."
+        },
+        {
+          "level": 2,
+          "text": "Em `register`, retorne uma função `decorator(cls)` que valida `isinstance(cls, type) and issubclass(cls, XAppPolicy)` antes de gravar `self._creators[key] = cls`."
+        },
+        {
+          "level": 3,
+          "text": "Em `build_default_registry`, crie `registry = PolicyRegistry()`, chame `registry.register('threshold_prb')(ThresholdPrbPolicy)` e `registry.register('latency_guard')(LatencyGuardPolicy)` e retorne `registry`."
+        }
+      ],
+      "reference_solution": "\"\"\"Registry e Factory Pattern para instanciação dinâmica de políticas xApp.\"\"\"\n\nfrom abc import ABC, abstractmethod\nfrom collections.abc import Callable, Mapping\nimport math\nfrom typing import Any, TypeVar\n\nP = TypeVar(\"P\", bound=\"XAppPolicy\")\n\n\nclass XAppPolicy(ABC):\n    \"\"\"Interface base para políticas de controle em Near-RT RIC.\"\"\"\n\n    @abstractmethod\n    def decide(self, kpm: Mapping[str, float]) -> dict[str, Any]:\n        \"\"\"Emite decisão de controle a partir do vetor KPM observado.\"\"\"\n\n\nclass PolicyRegistry:\n    \"\"\"Catálogo e fábrica isolada de políticas xApp.\"\"\"\n\n    def __init__(self) -> None:\n        self._creators: dict[str, type[XAppPolicy]] = {}\n\n    def register(\n        self,\n        name: str,\n        *,\n        overwrite: bool = False,\n    ) -> Callable[[type[P]], type[P]]:\n        if not isinstance(name, str) or not name.strip():\n            raise ValueError(\"Nome da política deve ser string não vazia.\")\n        key = name.strip()\n\n        def decorator(cls: type[P]) -> type[P]:\n            if not isinstance(cls, type) or not issubclass(cls, XAppPolicy):\n                raise TypeError(\"Apenas subclasses de XAppPolicy podem ser registradas.\")\n            if key in self._creators and not overwrite:\n                raise ValueError(f\"Política {key!r} já registrada.\")\n            self._creators[key] = cls\n            return cls\n\n        return decorator\n\n    def create(self, name: str, **params: Any) -> XAppPolicy:\n        if name not in self._creators:\n            raise KeyError(f\"Política desconhecida: {name!r}.\")\n        cls = self._creators[name]\n        return cls(**params)\n\n    def available_policies(self) -> list[str]:\n        return sorted(self._creators.keys())\n\n\nclass ThresholdPrbPolicy(XAppPolicy):\n    \"\"\"Ajusta alocação de PRBs com histerese simples em torno de target_ratio.\"\"\"\n\n    def __init__(self, target_ratio: float = 0.8, step_prbs: int = 5) -> None:\n        if (\n            isinstance(target_ratio, bool)\n            or not isinstance(target_ratio, (int, float))\n            or not math.isfinite(float(target_ratio))\n            or not (0.0 < float(target_ratio) <= 1.0)\n        ):\n            raise ValueError(\"target_ratio deve estar em (0.0, 1.0].\")\n        if isinstance(step_prbs, bool) or not isinstance(step_prbs, int) or step_prbs < 1:\n            raise ValueError(\"step_prbs deve ser int >= 1.\")\n        self.target_ratio = float(target_ratio)\n        self.step_prbs = step_prbs\n\n    def decide(self, kpm: Mapping[str, float]) -> dict[str, Any]:\n        ratio = float(kpm[\"prb_ratio\"])\n        if ratio > self.target_ratio:\n            return {\"action\": \"scale_up\", \"delta_prbs\": self.step_prbs}\n        if ratio < self.target_ratio * 0.5:\n            return {\"action\": \"scale_down\", \"delta_prbs\": -self.step_prbs}\n        return {\"action\": \"hold\", \"delta_prbs\": 0}\n\n\nclass LatencyGuardPolicy(XAppPolicy):\n    \"\"\"Ativa preempção URLLC quando latency_ms excede max_latency_ms.\"\"\"\n\n    def __init__(self, max_latency_ms: float = 10.0) -> None:\n        if (\n            isinstance(max_latency_ms, bool)\n            or not isinstance(max_latency_ms, (int, float))\n            or not math.isfinite(float(max_latency_ms))\n            or float(max_latency_ms) <= 0.0\n        ):\n            raise ValueError(\"max_latency_ms deve ser finito e > 0.\")\n        self.max_latency_ms = float(max_latency_ms)\n\n    def decide(self, kpm: Mapping[str, float]) -> dict[str, Any]:\n        latency = float(kpm[\"latency_ms\"])\n        if latency > self.max_latency_ms:\n            return {\"action\": \"prioritize_urllc\", \"preempt\": True}\n        return {\"action\": \"normal\", \"preempt\": False}\n\n\ndef build_default_registry() -> PolicyRegistry:\n    \"\"\"Cria um PolicyRegistry preenchido com as políticas padrão.\"\"\"\n    registry = PolicyRegistry()\n    registry.register(\"threshold_prb\")(ThresholdPrbPolicy)\n    registry.register(\"latency_guard\")(LatencyGuardPolicy)\n    return registry\n",
+      "solution_explanation": "`PolicyRegistry` valida a hierarquia `XAppPolicy` no momento do registro via decorador parametrizado e mantém mapeamento isolado por instância, habilitando criação dinâmica segura de políticas via `create()`.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m02-ex09",
+      "module_id": "mod-02-oop",
+      "order": 9,
+      "title": "Barramento Observer/PubSub Desacoplado com Isolamento de Falhas",
+      "statement": "Quando coletores de rede disparam alarmes de latência ou BLER, múltiplos módulos observadores (agregadores, mitigadores e loggers) reagem de forma desacoplada. Um listener defeituoso **nunca** deve impedir os demais ouvintes de receberem o evento.\n\nImplemente:\n1. `@dataclass(frozen=True, slots=True) class NetworkEvent`:\n   - `event_type: str` (não vazio), `cell_id: str` (não vazio), `severity: Literal[\"info\", \"warning\", \"critical\"]`, `metrics: tuple[tuple[str, float], ...] = ()` (validando chaves não vazias e floats finitos).\n   - `@classmethod from_mapping(cls, event_type: str, cell_id: str, severity: str, metrics: Mapping[str, float]) -> NetworkEvent`: constrói com `metrics` ordenado como tupla imutável; propriedade `metrics_dict -> dict[str, float]`.\n2. `class EventBus`:\n   - `subscribe(self, event_type: str, handler: Callable[[NetworkEvent], None], *, priority: int = 0) -> str`: suporta tipo específico ou curinga `\"*\"`; retorna ID único da inscrição.\n   - `unsubscribe(self, subscription_id: str) -> bool`: remove inscrição retornando `True`/`False`.\n   - `publish(self, event: NetworkEvent) -> dict[str, Any]`: executa inscritos correspondentes (exato + `\"*\"`) ordenados por `(-priority, order_of_registration)` com **isolamento de exceções**, retornando `{\"dispatched\": int, \"failed\": int, \"errors\": [{\"subscription_id\", \"error_type\", \"message\"}]}`.\n   - `__len__(self) -> int`: número total de inscrições ativas.\n3. `class AlarmAggregator`: método `handle(self, event: NetworkEvent) -> None` que contabiliza eventos por `(cell_id, severity)` em `self.counts` e armazena eventos `\"critical\"` em `self.critical_events`.",
+      "context": "O padrão Observer/EventBus com ordenação por prioridade e isolamento de falhas forma a espinha dorsal de simuladores orientados a eventos e arquiteturas reativas de telemetria.",
+      "difficulty": "advanced",
+      "xp": 75,
+      "concepts": [
+        "design_patterns_scientific",
+        "dataclasses_immutability",
+        "dunder_methods"
+      ],
+      "requirements": [
+        "`NetworkEvent` deve ser imutável e hashável (incluindo `metrics`).",
+        "`publish` deve lançar `TypeError` se `event` não for `NetworkEvent`.",
+        "Se um handler levantar `Exception`, `publish` captura, registra em `errors` e continua executando os demais handlers na ordem.",
+        "Inscrições devem aceitar `priority` inteiro (não-bool) com desempate FIFO pela ordem de inscrição."
+      ],
+      "starter_code": "\"\"\"Barramento Observer/PubSub desacoplado para eventos e alarmes de rede 5G.\"\"\"\n\nfrom collections import Counter\nfrom collections.abc import Callable, Mapping\nfrom dataclasses import dataclass\nimport math\nfrom typing import Any, Literal\n\n\n@dataclass(frozen=True, slots=True)\nclass NetworkEvent:\n    \"\"\"Evento de telemetria/alarme imutável e hashável.\"\"\"\n\n    event_type: str\n    cell_id: str\n    severity: Literal[\"info\", \"warning\", \"critical\"]\n    metrics: tuple[tuple[str, float], ...] = ()\n\n    def __post_init__(self) -> None:\n        raise NotImplementedError(\"Implemente NetworkEvent.__post_init__\")\n\n    @classmethod\n    def from_mapping(\n        cls,\n        event_type: str,\n        cell_id: str,\n        severity: Literal[\"info\", \"warning\", \"critical\"],\n        metrics: Mapping[str, float],\n    ) -> \"NetworkEvent\":\n        raise NotImplementedError(\"Implemente NetworkEvent.from_mapping\")\n\n    @property\n    def metrics_dict(self) -> dict[str, float]:\n        raise NotImplementedError(\"Implemente NetworkEvent.metrics_dict\")\n\n\nclass EventBus:\n    \"\"\"Barramento Pub/Sub com curinga '*', prioridades e isolamento de exceções.\"\"\"\n\n    def __init__(self) -> None:\n        raise NotImplementedError(\"Implemente EventBus.__init__\")\n\n    def subscribe(\n        self,\n        event_type: str,\n        handler: Callable[[NetworkEvent], None],\n        *,\n        priority: int = 0,\n    ) -> str:\n        raise NotImplementedError(\"Implemente EventBus.subscribe\")\n\n    def unsubscribe(self, subscription_id: str) -> bool:\n        raise NotImplementedError(\"Implemente EventBus.unsubscribe\")\n\n    def publish(self, event: NetworkEvent) -> dict[str, Any]:\n        raise NotImplementedError(\"Implemente EventBus.publish\")\n\n    def __len__(self) -> int:\n        raise NotImplementedError\n\n\nclass AlarmAggregator:\n    \"\"\"Observador que contabiliza alarmes por (cell_id, severity) e guarda críticos.\"\"\"\n\n    def __init__(self) -> None:\n        raise NotImplementedError(\"Implemente AlarmAggregator.__init__\")\n\n    def handle(self, event: NetworkEvent) -> None:\n        raise NotImplementedError(\"Implemente AlarmAggregator.handle\")\n",
+      "examples": [
+        {
+          "input": "ev = NetworkEvent.from_mapping('bler_spike', 'c1', 'critical', {'bler': 0.2}); bus.publish(ev)",
+          "output": "{'dispatched': 1, 'failed': 0, 'errors': []}",
+          "explanation": "Despacha o evento para o observador inscrito sem erros."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Subscrição específica/curinga e AlarmAggregator",
+          "test_code": "bus = EventBus()\nagg = AlarmAggregator()\nseen = []\nbus.subscribe('latency_spike', agg.handle)\nbus.subscribe('*', lambda e: seen.append(e.event_type))\nev1 = NetworkEvent.from_mapping('latency_spike', 'c1', 'critical', {'latency_ms': 25.0})\nev2 = NetworkEvent.from_mapping('link_ok', 'c2', 'info', {})\nr1 = bus.publish(ev1)\nr2 = bus.publish(ev2)\nassert r1 == {'dispatched': 2, 'failed': 0, 'errors': []}\nassert r2 == {'dispatched': 1, 'failed': 0, 'errors': []}\nassert seen == ['latency_spike', 'link_ok']\nassert agg.counts[('c1', 'critical')] == 1\nassert agg.critical_events == [ev1]",
+          "hint_on_fail": "publish deve selecionar inscritos cujo event_type == event.event_type ou '*'."
+        },
+        {
+          "id": "pub-02",
+          "name": "Ordenação por prioridade/FIFO e unsubscribe",
+          "test_code": "bus = EventBus()\norder = []\ns_low = bus.subscribe('a', lambda e: order.append('low'), priority=1)\ns_hi1 = bus.subscribe('a', lambda e: order.append('hi1'), priority=10)\ns_hi2 = bus.subscribe('a', lambda e: order.append('hi2'), priority=10)\nassert len(bus) == 3\nev = NetworkEvent('a', 'c1', 'warning')\nbus.publish(ev)\nassert order == ['hi1', 'hi2', 'low']\nassert bus.unsubscribe(s_hi1) is True\nassert len(bus) == 2\norder.clear()\nbus.publish(ev)\nassert order == ['hi2', 'low']",
+          "hint_on_fail": "Ordene os inscritos compatíveis por (-priority, seq) antes de invocar."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Isolamento de falhas quando handler lança exceção",
+          "test_code": "bus = EventBus()\ncalled = []\ndef broken(e):\n    raise RuntimeError('falha simulada')\ns_bad = bus.subscribe('x', broken, priority=10)\nbus.subscribe('x', lambda e: called.append('ok'), priority=1)\nres = bus.publish(NetworkEvent('x', 'c1', 'warning'))\nassert called == ['ok']\nassert res['dispatched'] == 1 and res['failed'] == 1\nassert res['errors'] == [{'subscription_id': s_bad, 'error_type': 'RuntimeError', 'message': 'falha simulada'}]",
+          "hint_on_fail": "Envolva cada chamada handler(event) em try/except Exception."
+        },
+        {
+          "id": "hid-02",
+          "name": "Imutabilidade, hashabilidade e validação de NetworkEvent",
+          "test_code": "e1 = NetworkEvent.from_mapping('e', 'c1', 'info', {'b': 2, 'a': 1})\ne2 = NetworkEvent.from_mapping('e', 'c1', 'info', {'a': 1.0, 'b': 2.0})\nassert e1 == e2 and hash(e1) == hash(e2)\nassert e1.metrics_dict == {'a': 1.0, 'b': 2.0}\nfor fn in [\n    lambda: NetworkEvent('', 'c1', 'info'),\n    lambda: NetworkEvent('e', 'c1', 'fatal'),\n    lambda: NetworkEvent.from_mapping('e', 'c1', 'info', {'x': float('nan')}),\n    lambda: NetworkEvent.from_mapping('e', 'c1', 'info', {'x': True}),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Em from_mapping, ordene as chaves para garantir igualdade e hash determinísticos."
+        },
+        {
+          "id": "hid-03",
+          "name": "Contratos de unsubscribe desconhecido e tipos no EventBus",
+          "test_code": "bus = EventBus()\nassert bus.unsubscribe('inexistente') is False\nfor bad in (lambda: bus.subscribe('x', 'not_callable'), lambda: bus.publish('not_event')):\n    try:\n        bad()\n        assert False\n    except TypeError:\n        pass\ntry:\n    bus.subscribe('x', lambda e: None, priority=True)\n    assert False\nexcept ValueError:\n    pass",
+          "hint_on_fail": "Cheque callable(handler) e isinstance(event, NetworkEvent) lançando TypeError."
+        }
+      ],
+      "evaluation_criteria": [
+        "Desacoplamento total entre produtores (`publish`) e consumidores (`subscribe`).",
+        "Execução determinística por prioridade e isolamento completo de exceções de ouvintes.",
+        "Modelagem imutável e hashável de eventos com conversão segura de mapeamentos."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Armazene cada inscrição com um contador monotônico `_seq` para que `(-priority, seq)` garanta ordem determinística de desempate FIFO."
+        },
+        {
+          "level": 2,
+          "text": "Em `NetworkEvent.from_mapping`, gere `tuple(sorted((k, float(v)) for k, v in metrics.items()))` após validar cada chave/valor."
+        },
+        {
+          "level": 3,
+          "text": "Itere sobre um snapshot da lista ordenada de inscritos correspondentes dentro de `publish`, capturando `Exception as exc` por inscrito."
+        }
+      ],
+      "reference_solution": "\"\"\"Barramento Observer/PubSub desacoplado para eventos e alarmes de rede 5G.\"\"\"\n\nfrom collections import Counter\nfrom collections.abc import Callable, Mapping\nfrom dataclasses import dataclass\nimport math\nfrom typing import Any, Literal\n\n_VALID_SEVERITIES = {\"info\", \"warning\", \"critical\"}\n\n\n@dataclass(frozen=True, slots=True)\nclass NetworkEvent:\n    \"\"\"Evento de telemetria/alarme imutável e hashável.\"\"\"\n\n    event_type: str\n    cell_id: str\n    severity: Literal[\"info\", \"warning\", \"critical\"]\n    metrics: tuple[tuple[str, float], ...] = ()\n\n    def __post_init__(self) -> None:\n        if not isinstance(self.event_type, str) or not self.event_type.strip():\n            raise ValueError(\"event_type deve ser string não vazia.\")\n        if not isinstance(self.cell_id, str) or not self.cell_id.strip():\n            raise ValueError(\"cell_id deve ser string não vazia.\")\n        if self.severity not in _VALID_SEVERITIES:\n            raise ValueError(f\"severity inválida: {self.severity!r}.\")\n        if not isinstance(self.metrics, tuple):\n            raise ValueError(\"metrics deve ser tupla de pares (chave, float).\")\n        normalized: list[tuple[str, float]] = []\n        for item in self.metrics:\n            if not isinstance(item, tuple) or len(item) != 2:\n                raise ValueError(\"Cada métrica deve ser tupla (str, float).\")\n            k, v = item\n            if not isinstance(k, str) or not k.strip():\n                raise ValueError(\"Nome de métrica deve ser string não vazia.\")\n            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):\n                raise ValueError(f\"Valor de métrica inválido para {k!r}.\")\n            normalized.append((k, float(v)))\n        object.__setattr__(self, \"metrics\", tuple(normalized))\n\n    @classmethod\n    def from_mapping(\n        cls,\n        event_type: str,\n        cell_id: str,\n        severity: Literal[\"info\", \"warning\", \"critical\"],\n        metrics: Mapping[str, float],\n    ) -> \"NetworkEvent\":\n        if not isinstance(metrics, Mapping):\n            raise ValueError(\"metrics deve ser um Mapping.\")\n        pairs: list[tuple[str, float]] = []\n        for k, v in sorted(metrics.items()):\n            if not isinstance(k, str) or not k.strip():\n                raise ValueError(\"Chave de métrica deve ser string não vazia.\")\n            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):\n                raise ValueError(f\"Valor inválido para métrica {k!r}.\")\n            pairs.append((k, float(v)))\n        return cls(\n            event_type=event_type,\n            cell_id=cell_id,\n            severity=severity,\n            metrics=tuple(pairs),\n        )\n\n    @property\n    def metrics_dict(self) -> dict[str, float]:\n        return dict(self.metrics)\n\n\nclass EventBus:\n    \"\"\"Barramento Pub/Sub com curinga '*', prioridades e isolamento de exceções.\"\"\"\n\n    def __init__(self) -> None:\n        self._seq = 0\n        self._subs: dict[str, tuple[str, int, int, Callable[[NetworkEvent], None]]] = {}\n\n    def subscribe(\n        self,\n        event_type: str,\n        handler: Callable[[NetworkEvent], None],\n        *,\n        priority: int = 0,\n    ) -> str:\n        if not isinstance(event_type, str) or not event_type.strip():\n            raise ValueError(\"event_type deve ser string não vazia ou '*'.\")\n        if not callable(handler):\n            raise TypeError(\"handler deve ser chamável.\")\n        if isinstance(priority, bool) or not isinstance(priority, int):\n            raise ValueError(\"priority deve ser int.\")\n\n        self._seq += 1\n        sub_id = f\"sub-{self._seq}\"\n        self._subs[sub_id] = (event_type.strip(), priority, self._seq, handler)\n        return sub_id\n\n    def unsubscribe(self, subscription_id: str) -> bool:\n        return self._subs.pop(subscription_id, None) is not None\n\n    def publish(self, event: NetworkEvent) -> dict[str, Any]:\n        if not isinstance(event, NetworkEvent):\n            raise TypeError(\"publish espera uma instância de NetworkEvent.\")\n\n        matching = [\n            (sub_id, prio, seq, handler)\n            for sub_id, (ev_type, prio, seq, handler) in self._subs.items()\n            if ev_type == event.event_type or ev_type == \"*\"\n        ]\n        matching.sort(key=lambda item: (-item[1], item[2]))\n\n        dispatched = 0\n        errors: list[dict[str, str]] = []\n        for sub_id, _, _, handler in matching:\n            try:\n                handler(event)\n                dispatched += 1\n            except Exception as exc:\n                errors.append(\n                    {\n                        \"subscription_id\": sub_id,\n                        \"error_type\": type(exc).__name__,\n                        \"message\": str(exc),\n                    }\n                )\n\n        return {\n            \"dispatched\": dispatched,\n            \"failed\": len(errors),\n            \"errors\": errors,\n        }\n\n    def __len__(self) -> int:\n        return len(self._subs)\n\n\nclass AlarmAggregator:\n    \"\"\"Observador que contabiliza alarmes por (cell_id, severity) e guarda críticos.\"\"\"\n\n    def __init__(self) -> None:\n        self.counts: Counter[tuple[str, str]] = Counter()\n        self.critical_events: list[NetworkEvent] = []\n\n    def handle(self, event: NetworkEvent) -> None:\n        self.counts[(event.cell_id, event.severity)] += 1\n        if event.severity == \"critical\":\n            self.critical_events.append(event)\n",
+      "solution_explanation": "`NetworkEvent` encapsula métricas em tupla ordenada de pares para permanecer imutável e hashável. `EventBus` ordena correspondências exatas e curingas por `(-priority, seq)` e protege o despacho com captura individual de exceções, isolando ouvintes defeituosos.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m02-ex10",
+      "module_id": "mod-02-oop",
+      "order": 10,
+      "title": "Máquina de Estados OO para Handover A3 entre gNodeBs (Histerese + TTT)",
+      "statement": "Trocar imediatamente de célula servidora sempre que uma célula vizinha supera o sinal RSRP da servidora causa o efeito *ping-pong*. Em redes 5G NR, o evento de medição **A3** combina margem de histerese $H_{\\text{dB}}$ e temporizador *Time-To-Trigger* (`ttt_steps`) em uma máquina de estados finitos (`\"CONNECTED\"` $\\leftrightarrow$ `\"HANDOVER_PENDING\"`).\n\nImplemente:\n1. `@dataclass(frozen=True, slots=True) class HandoverRecord`: `step: int`, `from_cell: str`, `to_cell: str`, `serving_rsrp_dbm: float`, `target_rsrp_dbm: float`.\n2. `class UeHandoverController`:\n   - `__init__(self, ue_id: str, serving_cell: str, hysteresis_db: float = 3.0, ttt_steps: int = 3)`: valida entradas (`hysteresis_db >= 0`, `ttt_steps >= 1` int não-bool, strings não vazias) e inicia em `state = \"CONNECTED\"`, `candidate_cell = None`, `ttt_counter = 0`, `step_count = 0`.\n   - Propriedade `history -> tuple[HandoverRecord, ...]`: histórico imutável de handovers concluídos.\n   - `step(self, measurements: Mapping[str, float]) -> str`:\n     - Valida que `serving_cell` está em `measurements` e que todos os valores RSRP são finitos em $[-150.0,\\; -20.0]$ dBm (`ValueError`).\n     - Incrementa `step_count += 1` e seleciona a melhor célula vizinha $c^* \\neq \\text{serving\\_cell}$ (maior RSRP, desempate por menor `cell_id`).\n     - Condição A3: existe $c^*$ com $\\text{RSRP}(c^*) \\ge \\text{RSRP}(\\text{serving}) + H_{\\text{dB}}$.\n     - Se A3 **não** vale: volta a `state = \"CONNECTED\"`, `candidate_cell = None`, `ttt_counter = 0`.\n     - Se A3 vale: se $c^* == \\text{candidate\\_cell}$, `ttt_counter += 1`; senão `candidate_cell = c*` e `ttt_counter = 1`. Se `ttt_counter >= ttt_steps`, efetiva handover (`serving_cell = c*`, grava `HandoverRecord`, reseta candidato/contador e retorna a `\"CONNECTED\"`); caso contrário, entra/permanece em `\"HANDOVER_PENDING\"`.\n     - Retorna o `serving_cell` atual ao final do passo.",
+      "context": "Máquinas de estado orientadas a objetos encapsulam transições temporais complexas de protocolos RRM 3GPP de maneira auditável, livre de estados inválidos e fácil de acoplar a simuladores ou xApps.",
+      "difficulty": "advanced",
+      "xp": 75,
+      "concepts": [
+        "classes_encapsulation",
+        "dataclasses_immutability",
+        "design_patterns_scientific"
+      ],
+      "requirements": [
+        "Propriedade `history` deve retornar tupla (ou cópia protegida) para impedir mutação externa da lista interna.",
+        "Quando `ttt_steps == 1` e A3 é satisfeita, o handover é concluído no próprio passo terminando em `\"CONNECTED\"`.",
+        "Troca da melhor célula candidata durante contagem de TTT reinicia `ttt_counter = 1` para o novo alvo.",
+        "Validar RSRP em `[-150.0, -20.0]` dBm e presença da célula servidora em `measurements` antes de avançar `step_count`."
+      ],
+      "starter_code": "\"\"\"Máquina de estados OO para controle de Handover 5G NR (evento A3 + TTT).\"\"\"\n\nfrom collections.abc import Mapping\nfrom dataclasses import dataclass\nimport math\n\n\n@dataclass(frozen=True, slots=True)\nclass HandoverRecord:\n    \"\"\"Registro imutável de um evento de handover executado.\"\"\"\n\n    step: int\n    from_cell: str\n    to_cell: str\n    serving_rsrp_dbm: float\n    target_rsrp_dbm: float\n\n\nclass UeHandoverController:\n    \"\"\"Controlador de mobilidade UE com histerese (dB) e Time-to-Trigger (passos).\"\"\"\n\n    def __init__(\n        self,\n        ue_id: str,\n        serving_cell: str,\n        hysteresis_db: float = 3.0,\n        ttt_steps: int = 3,\n    ) -> None:\n        raise NotImplementedError(\"Implemente UeHandoverController.__init__\")\n\n    @property\n    def history(self) -> tuple[HandoverRecord, ...]:\n        raise NotImplementedError(\"Implemente UeHandoverController.history\")\n\n    def step(self, measurements: Mapping[str, float]) -> str:\n        \"\"\"Processa um intervalo de medição RSRP e retorna o serving_cell atual.\"\"\"\n        raise NotImplementedError(\"Implemente UeHandoverController.step\")\n",
+      "examples": [
+        {
+          "input": "ctrl = UeHandoverController('ue-1', 'c1', hysteresis_db=3.0, ttt_steps=2); ctrl.step({'c1': -90, 'c2': -86}); ctrl.step({'c1': -90, 'c2': -86})",
+          "output": "Passo 1: 'c1' (HANDOVER_PENDING); Passo 2: 'c2' (CONNECTED)",
+          "explanation": "Diferença de +4 dB >= 3 dB sustentada por 2 passos dispara o handover de c1 para c2."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Prevenção de ping-pong em pico transitório abaixo do TTT",
+          "test_code": "ctrl = UeHandoverController('ue-1', 'cell-A', hysteresis_db=3.0, ttt_steps=3)\nassert ctrl.step({'cell-A': -90.0, 'cell-B': -85.0}) == 'cell-A'\nassert ctrl.state == 'HANDOVER_PENDING' and ctrl.ttt_counter == 1\nassert ctrl.step({'cell-A': -90.0, 'cell-B': -86.0}) == 'cell-A'\nassert ctrl.ttt_counter == 2\nassert ctrl.step({'cell-A': -88.0, 'cell-B': -87.0}) == 'cell-A'\nassert ctrl.state == 'CONNECTED' and ctrl.ttt_counter == 0 and ctrl.candidate_cell is None\nassert ctrl.history == ()",
+          "hint_on_fail": "Se a condição A3 deixar de valer antes de ttt_counter == ttt_steps, volte para CONNECTED e zere candidato/contador."
+        },
+        {
+          "id": "pub-02",
+          "name": "Execução completa do Handover A3 após ttt_steps",
+          "test_code": "ctrl = UeHandoverController('ue-2', 'cell-A', hysteresis_db=3.0, ttt_steps=2)\nassert ctrl.step({'cell-A': -95.0, 'cell-B': -91.0}) == 'cell-A'\nassert ctrl.state == 'HANDOVER_PENDING'\nassert ctrl.step({'cell-A': -96.0, 'cell-B': -91.0}) == 'cell-B'\nassert ctrl.serving_cell == 'cell-B'\nassert ctrl.state == 'CONNECTED' and ctrl.ttt_counter == 0\nassert len(ctrl.history) == 1\nassert ctrl.history[0] == HandoverRecord(2, 'cell-A', 'cell-B', -96.0, -91.0)",
+          "hint_on_fail": "Ao atingir ttt_steps, grave HandoverRecord, atualize serving_cell e retorne para CONNECTED."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Fronteira exata da histerese e ttt_steps=1",
+          "test_code": "ctrl = UeHandoverController('ue-3', 'A', hysteresis_db=3.0, ttt_steps=1)\nassert ctrl.step({'A': -90.0, 'B': -87.01}) == 'A'\nassert ctrl.step({'A': -90.0, 'B': -87.0}) == 'B'\nassert ctrl.state == 'CONNECTED' and len(ctrl.history) == 1",
+          "hint_on_fail": "A condição A3 usa comparação >= (rsrp_target >= rsrp_serving + hysteresis_db)."
+        },
+        {
+          "id": "hid-02",
+          "name": "Troca de célula candidata no meio da janela TTT",
+          "test_code": "ctrl = UeHandoverController('ue-4', 'A', hysteresis_db=2.0, ttt_steps=3)\nctrl.step({'A': -95.0, 'B': -90.0, 'C': -92.0})  # cand=B, cnt=1\nassert ctrl.candidate_cell == 'B' and ctrl.ttt_counter == 1\nctrl.step({'A': -95.0, 'B': -91.0, 'C': -88.0})  # cand muda para C, cnt=1\nassert ctrl.candidate_cell == 'C' and ctrl.ttt_counter == 1\nctrl.step({'A': -95.0, 'C': -88.0})  # cnt=2\nassert ctrl.serving_cell == 'A'\nassert ctrl.step({'A': -95.0, 'C': -88.0}) == 'C'  # cnt=3 -> HO!",
+          "hint_on_fail": "Quando melhor vizinha muda para outro cell_id, reinicie ttt_counter = 1 para a nova candidata."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de medições, faixa RSRP e imutabilidade de history",
+          "test_code": "ctrl = UeHandoverController('ue-5', 'A')\nfor bad_meas in [{'B': -80.0}, {'A': -151.0}, {'A': -19.0}, {'A': float('nan')}]:\n    try:\n        ctrl.step(bad_meas)\n        assert False\n    except ValueError:\n        assert ctrl.step_count == 0\nassert isinstance(ctrl.history, tuple)",
+          "hint_on_fail": "Valide todas as medições antes de incrementar step_count ou mutar estado."
+        }
+      ],
+      "evaluation_criteria": [
+        "Modelagem explícita de máquina de estados finitos (`CONNECTED` / `HANDOVER_PENDING`).",
+        "Atomicidade na validação antes de mutar contadores e passo.",
+        "Encapsulamento do histórico como tupla imutável de `HandoverRecord`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Antes de incrementar `self.step_count`, valide todas as entradas de `measurements` (incluindo `self.serving_cell in measurements`)."
+        },
+        {
+          "level": 2,
+          "text": "Encontre a melhor vizinha com `neighbors = [(cid, val) for cid, val in clean.items() if cid != self.serving_cell]` e `min(neighbors, key=lambda x: (-x[1], x[0]))`."
+        },
+        {
+          "level": 3,
+          "text": "Se a melhor vizinha satisfaz `best_rsrp >= serving_rsrp + self.hysteresis_db`, atualize `candidate_cell`/`ttt_counter` e dispare handover se `ttt_counter >= self.ttt_steps`."
+        }
+      ],
+      "reference_solution": "\"\"\"Máquina de estados OO para controle de Handover 5G NR (evento A3 + TTT).\"\"\"\n\nfrom collections.abc import Mapping\nfrom dataclasses import dataclass\nimport math\n\n\n@dataclass(frozen=True, slots=True)\nclass HandoverRecord:\n    \"\"\"Registro imutável de um evento de handover executado.\"\"\"\n\n    step: int\n    from_cell: str\n    to_cell: str\n    serving_rsrp_dbm: float\n    target_rsrp_dbm: float\n\n\nclass UeHandoverController:\n    \"\"\"Controlador de mobilidade UE com histerese (dB) e Time-to-Trigger (passos).\"\"\"\n\n    def __init__(\n        self,\n        ue_id: str,\n        serving_cell: str,\n        hysteresis_db: float = 3.0,\n        ttt_steps: int = 3,\n    ) -> None:\n        if not isinstance(ue_id, str) or not ue_id.strip():\n            raise ValueError(\"ue_id deve ser string não vazia.\")\n        if not isinstance(serving_cell, str) or not serving_cell.strip():\n            raise ValueError(\"serving_cell deve ser string não vazia.\")\n        if (\n            isinstance(hysteresis_db, bool)\n            or not isinstance(hysteresis_db, (int, float))\n            or not math.isfinite(float(hysteresis_db))\n            or float(hysteresis_db) < 0.0\n        ):\n            raise ValueError(\"hysteresis_db deve ser finito >= 0.0.\")\n        if isinstance(ttt_steps, bool) or not isinstance(ttt_steps, int) or ttt_steps < 1:\n            raise ValueError(\"ttt_steps deve ser int >= 1.\")\n\n        self.ue_id = ue_id.strip()\n        self.serving_cell = serving_cell.strip()\n        self.hysteresis_db = float(hysteresis_db)\n        self.ttt_steps = ttt_steps\n\n        self.state: str = \"CONNECTED\"\n        self.candidate_cell: str | None = None\n        self.ttt_counter: int = 0\n        self.step_count: int = 0\n        self._history: list[HandoverRecord] = []\n\n    @property\n    def history(self) -> tuple[HandoverRecord, ...]:\n        return tuple(self._history)\n\n    def _validate_measurements(self, measurements: Mapping[str, float]) -> dict[str, float]:\n        if not isinstance(measurements, Mapping) or not measurements:\n            raise ValueError(\"measurements deve ser um Mapping não vazio.\")\n        clean: dict[str, float] = {}\n        for cid, raw in measurements.items():\n            if not isinstance(cid, str) or not cid.strip():\n                raise ValueError(\"Identificador de célula inválido em measurements.\")\n            if isinstance(raw, bool) or not isinstance(raw, (int, float)):\n                raise ValueError(f\"RSRP inválido para célula {cid!r}.\")\n            val = float(raw)\n            if not math.isfinite(val) or not (-150.0 <= val <= -20.0):\n                raise ValueError(f\"RSRP fora da faixa [-150, -20] dBm para célula {cid!r}: {val}.\")\n            clean[cid] = val\n        if self.serving_cell not in clean:\n            raise ValueError(f\"Célula servidora {self.serving_cell!r} ausente em measurements.\")\n        return clean\n\n    def step(self, measurements: Mapping[str, float]) -> str:\n        \"\"\"Processa um intervalo de medição RSRP e retorna o serving_cell atual.\"\"\"\n        clean = self._validate_measurements(measurements)\n        self.step_count += 1\n        serving_rsrp = clean[self.serving_cell]\n\n        neighbors = [(cid, val) for cid, val in clean.items() if cid != self.serving_cell]\n        if not neighbors:\n            self.state = \"CONNECTED\"\n            self.candidate_cell = None\n            self.ttt_counter = 0\n            return self.serving_cell\n\n        best_cell, best_rsrp = min(neighbors, key=lambda item: (-item[1], item[0]))\n        if best_rsrp < serving_rsrp + self.hysteresis_db:\n            self.state = \"CONNECTED\"\n            self.candidate_cell = None\n            self.ttt_counter = 0\n            return self.serving_cell\n\n        if best_cell == self.candidate_cell:\n            self.ttt_counter += 1\n        else:\n            self.candidate_cell = best_cell\n            self.ttt_counter = 1\n\n        if self.ttt_counter >= self.ttt_steps:\n            self._history.append(\n                HandoverRecord(\n                    step=self.step_count,\n                    from_cell=self.serving_cell,\n                    to_cell=best_cell,\n                    serving_rsrp_dbm=serving_rsrp,\n                    target_rsrp_dbm=best_rsrp,\n                )\n            )\n            self.serving_cell = best_cell\n            self.candidate_cell = None\n            self.ttt_counter = 0\n            self.state = \"CONNECTED\"\n        else:\n            self.state = \"HANDOVER_PENDING\"\n\n        return self.serving_cell\n",
+      "solution_explanation": "A validação antecipada das medições garante atomicidade de `step()` em caso de erro. A máquina de estados separa claramente o estado de permanência (`CONNECTED`) da contagem regressiva para comutação (`HANDOVER_PENDING`), eliminando oscilações ping-pong.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    }
+  ]
+}

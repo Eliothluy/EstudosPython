@@ -1,0 +1,88 @@
+{
+  "levels": [
+    {
+      "level": 1,
+      "title": "Iniciante Científico",
+      "min_xp": 0,
+      "badge": "SCI-I",
+      "description": "Ingresso na trilha de formação científica: domínio inicial da sintaxe Python, tipos fundamentais e execução verificável."
+    },
+    {
+      "level": 2,
+      "title": "Aprendiz de Programação",
+      "min_xp": 100,
+      "badge": "PY-II",
+      "description": "Capacidade comprovada na manipulação de coleções, funções modulares, tratamento de exceções e tipagem estática em Python."
+    },
+    {
+      "level": 3,
+      "title": "Modelador Orientado a Objetos",
+      "min_xp": 250,
+      "badge": "OOP-III",
+      "description": "Estruturação de abstrações científicas com classes, composição, protocolos, dataclasses e encapsulamento rigoroso."
+    },
+    {
+      "level": 4,
+      "title": "Computador Numérico",
+      "min_xp": 450,
+      "badge": "NUM-IV",
+      "description": "Domínio de vetorização, broadcasting, álgebra linear e métodos de otimização numérica com NumPy e SciPy."
+    },
+    {
+      "level": 5,
+      "title": "Analista Estatístico de Redes",
+      "min_xp": 750,
+      "badge": "STAT-V",
+      "description": "Proficiência em inferência estatística, intervalos de confiança, testes de hipótese e análise de métricas QoS/KPM."
+    },
+    {
+      "level": 6,
+      "title": "Pesquisador em Machine Learning",
+      "min_xp": 1150,
+      "badge": "ML-VI",
+      "description": "Construção de pipelines supervisionados e não supervisionados com prevenção estrita de data leakage e validação cruzada."
+    },
+    {
+      "level": 7,
+      "title": "Engenheiro de Deep Learning",
+      "min_xp": 1650,
+      "badge": "DL-VII",
+      "description": "Implementação de redes neurais profundas, autograd, arquiteturas convolucionais, recorrentes e mecanismos de atenção em PyTorch."
+    },
+    {
+      "level": 8,
+      "title": "Especialista em RL Sequencial",
+      "min_xp": 2250,
+      "badge": "RL-VIII",
+      "description": "Formulação de MDPs, programação dinâmica, bandits, Q-Learning, SARSA, DQN e métodos de gradiente de política."
+    },
+    {
+      "level": 9,
+      "title": "Desenvolvedor de xApps Near-RT RIC",
+      "min_xp": 2950,
+      "badge": "RIC-IX",
+      "description": "Integração de controle em malha fechada com E2SM-KPM, alocação de PRBs e políticas de inferência no Near-RT RIC."
+    },
+    {
+      "level": 10,
+      "title": "Arquiteto Open RAN & 5G-LENA",
+      "min_xp": 3650,
+      "badge": "ORAN-X",
+      "description": "Engenharia avançada sobre traces do simulador NS-3 5G-LENA, orquestração Near-RT/Non-RT RIC e fatiamento dinâmico de rede."
+    },
+    {
+      "level": 11,
+      "title": "Pesquisador Sênior em IA 6G",
+      "min_xp": 4250,
+      "badge": "6G-XI",
+      "description": "Domínio transversal de computação científica, aprendizado profundo, controle sequencial e arquitetura cognitiva para redes 6G."
+    },
+    {
+      "level": 12,
+      "title": "Fellow da Python Research Academy",
+      "min_xp": 4700,
+      "badge": "FELLOW-XII",
+      "description": "Distinção máxima concedida pela conclusão rigorosa do currículo completo e projetos práticos de pesquisa aplicada."
+    }
+  ]
+}

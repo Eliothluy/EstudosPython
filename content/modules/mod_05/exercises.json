@@ -1,0 +1,864 @@
+{
+  "module_id": "mod-05-machine-learning",
+  "exercises": [
+    {
+      "id": "m05-ex01",
+      "module_id": "mod-05-machine-learning",
+      "order": 1,
+      "title": "Split Temporal Sem Vazamento e Auditoria Cronológica",
+      "statement": "Em séries temporais de telemetria E2SM-KPM (5G/O-RAN), aplicar `train_test_split(..., shuffle=True)` embaralha observações futuras dentro do conjunto de treino e cria **data leakage temporal**, produzindo métricas artificialmente otimistas.\n\nImplemente duas funções determinísticas com Pandas:\n\n1. `temporal_train_test_split(df: pd.DataFrame, time_col: str, test_ratio: float = 0.2, gap: int = 0) -> tuple[pd.DataFrame, pd.DataFrame]`:\n   - Valida que `df` é um `pd.DataFrame` não vazio, `time_col` existe em `df.columns` sem valores ausentes (`NaN`), `0.0 < test_ratio < 1.0` (finito, não-bool) e `gap >= 0` (`int` não-bool).\n   - Ordena uma cópia estavelmente em ordem crescente de `time_col` (`kind=\"mergesort\"`), sem mutar `df`.\n   - Seja $n = \\text{len}(df)$. Calcule $n_{\\text{test}} = \\max(1, \\lfloor n \\cdot \\text{test\\_ratio} + 0.5 \\rfloor)$ (`int(round(n * test_ratio))`) e $n_{\\text{train}} = n - n_{\\text{test}} - \\text{gap}$. Se $n_{\\text{train}} < 1$, lance `ValueError`.\n   - Retorne `(train_df, test_df)` onde `train_df` contém as primeiras $n_{\\text{train}}$ linhas e `test_df` contém as linhas a partir do índice $n_{\\text{train}} + \\text{gap}$, ambos com `reset_index(drop=True)`.\n\n2. `check_temporal_separation(train_df: pd.DataFrame, test_df: pd.DataFrame, time_col: str) -> dict[str, Any]`:\n   - Valida que ambos os DataFrames são não vazios, contêm `time_col` e não possuem `NaN` em `time_col`.\n   - Calcula `train_max_time` (máximo de `train_df[time_col]`), `test_min_time` (mínimo de `test_df[time_col]`), `overlap_count = int((train_df[time_col] >= test_min_time).sum())` e `is_valid = bool(train_max_time < test_min_time)`.\n   - Retorna `{\"is_valid\": ..., \"train_max_time\": ..., \"test_min_time\": ..., \"overlap_count\": ...}`.",
+      "context": "Em xApps/rApps preditivos de tráfego celular, garantir que $\\max(t_{\\text{train}}) < \\min(t_{\\text{test}})$ (com `gap > 0` quando o alvo usa horizonte futuro) é a primeira linha de defesa contra vazamento temporal.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "train_val_test_split",
+        "data_leakage_prevention",
+        "pandas_dataframes"
+      ],
+      "requirements": [
+        "`temporal_train_test_split` nunca deve mutar o DataFrame original nem embaralhar registros.",
+        "Deve ordenar estavelmente por `time_col` antes de fatiar, aceitando DataFrames inicialmente fora de ordem.",
+        "Quando `gap > 0`, as `gap` amostras entre treino e teste devem ser descartadas da saída.",
+        "`check_temporal_separation` deve retornar `is_valid=False` sempre que houver qualquer sobreposição (`train_max_time >= test_min_time`)."
+      ],
+      "starter_code": "\"\"\"Particionamento temporal determinístico sem vazamento futuro.\"\"\"\n\nimport math\nfrom typing import Any\n\nimport pandas as pd\n\n\ndef temporal_train_test_split(\n    df: pd.DataFrame,\n    time_col: str,\n    test_ratio: float = 0.2,\n    gap: int = 0,\n) -> tuple[pd.DataFrame, pd.DataFrame]:\n    \"\"\"Divide um DataFrame cronologicamente em treino e teste sem embaralhamento.\"\"\"\n    raise NotImplementedError(\"Implemente temporal_train_test_split\")\n\n\ndef check_temporal_separation(\n    train_df: pd.DataFrame,\n    test_df: pd.DataFrame,\n    time_col: str,\n) -> dict[str, Any]:\n    \"\"\"Audita se todas as amostras de treino são estritamente anteriores às de teste.\"\"\"\n    raise NotImplementedError(\"Implemente check_temporal_separation\")\n",
+      "examples": [
+        {
+          "input": "df com step=[0..9], test_ratio=0.2, gap=1",
+          "output": "train steps [0..6] (7 linhas), test steps [8..9] (2 linhas); step 7 descartado como gap",
+          "explanation": "n=10, n_test=2, n_train=10-2-1=7. O passo 7 isola a fronteira temporal."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Ordenação cronológica, proporção de teste e auditoria válida",
+          "test_code": "import pandas as pd\ndf = pd.DataFrame({'step': [4, 0, 2, 1, 3, 9, 5, 7, 6, 8], 'prb': [0.1 * i for i in range(10)]})\norig = df.copy()\ntrain_df, test_df = temporal_train_test_split(df, 'step', test_ratio=0.2, gap=0)\nassert df.equals(orig)\nassert train_df['step'].tolist() == list(range(8))\nassert test_df['step'].tolist() == [8, 9]\naudit = check_temporal_separation(train_df, test_df, 'step')\nassert audit['is_valid'] is True\nassert audit['train_max_time'] == 7\nassert audit['test_min_time'] == 8\nassert audit['overlap_count'] == 0",
+          "hint_on_fail": "Ordene uma cópia por time_col usando kind='mergesort' antes de aplicar iloc."
+        },
+        {
+          "id": "pub-02",
+          "name": "Purging com gap > 0 e detecção de vazamento na auditoria",
+          "test_code": "import pandas as pd\ndf = pd.DataFrame({'ts': list(range(20)), 'val': [float(i) for i in range(20)]})\ntrain_df, test_df = temporal_train_test_split(df, 'ts', test_ratio=0.2, gap=3)\nassert len(train_df) == 13\nassert len(test_df) == 4\nassert train_df['ts'].max() == 12 and test_df['ts'].min() == 16\nshuffled_bad = check_temporal_separation(df.iloc[[0, 15]], df.iloc[[10, 19]], 'ts')\nassert shuffled_bad['is_valid'] is False\nassert shuffled_bad['overlap_count'] == 1",
+          "hint_on_fail": "Calcule n_train = n - n_test - gap e fatie test_df a partir de n_train + gap."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Validações defensivas de entrada e rejeição de NaN/gap excessivo",
+          "test_code": "import pandas as pd\ndf = pd.DataFrame({'t': [1, 2, 3, 4], 'x': [0.1, 0.2, 0.3, 0.4]})\nbad_calls = [\n    lambda: temporal_train_test_split(df.iloc[0:0], 't'),\n    lambda: temporal_train_test_split(df, 'ausente'),\n    lambda: temporal_train_test_split(df, 't', test_ratio=0.0),\n    lambda: temporal_train_test_split(df, 't', test_ratio=1.0),\n    lambda: temporal_train_test_split(df, 't', test_ratio=float('nan')),\n    lambda: temporal_train_test_split(df, 't', gap=-1),\n    lambda: temporal_train_test_split(df, 't', gap=True),\n    lambda: temporal_train_test_split(df, 't', test_ratio=0.5, gap=2),\n    lambda: temporal_train_test_split(pd.DataFrame({'t': [1.0, float('nan'), 3.0]}), 't'),\n]\nfor fn in bad_calls:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide df não vazio, existência e finitude de time_col, limites de test_ratio, gap não-bool >= 0 e n_train >= 1."
+        },
+        {
+          "id": "hid-02",
+          "name": "Fronteira com empate de timestamp detectado por check_temporal_separation",
+          "test_code": "import pandas as pd\ntr = pd.DataFrame({'t': [1, 2, 5]})\nte = pd.DataFrame({'t': [5, 6]})\nres = check_temporal_separation(tr, te, 't')\nassert res['is_valid'] is False\nassert res['overlap_count'] == 1\nassert res['train_max_time'] == 5 and res['test_min_time'] == 5",
+          "hint_on_fail": "Use comparação estrita train_max_time < test_min_time para is_valid e >= test_min_time para overlap_count."
+        },
+        {
+          "id": "hid-03",
+          "name": "Preservação de estabilidade em timestamps empatados e reset de índice",
+          "test_code": "import pandas as pd\ndf = pd.DataFrame({'t': [10, 10, 20, 20, 30], 'id': ['a', 'b', 'c', 'd', 'e']})\ndf.index = [100, 101, 102, 103, 104]\ntr, te = temporal_train_test_split(df, 't', test_ratio=0.2)\nassert tr['id'].tolist() == ['a', 'b', 'c', 'd']\nassert te['id'].tolist() == ['e']\nassert tr.index.tolist() == [0, 1, 2, 3]\nassert te.index.tolist() == [0]",
+          "hint_on_fail": "sort_values(time_col, kind='mergesort') preserva a ordem relativa de empates e reset_index(drop=True) normaliza o índice."
+        }
+      ],
+      "evaluation_criteria": [
+        "Preservação estrita da causalidade temporal sem mutação do DataFrame de entrada.",
+        "Suporte ao descarte de janela de isolamento (`gap`) entre treino e teste.",
+        "Validação defensiva completa de tipos, `NaN`, limites e fronteiras de sobreposição."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Nunca use `shuffle=True` ou `sample()`. Ordene uma cópia com `df.sort_values(time_col, kind='mergesort').reset_index(drop=True)`."
+        },
+        {
+          "level": 2,
+          "text": "Calcule `n_test = max(1, int(round(n * test_ratio)))` e `n_train = n - n_test - gap`; verifique `if n_train < 1: raise ValueError(...)`."
+        },
+        {
+          "level": 3,
+          "text": "Em `check_temporal_separation`, converta escalares NumPy/Pandas com `.item()` se necessário e verifique `train_max_time < test_min_time`."
+        }
+      ],
+      "reference_solution": "\"\"\"Particionamento temporal determinístico sem vazamento futuro.\"\"\"\n\nimport math\nfrom typing import Any\n\nimport pandas as pd\n\n\ndef _to_py_scalar(value: Any) -> Any:\n    return value.item() if hasattr(value, \"item\") else value\n\n\ndef temporal_train_test_split(\n    df: pd.DataFrame,\n    time_col: str,\n    test_ratio: float = 0.2,\n    gap: int = 0,\n) -> tuple[pd.DataFrame, pd.DataFrame]:\n    \"\"\"Divide um DataFrame cronologicamente em treino e teste sem embaralhamento.\"\"\"\n    if not isinstance(df, pd.DataFrame) or df.empty:\n        raise ValueError(\"df deve ser um DataFrame não vazio.\")\n    if not isinstance(time_col, str) or time_col not in df.columns:\n        raise ValueError(f\"Coluna temporal ausente: {time_col!r}.\")\n    if df[time_col].isna().any():\n        raise ValueError(f\"A coluna temporal {time_col!r} não pode conter NaN.\")\n    if (\n        isinstance(test_ratio, bool)\n        or not isinstance(test_ratio, (int, float))\n        or not math.isfinite(float(test_ratio))\n        or not (0.0 < float(test_ratio) < 1.0)\n    ):\n        raise ValueError(\"test_ratio deve ser finito e estar em (0.0, 1.0).\")\n    if isinstance(gap, bool) or not isinstance(gap, int) or gap < 0:\n        raise ValueError(\"gap deve ser um inteiro >= 0.\")\n\n    ordered = df.sort_values(time_col, kind=\"mergesort\").reset_index(drop=True)\n    n = len(ordered)\n    n_test = max(1, int(round(n * float(test_ratio))))\n    n_train = n - n_test - gap\n    if n_train < 1:\n        raise ValueError(\n            f\"Amostras insuficientes ({n}) para test_ratio={test_ratio} e gap={gap}.\"\n        )\n\n    train_df = ordered.iloc[:n_train].reset_index(drop=True)\n    test_df = ordered.iloc[n_train + gap :].reset_index(drop=True)\n    return train_df, test_df\n\n\ndef check_temporal_separation(\n    train_df: pd.DataFrame,\n    test_df: pd.DataFrame,\n    time_col: str,\n) -> dict[str, Any]:\n    \"\"\"Audita se todas as amostras de treino são estritamente anteriores às de teste.\"\"\"\n    if not isinstance(train_df, pd.DataFrame) or train_df.empty:\n        raise ValueError(\"train_df deve ser um DataFrame não vazio.\")\n    if not isinstance(test_df, pd.DataFrame) or test_df.empty:\n        raise ValueError(\"test_df deve ser um DataFrame não vazio.\")\n    if time_col not in train_df.columns or time_col not in test_df.columns:\n        raise ValueError(f\"Coluna {time_col!r} ausente em train_df ou test_df.\")\n    if train_df[time_col].isna().any() or test_df[time_col].isna().any():\n        raise ValueError(f\"Coluna {time_col!r} contém valores ausentes.\")\n\n    train_max = _to_py_scalar(train_df[time_col].max())\n    test_min = _to_py_scalar(test_df[time_col].min())\n    overlap_count = int((train_df[time_col] >= test_min).sum())\n    return {\n        \"is_valid\": bool(train_max < test_min),\n        \"train_max_time\": train_max,\n        \"test_min_time\": test_min,\n        \"overlap_count\": overlap_count,\n    }\n",
+      "solution_explanation": "A ordenação estável via `kind='mergesort'` garante reprodutibilidade em empates de timestamp, enquanto o fatiamento sequencial com `gap` isola fronteiras temporais sem nunca misturar o futuro no conjunto de treino.",
+      "timeout_seconds": 10,
+      "memory_limit_mb": 384
+    },
+    {
+      "id": "m05-ex02",
+      "module_id": "mod-05-machine-learning",
+      "order": 2,
+      "title": "Métricas de Classificação Binária em Detector de Congestionamento de Célula",
+      "statement": "Em detectores de congestionamento de célula 5G ($\\text{PRB} \\ge 85\\%$), eventos positivos são minoria e a acurácia global pode ser alta mesmo para um modelo inútil que sempre prevê `0`.\n\nImplemente a função numericamente estável `compute_binary_classification_metrics(y_true: Sequence[int] | np.ndarray, y_pred: Sequence[int] | np.ndarray) -> dict[str, float | int]` que calcula a matriz de confusão e as métricas binárias:\n- `tp`, `fp`, `tn`, `fn` (como `int` Python)\n- `accuracy` = $\\frac{TP + TN}{TP + TN + FP + FN}$\n- `precision` = $\\frac{TP}{TP + FP}$\n- `recall` = $\\frac{TP}{TP + FN}$\n- `specificity` = $\\frac{TN}{TN + FP}$\n- `f1` = $\\frac{2 \\cdot \\text{precision} \\cdot \\text{recall}}{\\text{precision} + \\text{recall}}$\n- `balanced_accuracy` = $\\frac{\\text{recall} + \\text{specificity}}{2}$\n- `mcc` (Coeficiente de Correlação de Matthews) = $\\frac{TP \\cdot TN - FP \\cdot FN}{\\sqrt{(TP+FP)(TP+FN)(TN+FP)(TN+FN)}}$\n\nEm qualquer métrica cujo denominador for zero, retorne `0.0` sem emitir exceções ou `NaN`.",
+      "context": "O índice MCC e o F1-score resumem o desempenho em classes desbalanceadas melhor que a acurácia bruta, pois penalizam simultaneamente falsos positivos e falsos negativos.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "classification_metrics",
+        "numerical_stability",
+        "type_annotations"
+      ],
+      "requirements": [
+        "Aceitar apenas sequências/arrays 1D não vazios, de mesmo comprimento e com valores binários inteiros em `{0, 1}` (rejeitando `bool`, `NaN`, strings ou rótulos fora de `{0, 1}` com `ValueError`).",
+        "Retornar `0.0` (e nunca `NaN` ou `ZeroDivisionError`) quando qualquer denominador for zero (ex.: nenhum positivo previsto).",
+        "Calcular o denominador de `mcc` em ponto flutuante (`float`) para evitar overflow inteiro em vetores grandes.",
+        "Retornar exatamente as 11 chaves: `tp`, `fp`, `tn`, `fn`, `accuracy`, `precision`, `recall`, `specificity`, `f1`, `balanced_accuracy`, `mcc`."
+      ],
+      "starter_code": "\"\"\"Cálculo estável de matriz de confusão e métricas de classificação binária.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\n\nimport numpy as np\n\n\ndef compute_binary_classification_metrics(\n    y_true: Sequence[int] | np.ndarray,\n    y_pred: Sequence[int] | np.ndarray,\n) -> dict[str, float | int]:\n    \"\"\"Calcula contagens da matriz de confusão, F1, balanced_accuracy e MCC.\"\"\"\n    raise NotImplementedError(\"Implemente compute_binary_classification_metrics\")\n",
+      "examples": [
+        {
+          "input": "y_true=[1, 1, 0, 0, 0, 0], y_pred=[1, 0, 1, 0, 0, 0]",
+          "output": "tp=1, fp=1, tn=3, fn=1, precision=0.5, recall=0.5, f1=0.5, mcc=0.25",
+          "explanation": "1 verdadeiro positivo, 1 falso positivo, 3 verdadeiros negativos e 1 falso negativo."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Métricas padrão comparadas à matriz de confusão esperada",
+          "test_code": "import math\ny_true = [1, 1, 0, 0, 0, 0]\ny_pred = [1, 0, 1, 0, 0, 0]\nres = compute_binary_classification_metrics(y_true, y_pred)\nassert (res['tp'], res['fp'], res['tn'], res['fn']) == (1, 1, 3, 1)\nassert math.isclose(res['accuracy'], 4.0 / 6.0, rel_tol=1e-9)\nassert math.isclose(res['precision'], 0.5, rel_tol=1e-9)\nassert math.isclose(res['recall'], 0.5, rel_tol=1e-9)\nassert math.isclose(res['specificity'], 0.75, rel_tol=1e-9)\nassert math.isclose(res['f1'], 0.5, rel_tol=1e-9)\nassert math.isclose(res['balanced_accuracy'], 0.625, rel_tol=1e-9)\nassert math.isclose(res['mcc'], 0.25, rel_tol=1e-9)",
+          "hint_on_fail": "Calcule TP=(yt==1)&(yp==1), FP=(yt==0)&(yp==1), TN=(yt==0)&(yp==0), FN=(yt==1)&(yp==0)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Estabilidade com denominador zero (classificador constante)",
+          "test_code": "import math\ny_true = [0, 0, 0, 1]\ny_pred = [0, 0, 0, 0]\nres = compute_binary_classification_metrics(y_true, y_pred)\nassert res['tp'] == 0 and res['fp'] == 0 and res['tn'] == 3 and res['fn'] == 1\nassert res['precision'] == 0.0\nassert res['recall'] == 0.0\nassert res['f1'] == 0.0\nassert res['mcc'] == 0.0\nassert math.isclose(res['specificity'], 1.0, rel_tol=1e-9)\nassert math.isclose(res['balanced_accuracy'], 0.5, rel_tol=1e-9)",
+          "hint_on_fail": "Proteja todas as divisões retornando 0.0 quando o denominador for igual a 0."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Consistência com scikit-learn em dataset sintético desbalanceado",
+          "test_code": "import math\nimport numpy as np\nfrom sklearn.metrics import balanced_accuracy_score, f1_score, matthews_corrcoef, precision_score, recall_score\nrng = np.random.default_rng(42)\ny_t = (rng.random(200) < 0.12).astype(int)\ny_p = (rng.random(200) < 0.18).astype(int)\nres = compute_binary_classification_metrics(y_t, y_p)\nassert math.isclose(res['precision'], precision_score(y_t, y_p, zero_division=0), abs_tol=1e-12)\nassert math.isclose(res['recall'], recall_score(y_t, y_p, zero_division=0), abs_tol=1e-12)\nassert math.isclose(res['f1'], f1_score(y_t, y_p, zero_division=0), abs_tol=1e-12)\nassert math.isclose(res['balanced_accuracy'], balanced_accuracy_score(y_t, y_p), abs_tol=1e-12)\nassert math.isclose(res['mcc'], matthews_corrcoef(y_t, y_p), abs_tol=1e-12)",
+          "hint_on_fail": "Verifique se as fórmulas de specificity, balanced_accuracy e MCC coincidem com as definições exatas."
+        },
+        {
+          "id": "hid-02",
+          "name": "Casos extremos: acerto perfeito, inversão total e classe única",
+          "test_code": "import math\nperf = compute_binary_classification_metrics([1, 0, 1, 0], [1, 0, 1, 0])\nassert math.isclose(perf['mcc'], 1.0, rel_tol=1e-9) and math.isclose(perf['f1'], 1.0, rel_tol=1e-9)\ninv = compute_binary_classification_metrics([1, 0, 1, 0], [0, 1, 0, 1])\nassert math.isclose(inv['mcc'], -1.0, rel_tol=1e-9) and inv['f1'] == 0.0\nall_neg = compute_binary_classification_metrics([0, 0, 0], [0, 0, 0])\nassert all_neg['tn'] == 3 and all_neg['mcc'] == 0.0 and all_neg['accuracy'] == 1.0",
+          "hint_on_fail": "Quando só há negativos reais e previstos, MCC deve retornar 0.0 (denominador zero)."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de entradas inválidas (vazio, tamanhos diferentes, bool, fora de {0,1})",
+          "test_code": "import numpy as np\nbad_inputs = [\n    ([], []),\n    ([0, 1], [0]),\n    ([0, 2], [0, 1]),\n    ([0, -1], [0, 1]),\n    ([True, False], [1, 0]),\n    (np.array([True, False]), np.array([1, 0])),\n    ([0, float('nan')], [0, 1]),\n    ([[0, 1]], [[0, 1]]),\n]\nfor yt, yp in bad_inputs:\n    try:\n        compute_binary_classification_metrics(yt, yp)\n        assert False, f'Esperado ValueError para {(yt, yp)!r}'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Rejeite arrays com dtype bool, valores bool, floats não inteiros e dimensões != 1."
+        }
+      ],
+      "evaluation_criteria": [
+        "Cálculo exato da matriz de confusão e métricas derivadas sem depender de bibliotecas externas para a lógica central.",
+        "Estabilidade numérica total frente a denominadores nulos e grandes contagens em MCC.",
+        "Validação estrita de rótulos binários `{0, 1}` rejeitando booleanos e NaNs."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Escreva um helper `_validate_binary_vector(seq, name)` que percorre ou inspeciona o array rejeitando `bool`/`np.bool_`, dimensões != 1 e valores fora de `{0, 1}`."
+        },
+        {
+          "level": 2,
+          "text": "Crie `_safe_div(num: float, den: float) -> float` que retorna `0.0 if den <= 0.0 else num / den`."
+        },
+        {
+          "level": 3,
+          "text": "Para MCC, calcule `den = math.sqrt(float(tp + fp) * float(tp + fn) * float(tn + fp) * float(tn + fn))` e use `_safe_div(float(tp * tn - fp * fn), den)`."
+        }
+      ],
+      "reference_solution": "\"\"\"Cálculo estável de matriz de confusão e métricas de classificação binária.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\n\nimport numpy as np\n\n\ndef _validate_binary_vector(values: Sequence[int] | np.ndarray, name: str) -> np.ndarray:\n    arr = np.asarray(values)\n    if arr.ndim != 1 or arr.size == 0:\n        raise ValueError(f\"{name} deve ser um vetor 1D não vazio.\")\n    if arr.dtype == bool:\n        raise ValueError(f\"{name} não pode conter valores booleanos.\")\n    out = np.empty(arr.size, dtype=np.int64)\n    for idx, item in enumerate(values):\n        if isinstance(item, (bool, np.bool_)):\n            raise ValueError(f\"{name} não pode conter valores booleanos.\")\n        if isinstance(item, (int, np.integer)):\n            val = int(item)\n        elif isinstance(item, (float, np.floating)) and math.isfinite(float(item)) and float(item).is_integer():\n            val = int(item)\n        else:\n            raise ValueError(f\"Elemento inválido em {name}: {item!r}.\")\n        if val not in (0, 1):\n            raise ValueError(f\"{name} deve conter apenas 0 e 1, recebido {val}.\")\n        out[idx] = val\n    return out\n\n\ndef _safe_div(num: float, den: float) -> float:\n    return 0.0 if den <= 0.0 else num / den\n\n\ndef compute_binary_classification_metrics(\n    y_true: Sequence[int] | np.ndarray,\n    y_pred: Sequence[int] | np.ndarray,\n) -> dict[str, float | int]:\n    \"\"\"Calcula contagens da matriz de confusão, F1, balanced_accuracy e MCC.\"\"\"\n    yt = _validate_binary_vector(y_true, \"y_true\")\n    yp = _validate_binary_vector(y_pred, \"y_pred\")\n    if yt.size != yp.size:\n        raise ValueError(\"y_true e y_pred devem ter o mesmo comprimento.\")\n\n    tp = int(np.sum((yt == 1) & (yp == 1)))\n    fp = int(np.sum((yt == 0) & (yp == 1)))\n    tn = int(np.sum((yt == 0) & (yp == 0)))\n    fn = int(np.sum((yt == 1) & (yp == 0)))\n\n    total = float(tp + fp + tn + fn)\n    accuracy = _safe_div(float(tp + tn), total)\n    precision = _safe_div(float(tp), float(tp + fp))\n    recall = _safe_div(float(tp), float(tp + fn))\n    specificity = _safe_div(float(tn), float(tn + fp))\n    f1 = _safe_div(2.0 * precision * recall, precision + recall)\n    balanced_accuracy = 0.5 * (recall + specificity)\n    mcc_den = math.sqrt(float(tp + fp) * float(tp + fn) * float(tn + fp) * float(tn + fn))\n    mcc = _safe_div(float(tp * tn - fp * fn), mcc_den)\n\n    return {\n        \"tp\": tp,\n        \"fp\": fp,\n        \"tn\": tn,\n        \"fn\": fn,\n        \"accuracy\": accuracy,\n        \"precision\": precision,\n        \"recall\": recall,\n        \"specificity\": specificity,\n        \"f1\": f1,\n        \"balanced_accuracy\": balanced_accuracy,\n        \"mcc\": mcc,\n    }\n",
+      "solution_explanation": "A validação elemento a elemento garante que `bool`/`np.bool_` e rótulos inválidos sejam rejeitados antes da vetorização. O cálculo de `mcc_den` em `float` evita overflow e `_safe_div` elimina `NaN` e divisões por zero.",
+      "timeout_seconds": 10,
+      "memory_limit_mb": 384
+    },
+    {
+      "id": "m05-ex03",
+      "module_id": "mod-05-machine-learning",
+      "order": 3,
+      "title": "Pipeline Scikit-Learn Sem Leakage (SimpleImputer + StandardScaler + Ridge)",
+      "statement": "Ajustar `SimpleImputer` ou `StandardScaler` no dataset completo antes de separar treino e teste vaza a média e o desvio-padrão do futuro para o modelo.\n\nImplemente duas funções usando `sklearn.pipeline.Pipeline`:\n\n1. `build_throughput_pipeline(alpha: float = 1.0, impute_strategy: str = \"median\") -> Pipeline`:\n   - Valida `alpha > 0` (finito, não-bool) e `impute_strategy in {\"mean\", \"median\"}`.\n   - Retorna um `Pipeline` com os passos nomeados exatamente:\n     - `(\"imputer\", SimpleImputer(strategy=impute_strategy))`\n     - `(\"scaler\", StandardScaler())`\n     - `(\"regressor\", Ridge(alpha=float(alpha)))`\n\n2. `train_and_evaluate_no_leakage(X_train: np.ndarray | Sequence[Sequence[float]], y_train: np.ndarray | Sequence[float], X_test: np.ndarray | Sequence[Sequence[float]], y_test: np.ndarray | Sequence[float], alpha: float = 1.0, impute_strategy: str = \"median\") -> dict[str, Any]`:\n   - Valida matrizes 2D com mesmo número de colunas (`>= 1`), vetores 1D finitos (`len(y_train) == len(X_train) >= 2`, `len(y_test) == len(X_test) >= 1`), ausência de infinitos em `X_*` e nenhuma coluna 100% `NaN` em `X_train`.\n   - Constrói o pipeline via `build_throughput_pipeline`, ajusta **exclusivamente** em `(X_train, y_train)` e avalia em treino e teste via `root_mean_squared_error` e `r2_score`.\n   - Retorna `{\"pipeline\": pipe, \"train_rmse\": float, \"test_rmse\": float, \"train_r2\": float, \"test_r2\": float, \"scaler_mean\": np.ndarray, \"scaler_scale\": np.ndarray}`.",
+      "context": "Encapsular imputação e normalização no `Pipeline` garante que `pipe.predict(X_test)` aplique exatamente a mediana/média e o desvio-padrão estimados apenas no conjunto de treino.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "data_leakage_prevention",
+        "linear_regularized_models",
+        "train_val_test_split"
+      ],
+      "requirements": [
+        "Os nomes dos passos do `Pipeline` devem ser exatamente `'imputer'`, `'scaler'` e `'regressor'`.",
+        "`scaler_mean` e `scaler_scale` não podem ser afetados por alterações ou deslocamentos extremos em `X_test`.",
+        "Deve lidar corretamente com valores `NaN` tanto em `X_train` quanto em `X_test` via `SimpleImputer`.",
+        "Usar `root_mean_squared_error` e `r2_score` do `sklearn.metrics` para avaliação em treino e teste."
+      ],
+      "starter_code": "\"\"\"Pipeline Scikit-Learn para regressão de throughput sem data leakage.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Any\n\nimport numpy as np\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.linear_model import Ridge\nfrom sklearn.metrics import r2_score, root_mean_squared_error\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import StandardScaler\n\n\ndef build_throughput_pipeline(\n    alpha: float = 1.0,\n    impute_strategy: str = \"median\",\n) -> Pipeline:\n    \"\"\"Constrói Pipeline com imputer, scaler e regressor Ridge.\"\"\"\n    raise NotImplementedError(\"Implemente build_throughput_pipeline\")\n\n\ndef train_and_evaluate_no_leakage(\n    X_train: np.ndarray | Sequence[Sequence[float]],\n    y_train: np.ndarray | Sequence[float],\n    X_test: np.ndarray | Sequence[Sequence[float]],\n    y_test: np.ndarray | Sequence[float],\n    alpha: float = 1.0,\n    impute_strategy: str = \"median\",\n) -> dict[str, Any]:\n    \"\"\"Ajusta o Pipeline apenas em treino e avalia RMSE/R2 sem vazamento.\"\"\"\n    raise NotImplementedError(\"Implemente train_and_evaluate_no_leakage\")\n",
+      "examples": [
+        {
+          "input": "build_throughput_pipeline(alpha=2.0, impute_strategy='mean')",
+          "output": "Pipeline([('imputer', SimpleImputer(strategy='mean')), ('scaler', StandardScaler()), ('regressor', Ridge(alpha=2.0))])",
+          "explanation": "Todos os transformadores ficam encapsulados dentro do Pipeline."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Estrutura do Pipeline e ajuste preciso em dados sintéticos de throughput",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(42)\nX = rng.normal(loc=[15.0, 0.5, 10.0], scale=[4.0, 0.2, 2.0], size=(120, 3))\ny = 4.5 * X[:, 0] + 60.0 * X[:, 1] + 2.0 * X[:, 2] + rng.normal(0, 1.0, size=120)\nres = train_and_evaluate_no_leakage(X[:90], y[:90], X[90:], y[90:], alpha=0.5)\npipe = res['pipeline']\nassert list(pipe.named_steps.keys()) == ['imputer', 'scaler', 'regressor']\nassert res['test_r2'] > 0.95\nassert res['test_rmse'] < 2.5\nassert np.allclose(res['scaler_mean'], pipe.named_steps['scaler'].mean_)",
+          "hint_on_fail": "Retorne Pipeline([('imputer', SimpleImputer(...)), ('scaler', StandardScaler()), ('regressor', Ridge(...))])."
+        },
+        {
+          "id": "pub-02",
+          "name": "Invariância absoluta das estatísticas do scaler a extremos em X_test",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(7)\nX_tr = rng.normal(10.0, 2.0, size=(50, 2))\ny_tr = 3.0 * X_tr[:, 0] - 1.5 * X_tr[:, 1]\nX_te_a = rng.normal(10.0, 2.0, size=(20, 2))\nX_te_b = X_te_a + 10000.0\ny_te_a = 3.0 * X_te_a[:, 0] - 1.5 * X_te_a[:, 1]\ny_te_b = 3.0 * X_te_b[:, 0] - 1.5 * X_te_b[:, 1]\nres_a = train_and_evaluate_no_leakage(X_tr, y_tr, X_te_a, y_te_a)\nres_b = train_and_evaluate_no_leakage(X_tr, y_tr, X_te_b, y_te_b)\nassert np.allclose(res_a['scaler_mean'], res_b['scaler_mean'])\nassert np.allclose(res_a['scaler_scale'], res_b['scaler_scale'])\nassert np.allclose(res_a['scaler_mean'], X_tr.mean(axis=0))",
+          "hint_on_fail": "Nunca chame fit ou fit_transform com dados de X_test."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Imputação de NaN sem vazamento entre treino e teste",
+          "test_code": "import numpy as np\nX_tr = np.array([[10.0, 1.0], [20.0, 2.0], [np.nan, 3.0], [30.0, 4.0]])\ny_tr = np.array([12.0, 24.0, 26.0, 38.0])\nX_te = np.array([[np.nan, 5.0], [1000.0, 6.0]])\ny_te = np.array([30.0, 1012.0])\nres = train_and_evaluate_no_leakage(X_tr, y_tr, X_te, y_te, alpha=0.1, impute_strategy='median')\nassert np.allclose(res['pipeline'].named_steps['imputer'].statistics_, [20.0, 2.5])\nassert np.isfinite(res['test_rmse']) and np.isfinite(res['test_r2'])",
+          "hint_on_fail": "A estatística de SimpleImputer(strategy='median') deve refletir exclusivamente X_train."
+        },
+        {
+          "id": "hid-02",
+          "name": "Validações de hiperparâmetros e dimensões incompatíveis",
+          "test_code": "import numpy as np\nfor fn in [\n    lambda: build_throughput_pipeline(alpha=0.0),\n    lambda: build_throughput_pipeline(alpha=-1.0),\n    lambda: build_throughput_pipeline(alpha=True),\n    lambda: build_throughput_pipeline(impute_strategy='mode'),\n    lambda: train_and_evaluate_no_leakage([[1.0, 2.0]], [1.0], [[1.0, 2.0]], [1.0]),\n    lambda: train_and_evaluate_no_leakage([[1.0, 2.0], [3.0, 4.0]], [1.0, 2.0], [[1.0]], [1.0]),\n    lambda: train_and_evaluate_no_leakage([[np.nan, 1.0], [np.nan, 2.0]], [1.0, 2.0], [[1.0, 3.0]], [3.0]),\n    lambda: train_and_evaluate_no_leakage([[1.0, 2.0], [3.0, 4.0]], [1.0, np.nan], [[1.0, 2.0]], [1.0]),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide alpha > 0, impute_strategy, dimensões 2D/1D, finitude de y e ausência de colunas 100% NaN em X_train."
+        },
+        {
+          "id": "hid-03",
+          "name": "Reprodutibilidade exata entre chamadas independentes",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(99)\nX_tr = rng.normal(size=(40, 4))\ny_tr = X_tr @ np.array([1.0, -2.0, 0.5, 3.0])\nX_te = rng.normal(size=(15, 4))\ny_te = X_te @ np.array([1.0, -2.0, 0.5, 3.0])\nr1 = train_and_evaluate_no_leakage(X_tr, y_tr, X_te, y_te)\nr2 = train_and_evaluate_no_leakage(X_tr, y_tr, X_te, y_te)\nassert r1['test_rmse'] == r2['test_rmse']\nassert np.allclose(r1['scaler_mean'], r2['scaler_mean'])",
+          "hint_on_fail": "Retorne cópias defensivas de scaler_mean e scaler_scale."
+        }
+      ],
+      "evaluation_criteria": [
+        "Encapsulamento integral de imputação, padronização e regressão em `sklearn.pipeline.Pipeline`.",
+        "Separação rigorosa entre `fit` (apenas treino) e `predict` (treino/teste).",
+        "Validações de borda para hiperparâmetros, `NaN` integral em colunas e dimensões."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Valide `alpha` (não-bool, finito, `> 0`) e `impute_strategy in {'mean', 'median'}` em `build_throughput_pipeline`."
+        },
+        {
+          "level": 2,
+          "text": "Converta `X_train`, `X_test` para `np.asarray(..., dtype=float)` e verifique `ndim == 2`, `X_train.shape[1] == X_test.shape[1]` e `not np.all(np.isnan(X_train), axis=0).any()`."
+        },
+        {
+          "level": 3,
+          "text": "Chame `pipe.fit(X_train_arr, y_train_arr)` e acesse `pipe.named_steps['scaler'].mean_.copy()` e `.scale_.copy()`."
+        }
+      ],
+      "reference_solution": "\"\"\"Pipeline Scikit-Learn para regressão de throughput sem data leakage.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Any\n\nimport numpy as np\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.linear_model import Ridge\nfrom sklearn.metrics import r2_score, root_mean_squared_error\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import StandardScaler\n\n\ndef build_throughput_pipeline(\n    alpha: float = 1.0,\n    impute_strategy: str = \"median\",\n) -> Pipeline:\n    \"\"\"Constrói Pipeline com imputer, scaler e regressor Ridge.\"\"\"\n    if (\n        isinstance(alpha, bool)\n        or not isinstance(alpha, (int, float))\n        or not math.isfinite(float(alpha))\n        or float(alpha) <= 0.0\n    ):\n        raise ValueError(\"alpha deve ser numérico, finito e > 0.\")\n    if impute_strategy not in {\"mean\", \"median\"}:\n        raise ValueError(\"impute_strategy deve ser 'mean' ou 'median'.\")\n\n    return Pipeline(\n        [\n            (\"imputer\", SimpleImputer(strategy=impute_strategy)),\n            (\"scaler\", StandardScaler()),\n            (\"regressor\", Ridge(alpha=float(alpha))),\n        ]\n    )\n\n\ndef _validate_xy(\n    X: np.ndarray | Sequence[Sequence[float]],\n    y: np.ndarray | Sequence[float],\n    name: str,\n    min_rows: int,\n) -> tuple[np.ndarray, np.ndarray]:\n    x_arr = np.asarray(X, dtype=float)\n    y_arr = np.asarray(y, dtype=float)\n    if x_arr.ndim != 2 or x_arr.shape[0] < min_rows or x_arr.shape[1] < 1:\n        raise ValueError(f\"X_{name} deve ser matriz 2D com >= {min_rows} linhas e >= 1 coluna.\")\n    if y_arr.ndim != 1 or y_arr.shape[0] != x_arr.shape[0]:\n        raise ValueError(f\"y_{name} deve ser vetor 1D compatível com X_{name}.\")\n    if np.isinf(x_arr).any():\n        raise ValueError(f\"X_{name} não pode conter infinitos.\")\n    if not np.isfinite(y_arr).all():\n        raise ValueError(f\"y_{name} deve conter apenas valores finitos.\")\n    return x_arr, y_arr\n\n\ndef train_and_evaluate_no_leakage(\n    X_train: np.ndarray | Sequence[Sequence[float]],\n    y_train: np.ndarray | Sequence[float],\n    X_test: np.ndarray | Sequence[Sequence[float]],\n    y_test: np.ndarray | Sequence[float],\n    alpha: float = 1.0,\n    impute_strategy: str = \"median\",\n) -> dict[str, Any]:\n    \"\"\"Ajusta o Pipeline apenas em treino e avalia RMSE/R2 sem vazamento.\"\"\"\n    x_tr, y_tr = _validate_xy(X_train, y_train, \"train\", min_rows=2)\n    x_te, y_te = _validate_xy(X_test, y_test, \"test\", min_rows=1)\n    if x_tr.shape[1] != x_te.shape[1]:\n        raise ValueError(\"X_train e X_test devem ter o mesmo número de colunas.\")\n    if np.all(np.isnan(x_tr), axis=0).any():\n        raise ValueError(\"X_train possui coluna inteiramente ausente (100% NaN).\")\n\n    pipe = build_throughput_pipeline(alpha=alpha, impute_strategy=impute_strategy)\n    pipe.fit(x_tr, y_tr)\n\n    train_pred = pipe.predict(x_tr)\n    test_pred = pipe.predict(x_te)\n    scaler: StandardScaler = pipe.named_steps[\"scaler\"]\n\n    return {\n        \"pipeline\": pipe,\n        \"train_rmse\": float(root_mean_squared_error(y_tr, train_pred)),\n        \"test_rmse\": float(root_mean_squared_error(y_te, test_pred)),\n        \"train_r2\": float(r2_score(y_tr, train_pred)),\n        \"test_r2\": float(r2_score(y_te, test_pred)),\n        \"scaler_mean\": scaler.mean_.copy(),\n        \"scaler_scale\": scaler.scale_.copy(),\n    }\n",
+      "solution_explanation": "O `Pipeline` garante que `SimpleImputer` e `StandardScaler` aprendam medianas/médias e desvios exclusivamente sobre `X_train`. Qualquer valor extremo ou ausente em `X_test` sofre apenas `.transform()`, impedindo vazamento estatístico.",
+      "timeout_seconds": 10,
+      "memory_limit_mb": 384
+    },
+    {
+      "id": "m05-ex04",
+      "module_id": "mod-05-machine-learning",
+      "order": 4,
+      "title": "Engenharia Estritamente Causal de Lags e Janelas Móveis Temporais",
+      "statement": "Ao prever a carga de PRB em um instante futuro, calcular médias móveis diretamente sobre $x_t$ (ex.: `rolling(w).mean()` sem `shift(1)`) ou misturar séries de células diferentes vaza informação futura e entre grupos.\n\nImplemente `build_causal_lag_features(df: pd.DataFrame, target_col: str, time_col: str, lags: Sequence[int] = (1, 2, 3), rolling_windows: Sequence[int] = (3, 6), horizon: int = 1, group_col: str | None = None) -> pd.DataFrame`:\n- Valide `df` não vazio, existência de `target_col` e `time_col` (e `group_col` quando informado), `lags` não vazio com inteiros `>= 1`, `rolling_windows` não vazio com inteiros `>= 2` e `horizon >= 1` (rejeitando `bool`).\n- Ordene uma cópia estavelmente por `[group_col, time_col]` (ou `[time_col]` se `group_col is None`), sem mutar `df`.\n- Dentro de cada série (isolando estritamente cada grupo quando `group_col` for fornecido):\n  - Para cada `k` ordenado único em `lags`, crie `f\"{target_col}_lag_{k}\"` = $x_{t-k}$ (`shift(k)`).\n  - Para cada `w` ordenado único em `rolling_windows`, usando **apenas valores estritamente passados** ($t-1, \\dots, t-w$ via `shift(1).rolling(window=w, min_periods=w)`):\n    - `f\"{target_col}_roll_mean_{w}\"`: média móvel causal;\n    - `f\"{target_col}_roll_std_{w}\"`: desvio-padrão populacional (`ddof=0`) causal.\n  - Crie `y_target` = $x_{t + \\text{horizon} - 1}$ (`shift(-(horizon - 1))`), garantindo separação causal mínima de `horizon` passos entre a observação mais recente das features ($t-1$) e o alvo.\n- Remova linhas com qualquer `NaN` nas colunas geradas ou em `y_target`, ordene o resultado estavelmente por `[time_col, group_col]` (ou `[time_col]`) e retorne com `reset_index(drop=True)`.",
+      "context": "Se modificarmos $x_t$ ou qualquer valor futuro $> t$ antes de calcular os atributos da linha $t$, **nenhuma** feature causal da linha $t$ pode mudar — essa invariância é o critério exato de ausência de *look-ahead leakage*.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "time_series_features",
+        "pandas_dataframes",
+        "data_leakage_prevention"
+      ],
+      "requirements": [
+        "Features em `t` devem depender exclusivamente de $x_{t-1}, x_{t-2}, \\dots$, jamais de $x_t$ ou $x_{t+k}$.",
+        "Quando `group_col` é informado, lags e médias móveis de uma célula jamais podem contaminar outra célula.",
+        "Para `horizon = 1`, `y_target` na linha `t` corresponde a $x_t$ previsto a partir de $(x_{t-1}, \\dots)$; para `horizon = h`, corresponde a $x_{t+h-1}$.",
+        "Não mutar o DataFrame de entrada; retornar apenas linhas completas (sem `NaN` nas features/alvo) ordenadas cronologicamente."
+      ],
+      "starter_code": "\"\"\"Engenharia estritamente causal de lags e estatísticas móveis por célula.\"\"\"\n\nfrom collections.abc import Sequence\n\nimport pandas as pd\n\n\ndef build_causal_lag_features(\n    df: pd.DataFrame,\n    target_col: str,\n    time_col: str,\n    lags: Sequence[int] = (1, 2, 3),\n    rolling_windows: Sequence[int] = (3, 6),\n    horizon: int = 1,\n    group_col: str | None = None,\n) -> pd.DataFrame:\n    \"\"\"Gera lags causais, médias/desvios móveis passados e y_target sem vazamento.\"\"\"\n    raise NotImplementedError(\"Implemente build_causal_lag_features\")\n",
+      "examples": [
+        {
+          "input": "série [10, 20, 30, 40, 50], lags=(1, 2), rolling_windows=(2,), horizon=1",
+          "output": "Na linha step=2 (x=30): lag_1=20, lag_2=10, roll_mean_2=15.0, roll_std_2=5.0, y_target=30.0",
+          "explanation": "Em step=2, todos os atributos usam apenas step=0 e step=1 (10 e 20)."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Cálculo exato de lags, rolling causal e horizon=1",
+          "test_code": "import math\nimport pandas as pd\ndf = pd.DataFrame({'step': [3, 0, 2, 1, 4], 'prb': [40.0, 10.0, 30.0, 20.0, 50.0]})\norig = df.copy()\nout = build_causal_lag_features(df, 'prb', 'step', lags=(1, 2), rolling_windows=(2,), horizon=1)\nassert df.equals(orig)\nassert out['step'].tolist() == [2, 3, 4]\nr0 = out.iloc[0]\nassert r0['prb_lag_1'] == 20.0 and r0['prb_lag_2'] == 10.0\nassert math.isclose(r0['prb_roll_mean_2'], 15.0, rel_tol=1e-9)\nassert math.isclose(r0['prb_roll_std_2'], 5.0, rel_tol=1e-9)\nassert r0['y_target'] == 30.0",
+          "hint_on_fail": "Use shift(1).rolling(w, min_periods=w) e ddof=0 no std para evitar incluir o instante t."
+        },
+        {
+          "id": "pub-02",
+          "name": "Isolamento estrito entre grupos (cell_id) e multi-horizonte",
+          "test_code": "import pandas as pd\ndf = pd.DataFrame({\n    'step': [0, 1, 2, 3, 0, 1, 2, 3],\n    'cell_id': ['cA', 'cA', 'cA', 'cA', 'cB', 'cB', 'cB', 'cB'],\n    'prb': [10.0, 20.0, 30.0, 40.0, 100.0, 200.0, 300.0, 400.0],\n})\nout = build_causal_lag_features(df, 'prb', 'step', lags=(1,), rolling_windows=(2,), horizon=2, group_col='cell_id')\nassert len(out) == 2\nca = out[out['cell_id'] == 'cA'].iloc[0]\ncb = out[out['cell_id'] == 'cB'].iloc[0]\nassert ca['step'] == 2 and ca['prb_lag_1'] == 20.0 and ca['y_target'] == 40.0\nassert cb['step'] == 2 and cb['prb_lag_1'] == 200.0 and cb['y_target'] == 400.0",
+          "hint_on_fail": "Ao usar groupby, aplique shift/rolling via .transform(...) para nunca cruzar fronteiras entre células."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Prova de invariância causal: perturbar x_t e futuro não altera nenhuma feature em t",
+          "test_code": "import pandas as pd\ndf1 = pd.DataFrame({'step': list(range(12)), 'prb': [float(i * 5) for i in range(12)]})\ndf2 = df1.copy()\ndf2.loc[df2['step'] >= 6, 'prb'] += 999.0\nout1 = build_causal_lag_features(df1, 'prb', 'step', lags=(1, 2, 3), rolling_windows=(3, 4), horizon=1)\nout2 = build_causal_lag_features(df2, 'prb', 'step', lags=(1, 2, 3), rolling_windows=(3, 4), horizon=1)\nfeat_cols = [c for c in out1.columns if c.startswith('prb_lag_') or c.startswith('prb_roll_')]\nrow1 = out1[out1['step'] == 6][feat_cols].reset_index(drop=True)\nrow2 = out2[out2['step'] == 6][feat_cols].reset_index(drop=True)\nassert row1.equals(row2)",
+          "hint_on_fail": "Todas as janelas móveis devem começar após .shift(1)."
+        },
+        {
+          "id": "hid-02",
+          "name": "Preservação de ordem final por (step, cell_id) em séries intercaladas",
+          "test_code": "import pandas as pd\nrows = []\nfor s in [5, 2, 0, 4, 1, 3]:\n    rows.append({'step': s, 'cell_id': 'c2', 'prb': float(s + 10)})\n    rows.append({'step': s, 'cell_id': 'c1', 'prb': float(s)})\ndf = pd.DataFrame(rows)\nout = build_causal_lag_features(df, 'prb', 'step', lags=(1,), rolling_windows=(2,), horizon=1, group_col='cell_id')\nassert out['step'].tolist() == [2, 2, 3, 3, 4, 4, 5, 5]\nassert out['cell_id'].tolist() == ['c1', 'c2'] * 4",
+          "hint_on_fail": "Ordene o resultado final por [time_col, group_col] após remover NaNs."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de parâmetros inválidos",
+          "test_code": "import pandas as pd\ndf = pd.DataFrame({'step': [0, 1, 2], 'prb': [0.1, 0.2, 0.3]})\nfor fn in [\n    lambda: build_causal_lag_features(df.iloc[0:0], 'prb', 'step'),\n    lambda: build_causal_lag_features(df, 'missing', 'step'),\n    lambda: build_causal_lag_features(df, 'prb', 'missing'),\n    lambda: build_causal_lag_features(df, 'prb', 'step', group_col='missing'),\n    lambda: build_causal_lag_features(df, 'prb', 'step', lags=[]),\n    lambda: build_causal_lag_features(df, 'prb', 'step', lags=[0]),\n    lambda: build_causal_lag_features(df, 'prb', 'step', rolling_windows=[1]),\n    lambda: build_causal_lag_features(df, 'prb', 'step', horizon=0),\n    lambda: build_causal_lag_features(df, 'prb', 'step', horizon=True),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide colunas, lags >= 1, rolling_windows >= 2 e horizon >= 1 (rejeitando bool)."
+        }
+      ],
+      "evaluation_criteria": [
+        "Estrita causalidade temporal (`shift(1).rolling(...)` e `shift(k)` com $k \\ge 1$).",
+        "Isolamento por grupo (`groupby(...).transform(...)`) sem vazamento entre células.",
+        "Ordenação cronológica determinística e remoção segura de NaNs iniciais/finais."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Ordene uma cópia por `[group_col, time_col]` (ou `[time_col]`) antes de calcular deslocamentos temporais."
+        },
+        {
+          "level": 2,
+          "text": "Use `work.groupby(group_col, sort=False)[target_col].transform(lambda s: s.shift(1).rolling(w, min_periods=w).mean())` para isolar cada grupo."
+        },
+        {
+          "level": 3,
+          "text": "Defina `y_target` como `shift(-(horizon - 1))` dentro do grupo/série, remova `NaN` apenas nas colunas geradas + `y_target`, e reordene por `[time_col, group_col]`."
+        }
+      ],
+      "reference_solution": "\"\"\"Engenharia estritamente causal de lags e estatísticas móveis por célula.\"\"\"\n\nfrom collections.abc import Sequence\n\nimport pandas as pd\n\n\ndef _validate_int_seq(values: Sequence[int], name: str, min_val: int) -> list[int]:\n    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence) or len(values) == 0:\n        raise ValueError(f\"{name} deve ser uma sequência não vazia de inteiros >= {min_val}.\")\n    cleaned: list[int] = []\n    for v in values:\n        if isinstance(v, bool) or not isinstance(v, int) or v < min_val:\n            raise ValueError(f\"Elemento inválido em {name}: {v!r}.\")\n        cleaned.append(v)\n    return sorted(set(cleaned))\n\n\ndef build_causal_lag_features(\n    df: pd.DataFrame,\n    target_col: str,\n    time_col: str,\n    lags: Sequence[int] = (1, 2, 3),\n    rolling_windows: Sequence[int] = (3, 6),\n    horizon: int = 1,\n    group_col: str | None = None,\n) -> pd.DataFrame:\n    \"\"\"Gera lags causais, médias/desvios móveis passados e y_target sem vazamento.\"\"\"\n    if not isinstance(df, pd.DataFrame) or df.empty:\n        raise ValueError(\"df deve ser um DataFrame não vazio.\")\n    for col in (target_col, time_col):\n        if not isinstance(col, str) or col not in df.columns:\n            raise ValueError(f\"Coluna obrigatória ausente: {col!r}.\")\n    if group_col is not None and (not isinstance(group_col, str) or group_col not in df.columns):\n        raise ValueError(f\"group_col ausente: {group_col!r}.\")\n    if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:\n        raise ValueError(\"horizon deve ser inteiro >= 1.\")\n\n    clean_lags = _validate_int_seq(lags, \"lags\", 1)\n    clean_windows = _validate_int_seq(rolling_windows, \"rolling_windows\", 2)\n\n    sort_cols = [group_col, time_col] if group_col is not None else [time_col]\n    work = df.copy().sort_values(sort_cols, kind=\"mergesort\").reset_index(drop=True)\n\n    generated_cols: list[str] = []\n    if group_col is not None:\n        grp = work.groupby(group_col, sort=False)[target_col]\n        for k in clean_lags:\n            col_name = f\"{target_col}_lag_{k}\"\n            work[col_name] = grp.shift(k)\n            generated_cols.append(col_name)\n        for w in clean_windows:\n            mean_col = f\"{target_col}_roll_mean_{w}\"\n            std_col = f\"{target_col}_roll_std_{w}\"\n            work[mean_col] = grp.transform(lambda s, win=w: s.shift(1).rolling(win, min_periods=win).mean())\n            work[std_col] = grp.transform(lambda s, win=w: s.shift(1).rolling(win, min_periods=win).std(ddof=0))\n            generated_cols.extend([mean_col, std_col])\n        work[\"y_target\"] = grp.shift(-(horizon - 1))\n    else:\n        series = work[target_col]\n        for k in clean_lags:\n            col_name = f\"{target_col}_lag_{k}\"\n            work[col_name] = series.shift(k)\n            generated_cols.append(col_name)\n        past_series = series.shift(1)\n        for w in clean_windows:\n            mean_col = f\"{target_col}_roll_mean_{w}\"\n            std_col = f\"{target_col}_roll_std_{w}\"\n            work[mean_col] = past_series.rolling(w, min_periods=w).mean()\n            work[std_col] = past_series.rolling(w, min_periods=w).std(ddof=0)\n            generated_cols.extend([mean_col, std_col])\n        work[\"y_target\"] = series.shift(-(horizon - 1))\n\n    out = work.dropna(subset=[*generated_cols, \"y_target\"]).copy()\n    out_sort = [time_col, group_col] if group_col is not None else [time_col]\n    return out.sort_values(out_sort, kind=\"mergesort\").reset_index(drop=True)\n",
+      "solution_explanation": "Ao aplicar `shift(1)` antes de `.rolling(w)` dentro de `groupby(...).transform(...)`, garante-se que cada linha utilize apenas passado estrito da própria célula, e o deslocamento reverso `-(horizon - 1)` posiciona o alvo `horizon` passos à frente do último atributo.",
+      "timeout_seconds": 10,
+      "memory_limit_mb": 384
+    },
+    {
+      "id": "m05-ex05",
+      "module_id": "mod-05-machine-learning",
+      "order": 5,
+      "title": "Validação Cruzada Temporal (TimeSeriesSplit) e Comparação de Regressores",
+      "statement": "Para comparar modelos lineares regularizados e ensembles em séries de carga PRB sem usar folds futuros no treino, utilizamos `sklearn.model_selection.TimeSeriesSplit`.\n\nImplemente `evaluate_temporal_models(X: np.ndarray | pd.DataFrame, y: np.ndarray | pd.Series, n_splits: int = 4, gap: int = 0, random_state: int = 42) -> dict[str, Any]`:\n- Valide `X` (2D finito, `>= 1` coluna), `y` (1D finito, mesmo comprimento de `X`), `n_splits >= 2`, `gap >= 0` e `random_state` inteiro (não-bool).\n- Avalie exatamente os três modelos encapsulados em `Pipeline([(\"scaler\", StandardScaler()), (\"model\", ...)])`:\n  - `\"ridge\"`: `Ridge(alpha=1.0)`\n  - `\"lasso\"`: `Lasso(alpha=0.05, random_state=random_state, max_iter=5000)`\n  - `\"random_forest\"`: `RandomForestRegressor(n_estimators=40, max_depth=6, random_state=random_state)`\n- Execute `TimeSeriesSplit(n_splits=n_splits, gap=gap)` e, em cada fold $k$, ajuste cada pipeline exclusivamente em `(X[train_idx], y[train_idx])` e calcule `root_mean_squared_error`, `mean_absolute_error` e `r2_score` em `val_idx`.\n- Retorne:\n  - `\"models\"`: dicionário por nome de modelo contendo `{\"mean_rmse\", \"std_rmse\", \"mean_mae\", \"mean_r2\", \"fold_rmses\"}`;\n  - `\"best_model\"`: nome do modelo com menor `mean_rmse` (desempate por ordem alfabética);\n  - `\"n_splits\"`: `n_splits`, `\"gap\"`: `gap`.",
+      "context": "A comparação justa entre `Ridge`, `Lasso` e `RandomForestRegressor` sob `TimeSeriesSplit` evita selecionar modelos complexos que apenas memorizam o futuro em uma validação cruzada aleatória.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "cross_validation",
+        "linear_regularized_models",
+        "tree_ensembles"
+      ],
+      "requirements": [
+        "Em todos os folds, cada modelo deve estar encapsulado em `Pipeline` com `StandardScaler` ajustado apenas no fold de treino.",
+        "Aceitar tanto `np.ndarray` quanto `pd.DataFrame`/`pd.Series` convertendo com segurança para NumPy.",
+        "Retornar `fold_rmses` com exatamente `n_splits` valores na ordem cronológica dos folds.",
+        "Selecionar `best_model` pelo menor `mean_rmse`."
+      ],
+      "starter_code": "\"\"\"Comparação de modelos lineares regularizados e Random Forest com TimeSeriesSplit.\"\"\"\n\nfrom typing import Any\n\nimport numpy as np\nimport pandas as pd\nfrom sklearn.ensemble import RandomForestRegressor\nfrom sklearn.linear_model import Lasso, Ridge\nfrom sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error\nfrom sklearn.model_selection import TimeSeriesSplit\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import StandardScaler\n\n\ndef evaluate_temporal_models(\n    X: np.ndarray | pd.DataFrame,\n    y: np.ndarray | pd.Series,\n    n_splits: int = 4,\n    gap: int = 0,\n    random_state: int = 42,\n) -> dict[str, Any]:\n    \"\"\"Compara Ridge, Lasso e RandomForestRegressor via TimeSeriesSplit sem leakage.\"\"\"\n    raise NotImplementedError(\"Implemente evaluate_temporal_models\")\n",
+      "examples": [
+        {
+          "input": "Série temporal não linear de 150 pontos, n_splits=4",
+          "output": "best_model='random_forest', models['random_forest']['mean_rmse'] < models['ridge']['mean_rmse']",
+          "explanation": "Em relação não linear, RandomForestRegressor obtém menor RMSE médio temporal."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Seleção de Ridge/Lasso em dinâmica linear e estrutura da saída",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(42)\nX = rng.normal(size=(140, 5))\ny = 3.0 * X[:, 0] - 2.0 * X[:, 1] + rng.normal(0, 0.2, size=140)\nres = evaluate_temporal_models(X, y, n_splits=4, gap=0, random_state=42)\nassert set(res['models'].keys()) == {'ridge', 'lasso', 'random_forest'}\nassert res['best_model'] in {'ridge', 'lasso'}\nfor m in res['models'].values():\n    assert len(m['fold_rmses']) == 4\n    assert m['mean_rmse'] > 0.0\nassert res['models'][res['best_model']]['mean_rmse'] < 0.5",
+          "hint_on_fail": "Construa os três Pipelines e itere pelos splits de TimeSeriesSplit(n_splits=n_splits, gap=gap)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Superioridade de RandomForestRegressor em relação não linear com DataFrame",
+          "test_code": "import numpy as np\nimport pandas as pd\nrng = np.random.default_rng(12)\nX_df = pd.DataFrame({\n    'sinr': rng.uniform(-5, 25, size=180),\n    'ues': rng.integers(1, 50, size=180),\n    'noise': rng.normal(size=180),\n})\ny_s = pd.Series(np.where(X_df['sinr'] > 10.0, 0.85, 0.25) + 0.01 * X_df['ues'] * (X_df['sinr'] > 5.0) + rng.normal(0, 0.03, size=180))\nres = evaluate_temporal_models(X_df, y_s, n_splits=3, gap=1, random_state=42)\nassert res['best_model'] == 'random_forest'\nassert res['gap'] == 1 and res['n_splits'] == 3\nassert res['models']['random_forest']['mean_rmse'] < res['models']['ridge']['mean_rmse']",
+          "hint_on_fail": "Aceite DataFrames e Series convertendo para np.asarray(..., dtype=float)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Determinismo com random_state fixo e cálculo consistente de std_rmse",
+          "test_code": "import math\nimport numpy as np\nrng = np.random.default_rng(7)\nX = rng.normal(size=(100, 4))\ny = np.sin(X[:, 0]) + 0.5 * X[:, 1]**2\nr1 = evaluate_temporal_models(X, y, n_splits=3, random_state=42)\nr2 = evaluate_temporal_models(X, y, n_splits=3, random_state=42)\nassert r1 == r2\nrf = r1['models']['random_forest']\nassert math.isclose(rf['mean_rmse'], float(np.mean(rf['fold_rmses'])), rel_tol=1e-9)\nassert math.isclose(rf['std_rmse'], float(np.std(rf['fold_rmses'])), rel_tol=1e-9)",
+          "hint_on_fail": "Passe random_state para Lasso e RandomForestRegressor e use np.mean/np.std sobre fold_rmses."
+        },
+        {
+          "id": "hid-02",
+          "name": "Respeito ao parâmetro gap reduzindo o tamanho efetivo da CV",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(5)\nX = rng.normal(size=(80, 3))\ny = X[:, 0] * 2.0 + rng.normal(0, 0.1, size=80)\nr_no_gap = evaluate_temporal_models(X, y, n_splits=3, gap=0)\nr_with_gap = evaluate_temporal_models(X, y, n_splits=3, gap=5)\nassert r_no_gap['models']['ridge']['mean_rmse'] != r_with_gap['models']['ridge']['mean_rmse']",
+          "hint_on_fail": "Repasse gap=gap ao instanciar TimeSeriesSplit(n_splits=n_splits, gap=gap)."
+        },
+        {
+          "id": "hid-03",
+          "name": "Rejeição de dados não finitos, tamanho insuficiente e parâmetros inválidos",
+          "test_code": "import numpy as np\nX = np.ones((20, 2))\ny = np.ones(20)\nfor fn in [\n    lambda: evaluate_temporal_models(X, y, n_splits=1),\n    lambda: evaluate_temporal_models(X, y, gap=-1),\n    lambda: evaluate_temporal_models(X, y, random_state=True),\n    lambda: evaluate_temporal_models(X[:10], y[:10], n_splits=5, gap=5),\n    lambda: evaluate_temporal_models(np.array([[1.0, np.nan]] * 20), y),\n    lambda: evaluate_temporal_models(X, y[:19]),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide dimensões, finitude e deixe/valide TimeSeriesSplit antes do laço."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso correto de `TimeSeriesSplit` com suporte a `gap`.",
+        "Encapsulamento de `StandardScaler` dentro de cada modelo para evitar vazamento entre folds.",
+        "Determinismo e seleção consistente por menor `mean_rmse`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Valide `X` e `y` como arrays `float` finitos (2D e 1D) com mesmo número de linhas e `n_splits >= 2`, `gap >= 0`."
+        },
+        {
+          "level": 2,
+          "text": "Crie uma fábrica ou dicionário com os 3 modelos (`ridge`, `lasso`, `random_forest`) e instancie `Pipeline([('scaler', StandardScaler()), ('model', estimator)])` por fold (ou `clone`)."
+        },
+        {
+          "level": 3,
+          "text": "Use `list(tscv.split(x_arr))` antes dos loops; se `n_samples` for insuficiente para `n_splits` e `gap`, o próprio `TimeSeriesSplit.split` levantará `ValueError`."
+        }
+      ],
+      "reference_solution": "\"\"\"Comparação de modelos lineares regularizados e Random Forest com TimeSeriesSplit.\"\"\"\n\nfrom typing import Any\n\nimport numpy as np\nimport pandas as pd\nfrom sklearn.ensemble import RandomForestRegressor\nfrom sklearn.linear_model import Lasso, Ridge\nfrom sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error\nfrom sklearn.model_selection import TimeSeriesSplit\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import StandardScaler\n\n\ndef evaluate_temporal_models(\n    X: np.ndarray | pd.DataFrame,\n    y: np.ndarray | pd.Series,\n    n_splits: int = 4,\n    gap: int = 0,\n    random_state: int = 42,\n) -> dict[str, Any]:\n    \"\"\"Compara Ridge, Lasso e RandomForestRegressor via TimeSeriesSplit sem leakage.\"\"\"\n    if isinstance(n_splits, bool) or not isinstance(n_splits, int) or n_splits < 2:\n        raise ValueError(\"n_splits deve ser inteiro >= 2.\")\n    if isinstance(gap, bool) or not isinstance(gap, int) or gap < 0:\n        raise ValueError(\"gap deve ser inteiro >= 0.\")\n    if isinstance(random_state, bool) or not isinstance(random_state, int):\n        raise ValueError(\"random_state deve ser inteiro.\")\n\n    x_arr = np.asarray(X, dtype=float)\n    y_arr = np.asarray(y, dtype=float)\n    if x_arr.ndim != 2 or x_arr.shape[0] < 3 or x_arr.shape[1] < 1:\n        raise ValueError(\"X deve ser matriz 2D válida.\")\n    if y_arr.ndim != 1 or y_arr.shape[0] != x_arr.shape[0]:\n        raise ValueError(\"y deve ser vetor 1D compatível com X.\")\n    if not np.isfinite(x_arr).all() or not np.isfinite(y_arr).all():\n        raise ValueError(\"X e y devem conter apenas valores finitos.\")\n\n    tscv = TimeSeriesSplit(n_splits=n_splits, gap=gap)\n    splits = list(tscv.split(x_arr))\n\n    def _make_estimators() -> dict[str, Any]:\n        return {\n            \"ridge\": Ridge(alpha=1.0),\n            \"lasso\": Lasso(alpha=0.05, random_state=random_state, max_iter=5000),\n            \"random_forest\": RandomForestRegressor(\n                n_estimators=40,\n                max_depth=6,\n                random_state=random_state,\n            ),\n        }\n\n    results: dict[str, dict[str, Any]] = {}\n    for name, base_model in _make_estimators().items():\n        fold_rmses: list[float] = []\n        fold_maes: list[float] = []\n        fold_r2s: list[float] = []\n        for train_idx, val_idx in splits:\n            pipe = Pipeline(\n                [\n                    (\"scaler\", StandardScaler()),\n                    (\"model\", _make_estimators()[name]),\n                ]\n            )\n            pipe.fit(x_arr[train_idx], y_arr[train_idx])\n            preds = pipe.predict(x_arr[val_idx])\n            fold_rmses.append(float(root_mean_squared_error(y_arr[val_idx], preds)))\n            fold_maes.append(float(mean_absolute_error(y_arr[val_idx], preds)))\n            fold_r2s.append(float(r2_score(y_arr[val_idx], preds)))\n\n        results[name] = {\n            \"mean_rmse\": float(np.mean(fold_rmses)),\n            \"std_rmse\": float(np.std(fold_rmses)),\n            \"mean_mae\": float(np.mean(fold_maes)),\n            \"mean_r2\": float(np.mean(fold_r2s)),\n            \"fold_rmses\": fold_rmses,\n        }\n\n    best_model = min(sorted(results.keys()), key=lambda k: results[k][\"mean_rmse\"])\n    return {\n        \"models\": results,\n        \"best_model\": best_model,\n        \"n_splits\": n_splits,\n        \"gap\": gap,\n    }\n",
+      "solution_explanation": "Cada fold ajusta um `Pipeline(StandardScaler + estimador)` independente usando somente índices passados `train_idx`, assegurando que médias, desvios e árvores nunca vejam os blocos futuros de validação.",
+      "timeout_seconds": 10,
+      "memory_limit_mb": 384
+    },
+    {
+      "id": "m05-ex06",
+      "module_id": "mod-05-machine-learning",
+      "order": 6,
+      "title": "Auditoria Empírica e Forense de Data Leakage (CV Vazado vs. Diagnóstico de Split)",
+      "statement": "Em experimentos com muitas features ruidosas ($p \\gg n$ ou $p \\approx n$), aplicar seleção de atributos (`SelectKBest`) ou padronização (`StandardScaler`) sobre todo o dataset antes da validação cruzada infla dramaticamente o ROC-AUC por memorização do ruído nos folds de validação.\n\nImplemente duas funções de auditoria científica:\n\n1. `benchmark_leakage_vs_clean_cv(X: np.ndarray, y: np.ndarray, k_best: int = 5, n_splits: int = 5, random_state: int = 42) -> dict[str, Any]`:\n   - Valide `X` (2D finito) e `y` (1D binário `{0, 1}` com pelo menos `n_splits` amostras em cada classe).\n   - Defina `k = min(k_best, X.shape[1])` e `cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)`.\n   - **Fluxo com Leakage (`\"leaky\"`)**: aplique `StandardScaler().fit_transform(X)` e `SelectKBest(f_classif, k=k).fit_transform(X_scaled, y)` no dataset **inteiro** antes do loop de CV, avaliando `LogisticRegression(max_iter=1000, random_state=random_state)` em cada fold.\n   - **Fluxo Limpo (`\"clean\"`)**: encapsule `Pipeline([(\"scaler\", StandardScaler()), (\"selector\", SelectKBest(f_classif, k=k)), (\"clf\", LogisticRegression(max_iter=1000, random_state=random_state))])` ajustado **dentro** de cada fold.\n   - Retorne `{\"leaky_accuracy\", \"clean_accuracy\", \"leaky_roc_auc\", \"clean_roc_auc\", \"optimistic_gap_roc_auc\", \"leakage_detected\"}`, onde `optimistic_gap_roc_auc = leaky_roc_auc - clean_roc_auc` e `leakage_detected = bool(optimistic_gap_roc_auc > 0.05)`.\n\n2. `diagnose_scaled_split(X_train_scaled: np.ndarray, X_test_scaled: np.ndarray, tol: float = 1e-6) -> dict[str, Any]`:\n   - Dado um par `(X_train_scaled, X_test_scaled)` com mesmo número de colunas (`>= 1`) e `>= 2` linhas cada:\n   - Calcule os desvios máximos absolutos da média em relação a `0` e do desvio-padrão (`ddof=0`) em relação a `1`, tanto em `X_train_scaled` quanto no conjunto concatenado `X_full = np.vstack([X_train_scaled, X_test_scaled])`.\n   - Classifique `diagnosis` como:\n     - `\"clean_train_fit\"`: se `train_max_abs_mean <= tol` e `train_max_std_err <= tol`;\n     - `\"global_leakage_suspected\"`: senão, se `full_max_abs_mean <= tol` e `full_max_std_err <= tol`;\n     - `\"unstandardized_or_shifted\"`: caso contrário.",
+      "context": "A assinatura matemática de um `StandardScaler` vazado antes do split é inequívoca: a média global do conjunto concatenado é `0.0` e a variância global é `1.0`, mas a média do treino sozinho não é `0.0`.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "data_leakage_prevention",
+        "cross_validation",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "Em `benchmark_leakage_vs_clean_cv`, usar exatamente os mesmos folds de `StratifiedKFold` em ambos os fluxos.",
+        "Em dados puramente aleatórios de alta dimensão, o fluxo vazado deve apresentar `leaky_roc_auc` muito acima de `0.5` enquanto o fluxo limpo permanece próximo ao acaso (`~0.5`), disparando `leakage_detected=True`.",
+        "Em `diagnose_scaled_split`, distinguir com precisão `'clean_train_fit'`, `'global_leakage_suspected'` e `'unstandardized_or_shifted'`."
+      ],
+      "starter_code": "\"\"\"Auditoria empírica de bias otimista e diagnóstico forense de StandardScaler vazado.\"\"\"\n\nimport math\nfrom typing import Any\n\nimport numpy as np\nfrom sklearn.feature_selection import SelectKBest, f_classif\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score, roc_auc_score\nfrom sklearn.model_selection import StratifiedKFold\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import StandardScaler\n\n\ndef benchmark_leakage_vs_clean_cv(\n    X: np.ndarray,\n    y: np.ndarray,\n    k_best: int = 5,\n    n_splits: int = 5,\n    random_state: int = 42,\n) -> dict[str, Any]:\n    \"\"\"Compara CV com pré-processamento/seleção vazada vs. Pipeline dentro da CV.\"\"\"\n    raise NotImplementedError(\"Implemente benchmark_leakage_vs_clean_cv\")\n\n\ndef diagnose_scaled_split(\n    X_train_scaled: np.ndarray,\n    X_test_scaled: np.ndarray,\n    tol: float = 1e-6,\n) -> dict[str, Any]:\n    \"\"\"Diagnostica se um split escalonado foi ajustado só no treino ou no dataset inteiro.\"\"\"\n    raise NotImplementedError(\"Implemente diagnose_scaled_split\")\n",
+      "examples": [
+        {
+          "input": "Ruído puro N(0,1) com 80 amostras e 200 features, k_best=5",
+          "output": "clean_roc_auc ~ 0.50, leaky_roc_auc > 0.80, leakage_detected=True",
+          "explanation": "SelectKBest ajustado antes do split seleciona ruído correlacionado ao alvo na validação."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Demonstração de bias otimista severo em ruído de alta dimensão",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(42)\nX_noise = rng.normal(size=(80, 200))\ny_rand = np.array([0] * 40 + [1] * 40)\nrng.shuffle(y_rand)\nres = benchmark_leakage_vs_clean_cv(X_noise, y_rand, k_best=5, n_splits=5, random_state=42)\nassert res['leaky_roc_auc'] > 0.78\nassert 0.30 <= res['clean_roc_auc'] <= 0.65\nassert res['optimistic_gap_roc_auc'] > 0.20\nassert res['leakage_detected'] is True",
+          "hint_on_fail": "No fluxo limpo, coloque StandardScaler e SelectKBest dentro do Pipeline ajustado apenas em train_idx."
+        },
+        {
+          "id": "pub-02",
+          "name": "Diagnóstico forense de split limpo vs. scaler global vazado",
+          "test_code": "import numpy as np\nfrom sklearn.preprocessing import StandardScaler\nrng = np.random.default_rng(10)\nX_tr = rng.normal(0.0, 1.0, size=(50, 3))\nX_te = rng.normal(5.0, 2.0, size=(20, 3))\nsc_clean = StandardScaler().fit(X_tr)\nd1 = diagnose_scaled_split(sc_clean.transform(X_tr), sc_clean.transform(X_te))\nassert d1['diagnosis'] == 'clean_train_fit'\nsc_leaky = StandardScaler().fit(np.vstack([X_tr, X_te]))\nd2 = diagnose_scaled_split(sc_leaky.transform(X_tr), sc_leaky.transform(X_te))\nassert d2['diagnosis'] == 'global_leakage_suspected'\nd3 = diagnose_scaled_split(X_tr, X_te)\nassert d3['diagnosis'] == 'unstandardized_or_shifted'",
+          "hint_on_fail": "Verifique primeiro se X_train_scaled tem média ~0 e std ~1; caso negativo, verifique X_full."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Sem vazamento em sinal forte: ambos os fluxos convergem sem falso alarme",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(42)\nX = rng.normal(size=(120, 4))\ny = (X[:, 0] + 0.8 * X[:, 1] > 0).astype(int)\nres = benchmark_leakage_vs_clean_cv(X, y, k_best=2, n_splits=4, random_state=42)\nassert res['clean_roc_auc'] > 0.90\nassert abs(res['optimistic_gap_roc_auc']) < 0.05\nassert res['leakage_detected'] is False",
+          "hint_on_fail": "Quando há poucas features com sinal forte, ambos os fluxos obtêm ROC-AUC similar."
+        },
+        {
+          "id": "hid-02",
+          "name": "Métricas detalhadas e determinismo em diagnose_scaled_split",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(3)\nX_tr = rng.normal(1.0, 2.0, size=(40, 2))\nX_te = rng.normal(3.0, 4.0, size=(15, 2))\nX_all = np.vstack([X_tr, X_te])\nX_all_s = (X_all - X_all.mean(axis=0)) / X_all.std(axis=0, ddof=0)\nrep = diagnose_scaled_split(X_all_s[:40], X_all_s[40:])\nassert rep['diagnosis'] == 'global_leakage_suspected'\nassert rep['full_max_abs_mean'] < 1e-12 and rep['full_max_std_err'] < 1e-12\nassert rep['train_max_abs_mean'] > 0.1",
+          "hint_on_fail": "Retorne train_max_abs_mean, full_max_abs_mean, train_max_std_err, full_max_std_err e diagnosis."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de entradas em ambas as funções",
+          "test_code": "import numpy as np\nX = np.ones((20, 3))\ny = np.array([0] * 18 + [1] * 2)\nfor fn in [\n    lambda: benchmark_leakage_vs_clean_cv(X, y, n_splits=5),\n    lambda: benchmark_leakage_vs_clean_cv(X, np.zeros(20, dtype=int)),\n    lambda: benchmark_leakage_vs_clean_cv(X, y, k_best=0),\n    lambda: diagnose_scaled_split(np.ones((1, 2)), np.ones((2, 2))),\n    lambda: diagnose_scaled_split(np.ones((3, 2)), np.ones((3, 3))),\n    lambda: diagnose_scaled_split(np.ones((3, 2)), np.ones((3, 2)), tol=0.0),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Garanta que cada classe tem >= n_splits exemplos para StratifiedKFold e cheque tol > 0."
+        }
+      ],
+      "evaluation_criteria": [
+        "Reprodução fiel do fenômeno de *optimistic bias* quando seleção e normalização ocorrem fora da CV.",
+        "Uso estrito de `Pipeline` dentro de `StratifiedKFold` para avaliação imparcial.",
+        "Diagnóstico matemático exato de estatísticas padronizadas em `X_train` vs. `X_full`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Para o fluxo com leakage, transforme `X_leaky = SelectKBest(f_classif, k=k).fit_transform(StandardScaler().fit_transform(X), y)` antes de iterar pelos folds."
+        },
+        {
+          "level": 2,
+          "text": "Para o fluxo limpo, crie e ajuste `Pipeline([('scaler', StandardScaler()), ('selector', SelectKBest(f_classif, k=k)), ('clf', LogisticRegression(max_iter=1000, random_state=random_state))])` dentro de cada fold."
+        },
+        {
+          "level": 3,
+          "text": "Em `diagnose_scaled_split`, use `np.std(..., axis=0, ddof=0)` (mesma convenção do `StandardScaler` do Scikit-Learn)."
+        }
+      ],
+      "reference_solution": "\"\"\"Auditoria empírica de bias otimista e diagnóstico forense de StandardScaler vazado.\"\"\"\n\nimport math\nfrom typing import Any\n\nimport numpy as np\nfrom sklearn.feature_selection import SelectKBest, f_classif\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score, roc_auc_score\nfrom sklearn.model_selection import StratifiedKFold\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import StandardScaler\n\n\ndef benchmark_leakage_vs_clean_cv(\n    X: np.ndarray,\n    y: np.ndarray,\n    k_best: int = 5,\n    n_splits: int = 5,\n    random_state: int = 42,\n) -> dict[str, Any]:\n    \"\"\"Compara CV com pré-processamento/seleção vazada vs. Pipeline dentro da CV.\"\"\"\n    if isinstance(k_best, bool) or not isinstance(k_best, int) or k_best < 1:\n        raise ValueError(\"k_best deve ser inteiro >= 1.\")\n    if isinstance(n_splits, bool) or not isinstance(n_splits, int) or n_splits < 2:\n        raise ValueError(\"n_splits deve ser inteiro >= 2.\")\n    if isinstance(random_state, bool) or not isinstance(random_state, int):\n        raise ValueError(\"random_state deve ser inteiro.\")\n\n    x_arr = np.asarray(X, dtype=float)\n    y_arr = np.asarray(y)\n    if x_arr.ndim != 2 or x_arr.shape[0] < n_splits * 2 or x_arr.shape[1] < 1:\n        raise ValueError(\"X inválido para validação cruzada.\")\n    if y_arr.ndim != 1 or y_arr.shape[0] != x_arr.shape[0] or y_arr.dtype == bool:\n        raise ValueError(\"y deve ser vetor 1D binário compatível com X.\")\n    if not np.isfinite(x_arr).all():\n        raise ValueError(\"X deve conter apenas valores finitos.\")\n    unique_vals, counts = np.unique(y_arr, return_counts=True)\n    if set(unique_vals.tolist()) != {0, 1}:\n        raise ValueError(\"y deve conter ambas as classes {0, 1}.\")\n    if int(np.min(counts)) < n_splits:\n        raise ValueError(\"Cada classe em y deve ter ao menos n_splits exemplos.\")\n    y_bin = y_arr.astype(int)\n\n    k = min(k_best, x_arr.shape[1])\n    skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)\n    folds = list(skf.split(x_arr, y_bin))\n\n    X_scaled_global = StandardScaler().fit_transform(x_arr)\n    X_leaky = SelectKBest(f_classif, k=k).fit_transform(X_scaled_global, y_bin)\n\n    leaky_accs: list[float] = []\n    leaky_aucs: list[float] = []\n    clean_accs: list[float] = []\n    clean_aucs: list[float] = []\n\n    for train_idx, val_idx in folds:\n        clf_leaky = LogisticRegression(max_iter=1000, random_state=random_state)\n        clf_leaky.fit(X_leaky[train_idx], y_bin[train_idx])\n        p_leaky = clf_leaky.predict_proba(X_leaky[val_idx])[:, 1]\n        leaky_accs.append(float(accuracy_score(y_bin[val_idx], (p_leaky >= 0.5).astype(int))))\n        leaky_aucs.append(float(roc_auc_score(y_bin[val_idx], p_leaky)))\n\n        pipe_clean = Pipeline(\n            [\n                (\"scaler\", StandardScaler()),\n                (\"selector\", SelectKBest(f_classif, k=k)),\n                (\"clf\", LogisticRegression(max_iter=1000, random_state=random_state)),\n            ]\n        )\n        pipe_clean.fit(x_arr[train_idx], y_bin[train_idx])\n        p_clean = pipe_clean.predict_proba(x_arr[val_idx])[:, 1]\n        clean_accs.append(float(accuracy_score(y_bin[val_idx], (p_clean >= 0.5).astype(int))))\n        clean_aucs.append(float(roc_auc_score(y_bin[val_idx], p_clean)))\n\n    leaky_auc = float(np.mean(leaky_aucs))\n    clean_auc = float(np.mean(clean_aucs))\n    gap = leaky_auc - clean_auc\n\n    return {\n        \"leaky_accuracy\": float(np.mean(leaky_accs)),\n        \"clean_accuracy\": float(np.mean(clean_accs)),\n        \"leaky_roc_auc\": leaky_auc,\n        \"clean_roc_auc\": clean_auc,\n        \"optimistic_gap_roc_auc\": gap,\n        \"leakage_detected\": bool(gap > 0.05),\n    }\n\n\ndef diagnose_scaled_split(\n    X_train_scaled: np.ndarray,\n    X_test_scaled: np.ndarray,\n    tol: float = 1e-6,\n) -> dict[str, Any]:\n    \"\"\"Diagnostica se um split escalonado foi ajustado só no treino ou no dataset inteiro.\"\"\"\n    if (\n        isinstance(tol, bool)\n        or not isinstance(tol, (int, float))\n        or not math.isfinite(float(tol))\n        or float(tol) <= 0.0\n    ):\n        raise ValueError(\"tol deve ser finito e > 0.\")\n\n    x_tr = np.asarray(X_train_scaled, dtype=float)\n    x_te = np.asarray(X_test_scaled, dtype=float)\n    if x_tr.ndim != 2 or x_te.ndim != 2 or x_tr.shape[0] < 2 or x_te.shape[0] < 2:\n        raise ValueError(\"X_train_scaled e X_test_scaled devem ser matrizes 2D com >= 2 linhas.\")\n    if x_tr.shape[1] < 1 or x_tr.shape[1] != x_te.shape[1]:\n        raise ValueError(\"Número de colunas incompatível.\")\n    if not np.isfinite(x_tr).all() or not np.isfinite(x_te).all():\n        raise ValueError(\"Matrizes devem conter apenas valores finitos.\")\n\n    x_full = np.vstack([x_tr, x_te])\n    train_mean_err = float(np.max(np.abs(np.mean(x_tr, axis=0))))\n    full_mean_err = float(np.max(np.abs(np.mean(x_full, axis=0))))\n    train_std_err = float(np.max(np.abs(np.std(x_tr, axis=0, ddof=0) - 1.0)))\n    full_std_err = float(np.max(np.abs(np.std(x_full, axis=0, ddof=0) - 1.0)))\n\n    tol_f = float(tol)\n    if train_mean_err <= tol_f and train_std_err <= tol_f:\n        diagnosis = \"clean_train_fit\"\n    elif full_mean_err <= tol_f and full_std_err <= tol_f:\n        diagnosis = \"global_leakage_suspected\"\n    else:\n        diagnosis = \"unstandardized_or_shifted\"\n\n    return {\n        \"train_max_abs_mean\": train_mean_err,\n        \"full_max_abs_mean\": full_mean_err,\n        \"train_max_std_err\": train_std_err,\n        \"full_max_std_err\": full_std_err,\n        \"diagnosis\": diagnosis,\n    }\n",
+      "solution_explanation": "O benchmark comprova empiricamente como o vazamento em `SelectKBest` cria correlações espúrias ilusórias, enquanto `diagnose_scaled_split` inspeciona as assinaturas de média zero e variância unitária (`ddof=0`) no treino versus no todo.",
+      "timeout_seconds": 10,
+      "memory_limit_mb": 384
+    },
+    {
+      "id": "m05-ex07",
+      "module_id": "mod-05-machine-learning",
+      "order": 7,
+      "title": "Classificação Desbalanceada de Falhas de Handover (class_weight + PR-AUC + Limiar Ótimo)",
+      "statement": "Falhas de handover (Radio Link Failure) em células 5G correspondem tipicamente a apenas 3%–8% das transições de mobilidade. Nesse regime desbalanceado, a curva Precisão-Revocação (**PR-AUC**) é mais informativa que ROC-AUC, e o limiar padrão $\\tau = 0.5$ raramente maximiza o F1-score.\n\nImplemente `train_imbalanced_handover_classifier(X_train, y_train, X_val, y_val, X_test, y_test, random_state: int = 42) -> dict[str, Any]`:\n- Valide que todas as matrizes são 2D com mesmo número de colunas (sem infinitos) e todos os alvos são 1D binários `{0, 1}` contendo ambas as classes `{0, 1}` em `y_train`, `y_val` e `y_test`.\n- Treine **exclusivamente** em `(X_train, y_train)` o `Pipeline`:\n  `Pipeline([(\"imputer\", SimpleImputer(strategy=\"median\")), (\"clf\", RandomForestClassifier(n_estimators=80, max_depth=8, class_weight=\"balanced_subsample\", random_state=random_state))])`.\n- Na validação `(X_val, y_val)`:\n  - Calcule `val_probs = pipe.predict_proba(X_val)[:, 1]` e `val_pr_auc = average_precision_score(y_val, val_probs)`.\n  - Busque `best_threshold` sobre os limiares candidatos $\\tau \\in [0.05, 0.95]$ (combinando limiares únicos de `precision_recall_curve` clipados em $[0.05, 0.95]$ e uma grade uniforme `np.linspace(0.05, 0.95, 19)`) para maximizar o **F1-score na validação** (desempate por maior revocação, depois menor limiar). **Nunca use `y_test` nessa escolha!**\n- No conjunto de teste `(X_test, y_test)`:\n  - Avalie `test_probs = pipe.predict_proba(X_test)[:, 1]`, `test_pr_auc`, `test_roc_auc`, `test_f1_default` (em $\\tau = 0.5$), `test_f1_tuned`, `test_precision_tuned` e `test_recall_tuned` (usando `best_threshold`).\n- Retorne dicionário com `\"model\"`, `\"best_threshold\"`, `\"val_pr_auc\"`, `\"val_best_f1\"`, `\"test_pr_auc\"`, `\"test_roc_auc\"`, `\"test_f1_default\"`, `\"test_f1_tuned\"`, `\"test_precision_tuned\"`, `\"test_recall_tuned\"`.",
+      "context": "Otimizar o ponto de operação $\\tau$ sobre um conjunto de validação separado (e nunca sobre o teste) preserva a imparcialidade da avaliação final de um detector de falhas raras em xApps RRM.",
+      "difficulty": "hard",
+      "xp": 50,
+      "concepts": [
+        "classification_metrics",
+        "tree_ensembles",
+        "data_leakage_prevention"
+      ],
+      "requirements": [
+        "Usar `RandomForestClassifier` com `class_weight='balanced_subsample'` e `random_state` determinístico dentro de `Pipeline`.",
+        "`best_threshold` deve depender exclusivamente de `(X_val, y_val)` — alterar `y_test` ou permutar `X_test` não pode modificar `best_threshold`.",
+        "Tratar `NaN` nas features via `SimpleImputer(strategy='median')` ajustado somente em `X_train`.",
+        "Retornar todas as métricas como `float` Python dentro de `[0.0, 1.0]`."
+      ],
+      "starter_code": "\"\"\"Detecção desbalanceada de falhas de handover 5G com PR-AUC e ajuste de limiar.\"\"\"\n\nfrom typing import Any\n\nimport numpy as np\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.metrics import (\n    average_precision_score,\n    f1_score,\n    precision_recall_curve,\n    precision_score,\n    recall_score,\n    roc_auc_score,\n)\nfrom sklearn.pipeline import Pipeline\n\n\ndef train_imbalanced_handover_classifier(\n    X_train: np.ndarray,\n    y_train: np.ndarray,\n    X_val: np.ndarray,\n    y_val: np.ndarray,\n    X_test: np.ndarray,\n    y_test: np.ndarray,\n    random_state: int = 42,\n) -> dict[str, Any]:\n    \"\"\"Treina RandomForest balanceada, ajusta limiar na validação e avalia no teste.\"\"\"\n    raise NotImplementedError(\"Implemente train_imbalanced_handover_classifier\")\n",
+      "examples": [
+        {
+          "input": "Dataset sintético 5G com 6% de falhas de handover (RSRP baixo, velocidade alta, SINR degradado)",
+          "output": "test_pr_auc > 0.70, test_f1_tuned >= 0.65",
+          "explanation": "Balanceamento por subamostragem + ajuste de limiar na validação recuperam alta F1 sem vazar o teste."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Alta PR-AUC e F1 em detecção desbalanceada de falhas de handover",
+          "test_code": "import numpy as np\ndef make_ho_data(seed, n=700):\n    rng = np.random.default_rng(seed)\n    rsrp = rng.normal(-92.0, 8.0, size=n)\n    sinr = rng.normal(10.0, 5.0, size=n)\n    speed = rng.uniform(5.0, 110.0, size=n)\n    ping_pong = rng.poisson(0.6, size=n).astype(float)\n    logit = -1.8 + (-0.28) * (rsrp + 95.0) + (-0.35) * (sinr - 5.0) + 0.03 * (speed - 60.0) + 0.9 * ping_pong\n    prob = 1.0 / (1.0 + np.exp(-logit))\n    y = (prob > 0.5).astype(int)\n    X = np.column_stack([rsrp, sinr, speed, ping_pong])\n    return X, y\nX, y = make_ho_data(42, n=700)\nres = train_imbalanced_handover_classifier(X[:400], y[:400], X[400:550], y[400:550], X[550:], y[550:], random_state=42)\nassert 0.05 <= res['best_threshold'] <= 0.95\nassert res['val_pr_auc'] > 0.75 and res['test_pr_auc'] > 0.75\nassert res['test_f1_tuned'] >= 0.65\nassert res['test_roc_auc'] > 0.85",
+          "hint_on_fail": "Combine RandomForestClassifier(class_weight='balanced_subsample') com varredura determinística de limiar em y_val."
+        },
+        {
+          "id": "pub-02",
+          "name": "Ausência de leakage: best_threshold independente de X_test/y_test",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(11)\nX = rng.normal(size=(300, 3))\ny = ((X[:, 0] + 0.7 * X[:, 1]) > 1.3).astype(int)\nX_tr, y_tr = X[:180], y[:180]\nX_va, y_va = X[180:240], y[180:240]\nX_te, y_te = X[240:], y[240:]\nr1 = train_imbalanced_handover_classifier(X_tr, y_tr, X_va, y_va, X_te, y_te, random_state=42)\nr2 = train_imbalanced_handover_classifier(X_tr, y_tr, X_va, y_va, X_te * 100.0, 1 - y_te, random_state=42)\nassert r1['best_threshold'] == r2['best_threshold']\nassert r1['val_pr_auc'] == r2['val_pr_auc'] and r1['val_best_f1'] == r2['val_best_f1']",
+          "hint_on_fail": "Calcule best_threshold antes mesmo de tocar X_test ou y_test."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Imputação segura de NaN em treino, validação e teste",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(7)\nX = rng.normal(size=(240, 3))\ny = (X[:, 0] > 1.1).astype(int)\nX[5, 0] = np.nan\nX[190, 1] = np.nan\nX[225, 2] = np.nan\nres = train_imbalanced_handover_classifier(X[:140], y[:140], X[140:195], y[140:195], X[195:], y[195:])\nassert 0.0 <= res['test_pr_auc'] <= 1.0\nassert 0.0 <= res['test_f1_tuned'] <= 1.0",
+          "hint_on_fail": "Mantenha SimpleImputer(strategy='median') como primeiro passo do Pipeline."
+        },
+        {
+          "id": "hid-02",
+          "name": "Recompensa por ajuste de limiar vs. limiar fixo 0.5 em desbalanceamento forte",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(21)\nX = rng.normal(size=(400, 3))\nscore = 2.0 * X[:, 0] - 1.5 * X[:, 1]\ny = (score > np.quantile(score, 0.92)).astype(int)\nres = train_imbalanced_handover_classifier(X[:220], y[:220], X[220:310], y[220:310], X[310:], y[310:], random_state=42)\nassert res['test_f1_tuned'] >= res['test_f1_default'] - 0.05\nassert res['test_pr_auc'] > 0.65",
+          "hint_on_fail": "Verifique se precision_recall_curve está alinhado corretamente e se o desempate prioriza maior F1 na validação."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de classes únicas e dimensões incompatíveis",
+          "test_code": "import numpy as np\nX = np.ones((30, 2))\ny_ok = np.array([0] * 25 + [1] * 5)\ny_one = np.zeros(30, dtype=int)\nfor args in [\n    (X, y_one, X, y_ok, X, y_ok),\n    (X, y_ok, X, y_one, X, y_ok),\n    (X, y_ok, X, y_ok, X, y_one),\n    (X[:, :1], y_ok, X, y_ok, X, y_ok),\n    (X, y_ok, X, y_ok, X, y_ok, True),\n]:\n    try:\n        train_imbalanced_handover_classifier(*args)\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Exija ambas as classes {0, 1} em y_train, y_val e y_test e random_state não-bool."
+        }
+      ],
+      "evaluation_criteria": [
+        "Treino sensível ao desbalanceamento (`class_weight='balanced_subsample'`) com `SimpleImputer` no `Pipeline`.",
+        "Otimização de limiar estritamente isolada no conjunto de validação.",
+        "Avaliação completa por PR-AUC, ROC-AUC, F1, precisão e revocação."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Valide os três splits `(X_train, y_train)`, `(X_val, y_val)`, `(X_test, y_test)` verificando mesmas colunas, infinitos e presença de `{0, 1}` em cada `y`."
+        },
+        {
+          "level": 2,
+          "text": "Monte candidatos de limiar combinando `np.linspace(0.05, 0.95, 19)` com os limiares únicos de `precision_recall_curve(y_val, val_probs)` restringidos a `[0.05, 0.95]`."
+        },
+        {
+          "level": 3,
+          "text": "Para cada candidato `tau`, calcule `f1_score(y_val, (val_probs >= tau).astype(int), zero_division=0)` e escolha aquele que maximiza `(f1, recall, -tau)`."
+        }
+      ],
+      "reference_solution": "\"\"\"Detecção desbalanceada de falhas de handover 5G com PR-AUC e ajuste de limiar.\"\"\"\n\nfrom typing import Any\n\nimport numpy as np\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.metrics import (\n    average_precision_score,\n    f1_score,\n    precision_recall_curve,\n    precision_score,\n    recall_score,\n    roc_auc_score,\n)\nfrom sklearn.pipeline import Pipeline\n\n\ndef _validate_split(X: np.ndarray, y: np.ndarray, name: str) -> tuple[np.ndarray, np.ndarray]:\n    x_arr = np.asarray(X, dtype=float)\n    y_arr = np.asarray(y)\n    if x_arr.ndim != 2 or x_arr.shape[0] < 2 or x_arr.shape[1] < 1:\n        raise ValueError(f\"X_{name} deve ser matriz 2D válida.\")\n    if np.isinf(x_arr).any():\n        raise ValueError(f\"X_{name} não pode conter infinitos.\")\n    if y_arr.ndim != 1 or y_arr.shape[0] != x_arr.shape[0] or y_arr.dtype == bool:\n        raise ValueError(f\"y_{name} deve ser vetor 1D binário compatível.\")\n    if not set(np.unique(y_arr).tolist()) == {0, 1}:\n        raise ValueError(f\"y_{name} deve conter ambas as classes {{0, 1}}.\")\n    return x_arr, y_arr.astype(int)\n\n\ndef train_imbalanced_handover_classifier(\n    X_train: np.ndarray,\n    y_train: np.ndarray,\n    X_val: np.ndarray,\n    y_val: np.ndarray,\n    X_test: np.ndarray,\n    y_test: np.ndarray,\n    random_state: int = 42,\n) -> dict[str, Any]:\n    \"\"\"Treina RandomForest balanceada, ajusta limiar na validação e avalia no teste.\"\"\"\n    if isinstance(random_state, bool) or not isinstance(random_state, int):\n        raise ValueError(\"random_state deve ser inteiro.\")\n\n    x_tr, y_tr = _validate_split(X_train, y_train, \"train\")\n    x_va, y_va = _validate_split(X_val, y_val, \"val\")\n    x_te, y_te = _validate_split(X_test, y_test, \"test\")\n    if not (x_tr.shape[1] == x_va.shape[1] == x_te.shape[1]):\n        raise ValueError(\"Todos os splits devem ter o mesmo número de colunas.\")\n    if np.all(np.isnan(x_tr), axis=0).any():\n        raise ValueError(\"X_train contém coluna 100% NaN.\")\n\n    pipe = Pipeline(\n        [\n            (\"imputer\", SimpleImputer(strategy=\"median\")),\n            (\n                \"clf\",\n                RandomForestClassifier(\n                    n_estimators=80,\n                    max_depth=8,\n                    class_weight=\"balanced_subsample\",\n                    random_state=random_state,\n                ),\n            ),\n        ]\n    )\n    pipe.fit(x_tr, y_tr)\n\n    val_probs = pipe.predict_proba(x_va)[:, 1]\n    val_pr_auc = float(average_precision_score(y_va, val_probs))\n\n    _, _, pr_thresholds = precision_recall_curve(y_va, val_probs)\n    grid = np.linspace(0.05, 0.95, 19)\n    candidates = np.unique(np.concatenate([grid, np.clip(pr_thresholds, 0.05, 0.95)]))\n\n    best_tau = 0.5\n    best_key = (-1.0, -1.0, 0.0)\n    best_val_f1 = 0.0\n    for tau in candidates:\n        tau_f = float(tau)\n        preds = (val_probs >= tau_f).astype(int)\n        f1_v = float(f1_score(y_va, preds, zero_division=0))\n        rec_v = float(recall_score(y_va, preds, zero_division=0))\n        key = (round(f1_v, 12), round(rec_v, 12), -tau_f)\n        if key > best_key:\n            best_key = key\n            best_tau = tau_f\n            best_val_f1 = f1_v\n\n    test_probs = pipe.predict_proba(x_te)[:, 1]\n    test_pred_default = (test_probs >= 0.5).astype(int)\n    test_pred_tuned = (test_probs >= best_tau).astype(int)\n\n    return {\n        \"model\": pipe,\n        \"best_threshold\": float(best_tau),\n        \"val_pr_auc\": val_pr_auc,\n        \"val_best_f1\": float(best_val_f1),\n        \"test_pr_auc\": float(average_precision_score(y_te, test_probs)),\n        \"test_roc_auc\": float(roc_auc_score(y_te, test_probs)),\n        \"test_f1_default\": float(f1_score(y_te, test_pred_default, zero_division=0)),\n        \"test_f1_tuned\": float(f1_score(y_te, test_pred_tuned, zero_division=0)),\n        \"test_precision_tuned\": float(precision_score(y_te, test_pred_tuned, zero_division=0)),\n        \"test_recall_tuned\": float(recall_score(y_te, test_pred_tuned, zero_division=0)),\n    }\n",
+      "solution_explanation": "O classificador pondera automaticamente a classe minoritária em cada árvore bootstrap (`balanced_subsample`) e calibra o ponto de corte exclusivamente sobre `y_val`, evitando qualquer ajuste sobre o conjunto de teste.",
+      "timeout_seconds": 10,
+      "memory_limit_mb": 384
+    },
+    {
+      "id": "m05-ex08",
+      "module_id": "mod-05-machine-learning",
+      "order": 8,
+      "title": "Clusterização de Regimes de Tráfego Celular (KMeans + Silhouette) e Detecção de Anomalias",
+      "statement": "Sem rótulos manuais de incidentes, operadores O-RAN agrupam vetores de telemetria (PRB, throughput, usuários ativos, latência) em regimes operacionais típicos usando `StandardScaler` + `KMeans`, escolhendo $K$ pelo **índice Silhouette** e sinalizando anomalias cuja distância ao centróide mais próximo supera o quantil de treino.\n\nImplemente `class TrafficRegimeClusterer`:\n- `__init__(self, k_candidates: Sequence[int] = (2, 3, 4, 5), quantile_threshold: float = 0.95, random_state: int = 42)`:\n  - Valida `k_candidates` não vazio com inteiros `>= 2` (não-bool), `0.5 <= quantile_threshold < 1.0` e `random_state` inteiro.\n- `fit(self, X_train: np.ndarray) -> TrafficRegimeClusterer`:\n  - Valida `X_train` 2D finito com `n_samples > max(k_candidates)` e `n_features >= 1`.\n  - Ajusta `StandardScaler()` exclusivamente em `X_train` obtendo `X_scaled`.\n  - Para cada $k$ único ordenado em `k_candidates`, ajusta `KMeans(n_clusters=k, n_init=10, random_state=self.random_state)` em `X_scaled` e calcula `silhouette_score(X_scaled, labels)` e `inertia_`.\n  - Seleciona `best_k_` que maximiza o índice Silhouette (desempate por menor $k$), armazena `best_silhouette_`, `silhouette_by_k_`, `inertia_by_k_`, `scaler_`, `kmeans_` e define `distance_threshold_` = `float(np.quantile(train_min_distances, self.quantile_threshold))`, onde `train_min_distances` é a menor distância Euclidiana de cada ponto de `X_scaled` aos centróides de `kmeans_`.\n- `predict(self, X: np.ndarray) -> np.ndarray`: retorna os rótulos de cluster previstos (lança `RuntimeError` se chamado antes de `fit`).\n- `score_anomalies(self, X: np.ndarray) -> dict[str, np.ndarray]`: retorna `{\"cluster_labels\": np.ndarray[int], \"distances\": np.ndarray[float], \"is_anomaly\": np.ndarray[bool]}` onde `is_anomaly = distances > self.distance_threshold_`.",
+      "context": "A combinação de padronização de escala, seleção não supervisionada de $K$ por Silhouette e distância radial ao centróide mais próximo detecta regimes anômalos desconhecidos (*zero-day anomalies*) em estações rádio-base.",
+      "difficulty": "hard",
+      "xp": 50,
+      "concepts": [
+        "unsupervised_clustering",
+        "data_leakage_prevention",
+        "numpy_vectorization"
+      ],
+      "requirements": [
+        "Ajustar `StandardScaler`, `KMeans` e `distance_threshold_` exclusivamente em `X_train`.",
+        "Recuperar exatamente o $K$ natural de agrupamentos bem separados em testes sintéticos.",
+        "Lançar `RuntimeError` em `predict` ou `score_anomalies` antes de `fit`, e `ValueError` em dimensões incompatíveis ou dados não finitos."
+      ],
+      "starter_code": "\"\"\"Clusterização KMeans com seleção de K por Silhouette e detector de anomalias.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\n\nimport numpy as np\nfrom sklearn.cluster import KMeans\nfrom sklearn.metrics import silhouette_score\nfrom sklearn.preprocessing import StandardScaler\n\n\nclass TrafficRegimeClusterer:\n    \"\"\"Agrupa perfis de tráfego celular e sinaliza anomalias por distância a centróides.\"\"\"\n\n    def __init__(\n        self,\n        k_candidates: Sequence[int] = (2, 3, 4, 5),\n        quantile_threshold: float = 0.95,\n        random_state: int = 42,\n    ) -> None:\n        raise NotImplementedError(\"Implemente TrafficRegimeClusterer.__init__\")\n\n    def fit(self, X_train: np.ndarray) -> \"TrafficRegimeClusterer\":\n        raise NotImplementedError(\"Implemente TrafficRegimeClusterer.fit\")\n\n    def predict(self, X: np.ndarray) -> np.ndarray:\n        raise NotImplementedError(\"Implemente TrafficRegimeClusterer.predict\")\n\n    def score_anomalies(self, X: np.ndarray) -> dict[str, np.ndarray]:\n        raise NotImplementedError(\"Implemente TrafficRegimeClusterer.score_anomalies\")\n",
+      "examples": [
+        {
+          "input": "3 regimes bem separados (ocioso, eMBB, pico) + ponto anômalo distante",
+          "output": "best_k_ == 3, best_silhouette_ > 0.65, is_anomaly == True para o outlier",
+          "explanation": "O índice Silhouette seleciona K=3 automaticamente e a distância excede o quantil 95% de treino."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Descoberta correta de K=3 regimes e detecção de outlier anômalo",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(42)\nc0 = rng.normal([0.15, 10.0, 8.0], [0.03, 1.5, 1.0], size=(40, 3))\nc1 = rng.normal([0.55, 80.0, 15.0], [0.05, 4.0, 1.5], size=(40, 3))\nc2 = rng.normal([0.90, 140.0, 28.0], [0.03, 5.0, 2.0], size=(40, 3))\nX_train = np.vstack([c0, c1, c2])\ncl = TrafficRegimeClusterer(k_candidates=(2, 3, 4, 5), quantile_threshold=0.95, random_state=42)\ncl.fit(X_train)\nassert cl.best_k_ == 3\nassert cl.best_silhouette_ > 0.65\nX_probe = np.array([[0.16, 11.0, 8.2], [0.99, 500.0, 200.0]])\nscores = cl.score_anomalies(X_probe)\nassert scores['is_anomaly'].tolist() == [False, True]\nassert scores['distances'][1] > scores['distances'][0]",
+          "hint_on_fail": "Use StandardScaler().fit_transform(X_train) e kmeans_.transform(X_scaled).min(axis=1) para calcular distâncias."
+        },
+        {
+          "id": "pub-02",
+          "name": "Consistência entre predict, silhouette_by_k_ e determinismo",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(15)\nX = np.vstack([rng.normal(-4.0, 0.4, (30, 2)), rng.normal(4.0, 0.4, (30, 2))])\nc1 = TrafficRegimeClusterer(k_candidates=(4, 2, 3), random_state=42).fit(X)\nc2 = TrafficRegimeClusterer(k_candidates=(2, 3, 4), random_state=42).fit(X)\nassert c1.best_k_ == 2 and c2.best_k_ == 2\nassert list(c1.silhouette_by_k_.keys()) == [2, 3, 4]\nassert np.array_equal(c1.predict(X), c2.predict(X))\nassert np.array_equal(c1.predict(X), c1.score_anomalies(X)['cluster_labels'])",
+          "hint_on_fail": "Ordene e deduplice k_candidates antes de avaliar cada K."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Preservação do scaler contra leakage durante score_anomalies",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(7)\nX_tr = np.vstack([rng.normal(0.0, 0.5, (25, 2)), rng.normal(5.0, 0.5, (25, 2))])\ncl = TrafficRegimeClusterer(k_candidates=(2, 3), quantile_threshold=0.90, random_state=42).fit(X_tr)\nmean_before = cl.scaler_.mean_.copy()\nthr_before = cl.distance_threshold_\n_ = cl.score_anomalies(np.full((10, 2), 1e5))\nassert np.allclose(cl.scaler_.mean_, mean_before)\nassert cl.distance_threshold_ == thr_before",
+          "hint_on_fail": "Use apenas transform() em predict() e score_anomalies()."
+        },
+        {
+          "id": "hid-02",
+          "name": "Desempate determinístico por menor K e proporção aproximada de quantil no treino",
+          "test_code": "import numpy as np\nrng = np.random.default_rng(101)\nX_tr = np.vstack([rng.normal(-6.0, 0.3, (30, 2)), rng.normal(6.0, 0.3, (30, 2))])\ncl = TrafficRegimeClusterer(k_candidates=(2, 3), quantile_threshold=0.90, random_state=42).fit(X_tr)\nres_tr = cl.score_anomalies(X_tr)\nanom_rate = float(np.mean(res_tr['is_anomaly']))\nassert 0.05 <= anom_rate <= 0.15",
+          "hint_on_fail": "Calcule distance_threshold_ com np.quantile(train_min_distances, self.quantile_threshold)."
+        },
+        {
+          "id": "hid-03",
+          "name": "Erros de estado pré-fit e validações de parâmetros/dimensões",
+          "test_code": "import numpy as np\ncl = TrafficRegimeClusterer()\nfor fn in [lambda: cl.predict(np.ones((2, 2))), lambda: cl.score_anomalies(np.ones((2, 2)))]:\n    try:\n        fn()\n        assert False, 'Esperado RuntimeError'\n    except RuntimeError:\n        pass\nfor bad_init in [\n    lambda: TrafficRegimeClusterer(k_candidates=[]),\n    lambda: TrafficRegimeClusterer(k_candidates=(1, 2)),\n    lambda: TrafficRegimeClusterer(quantile_threshold=0.4),\n    lambda: TrafficRegimeClusterer(quantile_threshold=1.0),\n]:\n    try:\n        bad_init()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass\ncl_ok = TrafficRegimeClusterer(k_candidates=(2, 3)).fit(np.array([[0.,0.],[0.1,0.1],[5.,5.],[5.1,5.1]]))\nfor bad_call in [\n    lambda: TrafficRegimeClusterer(k_candidates=(2, 5)).fit(np.ones((5, 2))),\n    lambda: cl_ok.predict(np.ones((2, 3))),\n    lambda: cl_ok.score_anomalies(np.array([[1.0, np.nan]])),\n]:\n    try:\n        bad_call()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Lance RuntimeError antes de fit e valide n_samples > max(k_candidates) em fit."
+        }
+      ],
+      "evaluation_criteria": [
+        "Seleção não supervisionada determinística via `silhouette_score`.",
+        "Padronização de escala e limiar de anomalia aprendidos exclusivamente no treino.",
+        "Proteção de contrato pré-`fit` e consistência dimensional na inferência."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Valide e armazene `self._k_candidates = sorted(set(k_candidates))` no `__init__`, inicializando `self._fitted = False`."
+        },
+        {
+          "level": 2,
+          "text": "Em `fit`, ajuste `StandardScaler` em `X_train` e avalie `KMeans(n_clusters=k, n_init=10, random_state=self.random_state)` para cada `k`."
+        },
+        {
+          "level": 3,
+          "text": "`distances = np.min(self.kmeans_.transform(X_scaled), axis=1)` fornece exatamente a menor distância Euclidiana de cada amostra ao seu centróide no espaço padronizado."
+        }
+      ],
+      "reference_solution": "\"\"\"Clusterização KMeans com seleção de K por Silhouette e detector de anomalias.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\n\nimport numpy as np\nfrom sklearn.cluster import KMeans\nfrom sklearn.metrics import silhouette_score\nfrom sklearn.preprocessing import StandardScaler\n\n\nclass TrafficRegimeClusterer:\n    \"\"\"Agrupa perfis de tráfego celular e sinaliza anomalias por distância a centróides.\"\"\"\n\n    def __init__(\n        self,\n        k_candidates: Sequence[int] = (2, 3, 4, 5),\n        quantile_threshold: float = 0.95,\n        random_state: int = 42,\n    ) -> None:\n        if isinstance(k_candidates, (str, bytes)) or not isinstance(k_candidates, Sequence) or len(k_candidates) == 0:\n            raise ValueError(\"k_candidates deve ser sequência não vazia de inteiros >= 2.\")\n        cleaned_k: list[int] = []\n        for k in k_candidates:\n            if isinstance(k, bool) or not isinstance(k, int) or k < 2:\n                raise ValueError(f\"Candidato K inválido: {k!r}.\")\n            cleaned_k.append(k)\n        if (\n            isinstance(quantile_threshold, bool)\n            or not isinstance(quantile_threshold, (int, float))\n            or not math.isfinite(float(quantile_threshold))\n            or not (0.5 <= float(quantile_threshold) < 1.0)\n        ):\n            raise ValueError(\"quantile_threshold deve estar em [0.5, 1.0).\")\n        if isinstance(random_state, bool) or not isinstance(random_state, int):\n            raise ValueError(\"random_state deve ser inteiro.\")\n\n        self.k_candidates = sorted(set(cleaned_k))\n        self.quantile_threshold = float(quantile_threshold)\n        self.random_state = random_state\n        self._fitted = False\n\n    def _validate_X(self, X: np.ndarray, *, check_fitted: bool) -> np.ndarray:\n        if check_fitted and not self._fitted:\n            raise RuntimeError(\"TrafficRegimeClusterer precisa ser ajustado com fit() antes da inferência.\")\n        arr = np.asarray(X, dtype=float)\n        if arr.ndim != 2 or arr.shape[0] < 1 or arr.shape[1] < 1:\n            raise ValueError(\"X deve ser matriz 2D não vazia.\")\n        if not np.isfinite(arr).all():\n            raise ValueError(\"X deve conter apenas valores finitos.\")\n        if check_fitted and arr.shape[1] != self.n_features_in_:\n            raise ValueError(f\"Esperadas {self.n_features_in_} colunas, recebidas {arr.shape[1]}.\")\n        return arr\n\n    def fit(self, X_train: np.ndarray) -> \"TrafficRegimeClusterer\":\n        x_arr = self._validate_X(X_train, check_fitted=False)\n        if x_arr.shape[0] <= max(self.k_candidates):\n            raise ValueError(\"Número de amostras deve ser > max(k_candidates).\")\n\n        self.n_features_in_ = x_arr.shape[1]\n        self.scaler_ = StandardScaler()\n        x_scaled = self.scaler_.fit_transform(x_arr)\n\n        self.silhouette_by_k_: dict[int, float] = {}\n        self.inertia_by_k_: dict[int, float] = {}\n        models: dict[int, KMeans] = {}\n\n        for k in self.k_candidates:\n            km = KMeans(n_clusters=k, n_init=10, random_state=self.random_state)\n            labels = km.fit_predict(x_scaled)\n            self.silhouette_by_k_[k] = float(silhouette_score(x_scaled, labels))\n            self.inertia_by_k_[k] = float(km.inertia_)\n            models[k] = km\n\n        self.best_k_ = max(self.k_candidates, key=lambda k: (self.silhouette_by_k_[k], -k))\n        self.best_silhouette_ = self.silhouette_by_k_[self.best_k_]\n        self.kmeans_ = models[self.best_k_]\n\n        train_min_dist = np.min(self.kmeans_.transform(x_scaled), axis=1)\n        self.distance_threshold_ = float(np.quantile(train_min_dist, self.quantile_threshold))\n        self._fitted = True\n        return self\n\n    def predict(self, X: np.ndarray) -> np.ndarray:\n        x_arr = self._validate_X(X, check_fitted=True)\n        x_scaled = self.scaler_.transform(x_arr)\n        return self.kmeans_.predict(x_scaled).astype(int)\n\n    def score_anomalies(self, X: np.ndarray) -> dict[str, np.ndarray]:\n        x_arr = self._validate_X(X, check_fitted=True)\n        x_scaled = self.scaler_.transform(x_arr)\n        dist_matrix = self.kmeans_.transform(x_scaled)\n        labels = np.argmin(dist_matrix, axis=1).astype(int)\n        distances = np.min(dist_matrix, axis=1).astype(float)\n        is_anomaly = distances > self.distance_threshold_\n        return {\n            \"cluster_labels\": labels,\n            \"distances\": distances,\n            \"is_anomaly\": is_anomaly,\n        }\n",
+      "solution_explanation": "O `TrafficRegimeClusterer` padroniza os atributos exclusivamente sobre `X_train`, avalia cada candidato `k` com `n_init=10` determinístico pelo índice Silhouette e define um limiar não paramétrico de distância radial para detectar anomalias.",
+      "timeout_seconds": 10,
+      "memory_limit_mb": 384
+    },
+    {
+      "id": "m05-ex09",
+      "module_id": "mod-05-machine-learning",
+      "order": 9,
+      "title": "Auditor de Drift (PSI + Teste KS) e Calibração Probabilística (Brier Score + ECE)",
+      "statement": "Em produção no Near-RT/Non-RT RIC, mudanças sazonais de tráfego provocam **data drift** nas features e descalibração das probabilidades preditas.\n\nImplemente quatro funções científicas integradas:\n\n1. `compute_psi(expected: np.ndarray, actual: np.ndarray, bins: int = 10, eps: float = 1e-6) -> float`:\n   - Valida vetores 1D finitos com $\\ge 10$ elementos cada, `bins >= 2`, `eps > 0`.\n   - Calcula bordas por quantis de `expected` (`np.quantile(expected, np.linspace(0, 1, bins + 1))`), deduplica com `np.unique` (se constante, retorna `0.0` quando `actual` também coincide ou usa `[val - 1e-9, val + 1e-9]`) e substitui as extremidades por `-np.inf` e `+np.inf`.\n   - Computa proporções nos bins protegidas por `np.maximum(prop, eps)` e retorna $\\text{PSI} = \\sum_b (p_{\\text{act},b} - p_{\\text{exp},b}) \\ln\\left(\\frac{p_{\\text{act},b}}{p_{\\text{exp},b}}\\right)$.\n\n2. `audit_feature_drift(train_df: pd.DataFrame, prod_df: pd.DataFrame, features: Sequence[str] | None = None, bins: int = 10, alpha: float = 0.01) -> dict[str, Any]`:\n   - Para cada feature selecionada (ou colunas numéricas comuns ordenadas se `features is None`), calcula `psi`, `ks_stat` e `ks_pvalue` via `scipy.stats.ks_2samp`.\n   - Classifica `status` por PSI: `\"stable\"` ($< 0.1$), `\"moderate_drift\"` ($[0.1, 0.25)$) ou `\"severe_drift\"` ($\\ge 0.25$), e `ks_drifted = bool(ks_pvalue < alpha)`.\n   - Retorna `{\"features\", \"drifted_features\" (ordenadas onde psi >= 0.1 ou ks_drifted), \"max_psi\", \"overall_drift\"}`.\n\n3. `compute_calibration_metrics(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 10) -> dict[str, float]`:\n   - Valida `y_true` binário `{0, 1}`, `y_prob` finito em $[0, 1]$, `n_bins >= 2`. Retorna `{\"brier_score\", \"log_loss\", \"ece\"}` onde ECE é $\\sum_{b=1}^{B} \\frac{|I_b|}{N}|\\text{acc}(I_b) - \\text{conf}(I_b)|$ em `n_bins` intervalos uniformes em $[0, 1]$.\n\n4. `calibrate_classifier_probabilities(base_estimator, X_train, y_train, X_cal, y_cal, X_test, y_test, method: str = \"sigmoid\") -> dict[str, Any]`:\n   - Valida `method in {\"sigmoid\", \"isotonic\"}`. Ajusta `clone(base_estimator)` em `(X_train, y_train)`, calibra com `CalibratedClassifierCV(FrozenEstimator(fitted), method=method)` sobre `(X_cal, y_cal)` (sintaxe moderna do Scikit-Learn sem reajustar o modelo base!), e compara `uncalibrated_metrics` vs. `calibrated_metrics` em `(X_test, y_test)`.",
+      "context": "No Scikit-Learn $\\ge 1.6$, `cv='prefit'` foi substituído por `FrozenEstimator(estimator)` em `CalibratedClassifierCV`. Calibrar sobre um fold separado `(X_cal, y_cal)` melhora Brier Score e ECE sem vazar o teste.",
+      "difficulty": "advanced",
+      "xp": 75,
+      "concepts": [
+        "classification_metrics",
+        "hypothesis_testing",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "`compute_psi` deve tratar bordas de quantis repetidas e valores fora do suporte de `expected` usando `-inf` / `+inf` e `eps`.",
+        "`audit_feature_drift` deve detectar shift de distribuição tanto por PSI quanto por `ks_2samp`.",
+        "`compute_calibration_metrics` deve calcular Brier score, Log-loss e Expected Calibration Error (ECE) em `n_bins` intervalos uniformes.",
+        "`calibrate_classifier_probabilities` deve usar `FrozenEstimator` com `CalibratedClassifierCV` ajustado em `X_cal` e avaliado em `X_test`."
+      ],
+      "starter_code": "\"\"\"Auditoria de covariate shift (PSI + KS) e calibração probabilística (Brier + ECE).\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Any\n\nimport numpy as np\nimport pandas as pd\nfrom scipy.stats import ks_2samp\nfrom sklearn.base import clone\nfrom sklearn.calibration import CalibratedClassifierCV\nfrom sklearn.frozen import FrozenEstimator\nfrom sklearn.metrics import brier_score_loss, log_loss\n\n\ndef compute_psi(\n    expected: np.ndarray,\n    actual: np.ndarray,\n    bins: int = 10,\n    eps: float = 1e-6,\n) -> float:\n    \"\"\"Calcula o Population Stability Index (PSI) por quantis de expected.\"\"\"\n    raise NotImplementedError(\"Implemente compute_psi\")\n\n\ndef audit_feature_drift(\n    train_df: pd.DataFrame,\n    prod_df: pd.DataFrame,\n    features: Sequence[str] | None = None,\n    bins: int = 10,\n    alpha: float = 0.01,\n) -> dict[str, Any]:\n    \"\"\"Audita drift por feature combinando PSI e teste Kolmogorov-Smirnov.\"\"\"\n    raise NotImplementedError(\"Implemente audit_feature_drift\")\n\n\ndef compute_calibration_metrics(\n    y_true: np.ndarray,\n    y_prob: np.ndarray,\n    n_bins: int = 10,\n) -> dict[str, float]:\n    \"\"\"Calcula Brier score, Log-loss e Expected Calibration Error (ECE).\"\"\"\n    raise NotImplementedError(\"Implemente compute_calibration_metrics\")\n\n\ndef calibrate_classifier_probabilities(\n    base_estimator: Any,\n    X_train: np.ndarray,\n    y_train: np.ndarray,\n    X_cal: np.ndarray,\n    y_cal: np.ndarray,\n    X_test: np.ndarray,\n    y_test: np.ndarray,\n    method: str = \"sigmoid\",\n) -> dict[str, Any]:\n    \"\"\"Ajusta modelo base, calibra em X_cal via FrozenEstimator e compara métricas em X_test.\"\"\"\n    raise NotImplementedError(\"Implemente calibrate_classifier_probabilities\")\n",
+      "examples": [
+        {
+          "input": "train_df vs prod_df onde feature 'sinr' desloca -5 dB e 'prb' permanece estável",
+          "output": "sinr com status='severe_drift' (PSI >= 0.25, ks_pvalue < 0.01) e prb='stable'",
+          "explanation": "O auditor identifica apenas as colunas com deslocamento estatístico real."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Detecção de drift severo em feature deslocada com PSI e KS",
+          "test_code": "import numpy as np\nimport pandas as pd\nrng = np.random.default_rng(42)\ntrain_df = pd.DataFrame({'sinr': rng.normal(12.0, 2.5, 400), 'prb': rng.uniform(0.2, 0.8, 400)})\nprod_df = pd.DataFrame({'sinr': rng.normal(7.0, 2.5, 400), 'prb': rng.uniform(0.2, 0.8, 400)})\naudit = audit_feature_drift(train_df, prod_df, bins=10, alpha=0.01)\nassert audit['features']['sinr']['status'] == 'severe_drift'\nassert audit['features']['sinr']['ks_drifted'] is True\nassert audit['features']['prb']['status'] == 'stable'\nassert audit['drifted_features'] == ['sinr']\nassert audit['overall_drift'] is True",
+          "hint_on_fail": "Em compute_psi, fixe edges[0] = -np.inf e edges[-1] = np.inf após np.quantile."
+        },
+        {
+          "id": "pub-02",
+          "name": "Métricas de calibração (Brier, Log-loss, ECE) e melhora via CalibratedClassifierCV",
+          "test_code": "import numpy as np\nfrom sklearn.naive_bayes import GaussianNB\nrng = np.random.default_rng(42)\nX = rng.normal(size=(900, 8))\nlogit = 1.1 * X[:, 0] - 0.9 * X[:, 1] + 0.6 * X[:, 2]\np_true = 1.0 / (1.0 + np.exp(-logit))\ny = (rng.random(900) < p_true).astype(int)\nres = calibrate_classifier_probabilities(\n    GaussianNB(), X[:400], y[:400], X[400:650], y[400:650], X[650:], y[650:], method='sigmoid'\n)\nuncal = res['uncalibrated_metrics']\ncal = res['calibrated_metrics']\nassert 0.0 <= cal['ece'] <= 1.0 and 0.0 <= cal['brier_score'] <= 1.0\nassert res['ece_improvement'] > 0.0\nassert res['brier_improvement'] >= 0.0",
+          "hint_on_fail": "Ajuste clone(base_estimator) em X_train e envolva em CalibratedClassifierCV(FrozenEstimator(fitted), method=method).fit(X_cal, y_cal)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Exactidão de ECE em casos perfeitamente calibrados e totalmente descalibrados",
+          "test_code": "import math\nimport numpy as np\ny = np.array([0, 0, 1, 1, 0, 1, 0, 1])\np_mid = np.full(8, 0.5)\nm_mid = compute_calibration_metrics(y, p_mid, n_bins=5)\nassert math.isclose(m_mid['ece'], 0.0, abs_tol=1e-12)\nassert math.isclose(m_mid['brier_score'], 0.25, rel_tol=1e-9)\ny_bad = np.array([0, 0, 0, 0, 1, 1, 1, 1])\np_bad = np.array([0.9, 0.9, 0.9, 0.9, 0.1, 0.1, 0.1, 0.1])\nm_bad = compute_calibration_metrics(y_bad, p_bad, n_bins=5)\nassert math.isclose(m_bad['ece'], 0.9, rel_tol=1e-9)",
+          "hint_on_fail": "Em ECE, o peso de cada bin não vazio é count_bin / N e contribui |mean(y_bin) - mean(p_bin)|."
+        },
+        {
+          "id": "hid-02",
+          "name": "Estabilidade numérica do PSI em séries constantes ou com empates",
+          "test_code": "import math\nimport numpy as np\nexp_const = np.ones(50)\nact_same = np.ones(40)\nassert math.isclose(compute_psi(exp_const, act_same), 0.0, abs_tol=1e-12)\nact_shifted = np.full(40, 2.0)\nassert compute_psi(exp_const, act_shifted) > 1.0\nrng = np.random.default_rng(1)\nx1 = rng.normal(size=100)\nassert compute_psi(x1, x1.copy()) < 1e-6",
+          "hint_on_fail": "Trate explicitamente len(unique_edges) < 2 quando todos os elementos de expected são idênticos."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de entradas e método de calibração inválido",
+          "test_code": "import numpy as np\nimport pandas as pd\nfrom sklearn.linear_model import LogisticRegression\nfor fn in [\n    lambda: compute_psi(np.ones(5), np.ones(20)),\n    lambda: compute_psi(np.ones(20), np.ones(20), bins=1),\n    lambda: compute_psi(np.ones(20), np.ones(20), eps=0.0),\n    lambda: compute_calibration_metrics(np.array([0, 1]), np.array([0.2, 1.2])),\n    lambda: compute_calibration_metrics(np.array([0, 1]), np.array([0.2, 0.8]), n_bins=1),\n    lambda: audit_feature_drift(pd.DataFrame({'a': np.ones(20)}), pd.DataFrame({'b': np.ones(20)})),\n    lambda: calibrate_classifier_probabilities(LogisticRegression(), np.ones((20,2)), np.array([0,1]*10), np.ones((10,2)), np.array([0,1]*5), np.ones((10,2)), np.array([0,1]*5), method='platt'),\n]:\n    try:\n        fn()\n        assert False, 'Esperado ValueError'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide tamanhos mínimos, faixa [0, 1] de probabilidades, existência de features comuns e method in {'sigmoid', 'isotonic'}."
+        }
+      ],
+      "evaluation_criteria": [
+        "Cálculo robusto de PSI por quantis com tratamento de empates e suporte aberto em `[-inf, +inf]`.",
+        "Implementação correta de Brier score, Log-loss e ECE em `n_bins` intervalos.",
+        "Uso adequado da API moderna `FrozenEstimator` + `CalibratedClassifierCV` sem vazar `X_test`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Para `compute_psi`, crie `edges = np.unique(np.quantile(expected, np.linspace(0.0, 1.0, bins + 1)))`. Se `len(edges) < 2`, trate o caso constante."
+        },
+        {
+          "level": 2,
+          "text": "Em `compute_calibration_metrics`, itere pelos `b` bins com máscara `(p >= e_low) & (p <= e_high)` no bin `0` e `(p > e_low) & (p <= e_high)` nos demais bins."
+        },
+        {
+          "level": 3,
+          "text": "Clone `base_estimator` com `sklearn.base.clone`, ajuste em `(X_train, y_train)` e use `CalibratedClassifierCV(FrozenEstimator(fitted), method=method).fit(X_cal, y_cal)`."
+        }
+      ],
+      "reference_solution": "\"\"\"Auditoria de covariate shift (PSI + KS) e calibração probabilística (Brier + ECE).\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Any\n\nimport numpy as np\nimport pandas as pd\nfrom scipy.stats import ks_2samp\nfrom sklearn.base import clone\nfrom sklearn.calibration import CalibratedClassifierCV\nfrom sklearn.frozen import FrozenEstimator\nfrom sklearn.metrics import brier_score_loss, log_loss\n\n\ndef compute_psi(\n    expected: np.ndarray,\n    actual: np.ndarray,\n    bins: int = 10,\n    eps: float = 1e-6,\n) -> float:\n    \"\"\"Calcula o Population Stability Index (PSI) por quantis de expected.\"\"\"\n    if isinstance(bins, bool) or not isinstance(bins, int) or bins < 2:\n        raise ValueError(\"bins deve ser inteiro >= 2.\")\n    if isinstance(eps, bool) or not isinstance(eps, (int, float)) or not math.isfinite(float(eps)) or float(eps) <= 0.0:\n        raise ValueError(\"eps deve ser finito e > 0.\")\n\n    exp_arr = np.asarray(expected, dtype=float)\n    act_arr = np.asarray(actual, dtype=float)\n    if exp_arr.ndim != 1 or act_arr.ndim != 1 or exp_arr.size < 10 or act_arr.size < 10:\n        raise ValueError(\"expected e actual devem ser vetores 1D com >= 10 elementos.\")\n    if not np.isfinite(exp_arr).all() or not np.isfinite(act_arr).all():\n        raise ValueError(\"expected e actual devem conter apenas valores finitos.\")\n\n    edges = np.unique(np.quantile(exp_arr, np.linspace(0.0, 1.0, bins + 1)))\n    if edges.size < 2:\n        const_val = float(exp_arr[0])\n        if np.allclose(act_arr, const_val):\n            return 0.0\n        edges = np.array([-np.inf, const_val + 1e-9, np.inf])\n    else:\n        edges = edges.astype(float)\n        edges[0] = -np.inf\n        edges[-1] = np.inf\n\n    exp_counts, _ = np.histogram(exp_arr, bins=edges)\n    act_counts, _ = np.histogram(act_arr, bins=edges)\n    eps_f = float(eps)\n    exp_pct = np.maximum(exp_counts / exp_arr.size, eps_f)\n    act_pct = np.maximum(act_counts / act_arr.size, eps_f)\n    return float(np.sum((act_pct - exp_pct) * np.log(act_pct / exp_pct)))\n\n\ndef audit_feature_drift(\n    train_df: pd.DataFrame,\n    prod_df: pd.DataFrame,\n    features: Sequence[str] | None = None,\n    bins: int = 10,\n    alpha: float = 0.01,\n) -> dict[str, Any]:\n    \"\"\"Audita drift por feature combinando PSI e teste Kolmogorov-Smirnov.\"\"\"\n    if not isinstance(train_df, pd.DataFrame) or not isinstance(prod_df, pd.DataFrame):\n        raise ValueError(\"train_df e prod_df devem ser DataFrames.\")\n    if isinstance(alpha, bool) or not isinstance(alpha, (int, float)) or not (0.0 < float(alpha) < 1.0):\n        raise ValueError(\"alpha deve estar em (0.0, 1.0).\")\n\n    if features is None:\n        train_num = set(train_df.select_dtypes(include=[np.number]).columns)\n        prod_num = set(prod_df.select_dtypes(include=[np.number]).columns)\n        cols = sorted(train_num & prod_num)\n    else:\n        cols = list(features)\n    if not cols:\n        raise ValueError(\"Nenhuma feature numérica comum disponível para auditoria.\")\n\n    per_feat: dict[str, dict[str, Any]] = {}\n    drifted: list[str] = []\n    for col in cols:\n        if col not in train_df.columns or col not in prod_df.columns:\n            raise ValueError(f\"Coluna ausente em train_df ou prod_df: {col!r}.\")\n        exp_vals = train_df[col].to_numpy(dtype=float)\n        act_vals = prod_df[col].to_numpy(dtype=float)\n        psi_val = compute_psi(exp_vals, act_vals, bins=bins)\n        ks_res = ks_2samp(exp_vals, act_vals)\n        ks_stat = float(ks_res.statistic)\n        ks_pval = float(ks_res.pvalue)\n        if psi_val >= 0.25:\n            status = \"severe_drift\"\n        elif psi_val >= 0.1:\n            status = \"moderate_drift\"\n        else:\n            status = \"stable\"\n        ks_drifted = bool(ks_pval < float(alpha))\n        if psi_val >= 0.1 or ks_drifted:\n            drifted.append(col)\n        per_feat[col] = {\n            \"psi\": psi_val,\n            \"ks_stat\": ks_stat,\n            \"ks_pvalue\": ks_pval,\n            \"status\": status,\n            \"ks_drifted\": ks_drifted,\n        }\n\n    drifted.sort()\n    max_psi = max(v[\"psi\"] for v in per_feat.values())\n    return {\n        \"features\": per_feat,\n        \"drifted_features\": drifted,\n        \"max_psi\": float(max_psi),\n        \"overall_drift\": bool(len(drifted) > 0),\n    }\n\n\ndef compute_calibration_metrics(\n    y_true: np.ndarray,\n    y_prob: np.ndarray,\n    n_bins: int = 10,\n) -> dict[str, float]:\n    \"\"\"Calcula Brier score, Log-loss e Expected Calibration Error (ECE).\"\"\"\n    if isinstance(n_bins, bool) or not isinstance(n_bins, int) or n_bins < 2:\n        raise ValueError(\"n_bins deve ser inteiro >= 2.\")\n    yt = np.asarray(y_true)\n    yp = np.asarray(y_prob, dtype=float)\n    if yt.ndim != 1 or yp.ndim != 1 or yt.size == 0 or yt.size != yp.size or yt.dtype == bool:\n        raise ValueError(\"y_true e y_prob devem ser vetores 1D não vazios e compatíveis.\")\n    if not set(np.unique(yt).tolist()).issubset({0, 1}):\n        raise ValueError(\"y_true deve conter apenas 0 e 1.\")\n    if not np.isfinite(yp).all() or np.any(yp < 0.0) or np.any(yp > 1.0):\n        raise ValueError(\"y_prob deve estar no intervalo fechado [0.0, 1.0].\")\n\n    yt_int = yt.astype(int)\n    brier = float(brier_score_loss(yt_int, yp))\n    yp_clipped = np.clip(yp, 1e-15, 1.0 - 1e-15)\n    ll = float(log_loss(yt_int, yp_clipped, labels=[0, 1]))\n\n    edges = np.linspace(0.0, 1.0, n_bins + 1)\n    ece = 0.0\n    n = float(yt_int.size)\n    for b in range(n_bins):\n        lo, hi = edges[b], edges[b + 1]\n        if b == 0:\n            mask = (yp >= lo) & (yp <= hi)\n        else:\n            mask = (yp > lo) & (yp <= hi)\n        count = int(np.sum(mask))\n        if count > 0:\n            acc = float(np.mean(yt_int[mask]))\n            conf = float(np.mean(yp[mask]))\n            ece += (count / n) * abs(acc - conf)\n\n    return {\n        \"brier_score\": brier,\n        \"log_loss\": ll,\n        \"ece\": float(ece),\n    }\n\n\ndef calibrate_classifier_probabilities(\n    base_estimator: Any,\n    X_train: np.ndarray,\n    y_train: np.ndarray,\n    X_cal: np.ndarray,\n    y_cal: np.ndarray,\n    X_test: np.ndarray,\n    y_test: np.ndarray,\n    method: str = \"sigmoid\",\n) -> dict[str, Any]:\n    \"\"\"Ajusta modelo base, calibra em X_cal via FrozenEstimator e compara métricas em X_test.\"\"\"\n    if method not in {\"sigmoid\", \"isotonic\"}:\n        raise ValueError(\"method deve ser 'sigmoid' ou 'isotonic'.\")\n\n    x_tr, y_tr = np.asarray(X_train, dtype=float), np.asarray(y_train, dtype=int)\n    x_ca, y_ca = np.asarray(X_cal, dtype=float), np.asarray(y_cal, dtype=int)\n    x_te, y_te = np.asarray(X_test, dtype=float), np.asarray(y_test, dtype=int)\n\n    fitted_base = clone(base_estimator)\n    fitted_base.fit(x_tr, y_tr)\n    uncal_probs = fitted_base.predict_proba(x_te)[:, 1]\n    uncal_metrics = compute_calibration_metrics(y_te, uncal_probs)\n\n    cal_model = CalibratedClassifierCV(FrozenEstimator(fitted_base), method=method)\n    cal_model.fit(x_ca, y_ca)\n    cal_probs = cal_model.predict_proba(x_te)[:, 1]\n    cal_metrics = compute_calibration_metrics(y_te, cal_probs)\n\n    return {\n        \"calibrated_model\": cal_model,\n        \"uncalibrated_metrics\": uncal_metrics,\n        \"calibrated_metrics\": cal_metrics,\n        \"brier_improvement\": float(uncal_metrics[\"brier_score\"] - cal_metrics[\"brier_score\"]),\n        \"ece_improvement\": float(uncal_metrics[\"ece\"] - cal_metrics[\"ece\"]),\n    }\n",
+      "solution_explanation": "O auditor une quantis estáveis de PSI com o teste não paramétrico de Kolmogorov-Smirnov para detectar *covariate shift*. Na calibração, `FrozenEstimator` congela o classificador já ajustado e aprende o mapeamento sigmoide/isotônico exclusivamente sobre `X_cal`, reduzindo ECE e Brier Score no teste.",
+      "timeout_seconds": 10,
+      "memory_limit_mb": 384
+    },
+    {
+      "id": "m05-ex10",
+      "module_id": "mod-05-machine-learning",
+      "order": 10,
+      "title": "Seleção de Features + GridSearchCV com TimeSeriesSplit para Previsão Multi-Horizonte de PRB",
+      "statement": "Em rApps de planejamento de capacidade no Non-RT RIC, é necessário prever a utilização de PRBs em múltiplos horizontes futuros ($h \\in \\{1, 2, 3\\}$) a partir de atributos estritamente causais, fazendo **seleção estatística de features e tuning de hiperparâmetros dentro da validação cruzada temporal**.\n\nImplemente duas funções:\n\n1. `build_multihorizon_dataset(df: pd.DataFrame, target_col: str = \"prb_ratio\", time_col: str = \"step\", feature_cols: Sequence[str] = (\"prb_ratio\", \"ue_count\", \"sinr_db\"), lags: Sequence[int] = (1, 2, 3), horizons: Sequence[int] = (1, 2, 3)) -> tuple[pd.DataFrame, pd.DataFrame]`:\n   - Valida `df` não vazio, colunas obrigatórias presentes, `lags` inteiros `>= 1` e `horizons` inteiros `>= 1`.\n   - Ordena estavelmente por `time_col`.\n   - Para cada coluna `c` em `feature_cols` e cada `k` ordenado único em `lags`, cria `f\"{c}_lag_{k}\"` = `df[c].shift(k)`.\n   - Adiciona também `f\"{target_col}_roll_mean_3\"` = `df[target_col].shift(1).rolling(3, min_periods=3).mean()`.\n   - Para cada horizonte `h` ordenado único em `horizons`, cria `f\"target_h{h}\"` = `df[target_col].shift(-(h - 1))`.\n   - Remove linhas com `NaN` apenas nos alvos (ou se alguma linha tiver todos os lags iniciais ausentes: remova linhas onde os lags/rolling iniciais ainda não existem ou mantenha `dropna` apenas quando **todos** os atributos de entrada de uma linha ou algum alvo forem `NaN` — mais especificamente, remova as primeiras `max(max(lags), 3)` linhas iniciais onde os lags/rolling não estão completos e as últimas `max(horizons) - 1` linhas onde os alvos futuros são `NaN`, preservando eventuais `NaN` internos em `feature_cols` para o `SimpleImputer` do pipeline!). Retorne `(X_df, Y_df)` com `reset_index(drop=True)`.\n\n2. `tune_multihorizon_prb_pipeline(X_df: pd.DataFrame, Y_df: pd.DataFrame, test_ratio: float = 0.2, n_splits: int = 3) -> dict[str, Any]`:\n   - Calcula `gap = max(0, max_horizon - 1)` onde `max_horizon = Y_df.shape[1]` (ou maior sufixo `h` de `Y_df.columns`), `n_test = max(1, int(round(len(X_df) * test_ratio)))` e `n_train = len(X_df) - n_test - gap`, garantindo separação temporal sem sobreposição de janelas de alvo.\n   - Para cada coluna `h_col` em `Y_df.columns`:\n     - Constrói `Pipeline([(\"imputer\", SimpleImputer(strategy=\"median\")), (\"scaler\", StandardScaler()), (\"selector\", SelectKBest(score_func=f_regression)), (\"model\", Ridge())])`.\n     - Executa `GridSearchCV` com `cv=TimeSeriesSplit(n_splits=n_splits, gap=gap)`, `scoring=\"neg_root_mean_squared_error\"`, `refit=True` sobre `param_grid = {\"selector__k\": sorted({min(3, n_feat), min(5, n_feat), min(8, n_feat)}), \"model__alpha\": [0.1, 1.0, 10.0]}`.\n     - Avalia `best_estimator_` no teste `(X_test, Y_test[h_col])` e armazena `cv_best_rmse`, `test_rmse`, `test_mae`, `test_r2`, `best_params` e `selected_features`.\n   - Retorne `{\"horizons\": per_h, \"mean_test_rmse\": float, \"n_train\": n_train, \"n_test\": n_test, \"gap\": gap, \"models\": models_dict}`.",
+      "context": "Quando o horizonte máximo é $H > 1$, observações consecutivas compartilham alvos futuros sobrepostos; incluir `gap = H - 1` tanto no split treino/teste quanto dentro do `TimeSeriesSplit` garante avaliação honesta sem vazamento multi-passo.",
+      "difficulty": "advanced",
+      "xp": 75,
+      "concepts": [
+        "time_series_features",
+        "cross_validation",
+        "data_leakage_prevention",
+        "linear_regularized_models"
+      ],
+      "requirements": [
+        "Em `build_multihorizon_dataset`, preservar eventual `NaN` interno nos lags (para teste do `SimpleImputer`) descartando apenas as bordas inicial (`max(max(lags), 3)`) e final (`max(horizons) - 1`) — ou quando `Y_df` tiver `NaN`.",
+        "Usar `SelectKBest(f_regression)` **dentro** do `Pipeline` tunado por `GridSearchCV(cv=TimeSeriesSplit(n_splits=n_splits, gap=gap))`.",
+        "Aplicar o mesmo `gap` entre o final de `X_train` e o início de `X_test`.",
+        "Retornar `selected_features` como lista ordenada dos nomes de colunas escolhidas pelo `SelectKBest` vencedor em cada horizonte."
+      ],
+      "starter_code": "\"\"\"Tuning temporal com GridSearchCV + TimeSeriesSplit para previsão multi-horizonte de PRB.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Any\n\nimport numpy as np\nimport pandas as pd\nfrom sklearn.feature_selection import SelectKBest, f_regression\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.linear_model import Ridge\nfrom sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error\nfrom sklearn.model_selection import GridSearchCV, TimeSeriesSplit\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import StandardScaler\n\n\ndef build_multihorizon_dataset(\n    df: pd.DataFrame,\n    target_col: str = \"prb_ratio\",\n    time_col: str = \"step\",\n    feature_cols: Sequence[str] = (\"prb_ratio\", \"ue_count\", \"sinr_db\"),\n    lags: Sequence[int] = (1, 2, 3),\n    horizons: Sequence[int] = (1, 2, 3),\n) -> tuple[pd.DataFrame, pd.DataFrame]:\n    \"\"\"Constrói matriz causal X_df e alvos multi-horizonte Y_df sem look-ahead leakage.\"\"\"\n    raise NotImplementedError(\"Implemente build_multihorizon_dataset\")\n\n\ndef tune_multihorizon_prb_pipeline(\n    X_df: pd.DataFrame,\n    Y_df: pd.DataFrame,\n    test_ratio: float = 0.2,\n    n_splits: int = 3,\n) -> dict[str, Any]:\n    \"\"\"Executa GridSearchCV com TimeSeriesSplit por horizonte sem data leakage.\"\"\"\n    raise NotImplementedError(\"Implemente tune_multihorizon_prb_pipeline\")\n",
+      "examples": [
+        {
+          "input": "Série PRB AR(2) com 180 passos, lags=(1,2,3), horizons=(1,2,3)",
+          "output": "mean_test_rmse < 0.08, gap == 2, degradacao suave de test_rmse entre h1, h2 e h3",
+          "explanation": "A incerteza preditiva cresce naturalmente com o horizonte e o gap=2 impede sobreposição treino/teste."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Construção multi-horizonte causal e tuning temporal completo",
+          "test_code": "import numpy as np\nimport pandas as pd\nrng = np.random.default_rng(42)\nn = 180\nprb = np.zeros(n)\nues = rng.integers(10, 60, size=n).astype(float)\nsinr = rng.normal(12.0, 2.0, size=n)\nfor t in range(2, n):\n    prb[t] = np.clip(0.65 * prb[t - 1] + 0.20 * prb[t - 2] + 0.004 * ues[t - 1] + rng.normal(0, 0.025), 0.05, 0.99)\ndf = pd.DataFrame({'step': np.arange(n), 'prb_ratio': prb, 'ue_count': ues, 'sinr_db': sinr, 'irrelevant_noise': rng.normal(size=n)})\nX_df, Y_df = build_multihorizon_dataset(df, feature_cols=('prb_ratio', 'ue_count', 'sinr_db', 'irrelevant_noise'), lags=(1, 2, 3), horizons=(1, 2, 3))\nassert list(Y_df.columns) == ['target_h1', 'target_h2', 'target_h3']\nres = tune_multihorizon_prb_pipeline(X_df, Y_df, test_ratio=0.2, n_splits=3)\nassert res['gap'] == 2\nassert set(res['horizons'].keys()) == {'target_h1', 'target_h2', 'target_h3'}\nassert res['horizons']['target_h1']['test_rmse'] <= res['horizons']['target_h3']['test_rmse'] + 0.02\nassert res['mean_test_rmse'] < 0.08",
+          "hint_on_fail": "Use GridSearchCV(..., cv=TimeSeriesSplit(n_splits=n_splits, gap=gap), scoring='neg_root_mean_squared_error')."
+        },
+        {
+          "id": "pub-02",
+          "name": "Seleção determinística de features e verificação de causalidade",
+          "test_code": "import numpy as np\nimport pandas as pd\nrng = np.random.default_rng(7)\nn = 120\nprb = np.linspace(0.2, 0.8, n) + rng.normal(0, 0.02, size=n)\ndf = pd.DataFrame({'step': np.arange(n), 'prb_ratio': prb, 'ue_count': prb * 50.0, 'sinr_db': 15.0 - prb * 10.0})\ndf_mod = df.copy()\ndf_mod.loc[50:, 'prb_ratio'] += 10.0\nX1, _ = build_multihorizon_dataset(df, lags=(1, 2), horizons=(1, 2))\nX2, _ = build_multihorizon_dataset(df_mod, lags=(1, 2), horizons=(1, 2))\nassert X1.iloc[:47].equals(X2.iloc[:47])\nres = tune_multihorizon_prb_pipeline(X1, build_multihorizon_dataset(df, lags=(1, 2), horizons=(1, 2))[1])\nassert len(res['horizons']['target_h1']['selected_features']) in (3, 5, 7)",
+          "hint_on_fail": "Lembre que a linha 0 de X_df corresponde ao índice original max(max(lags), 3), então até step=49 não depende de step>=50."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Suporte a NaN interno nos atributos via SimpleImputer do Pipeline",
+          "test_code": "import numpy as np\nimport pandas as pd\nrng = np.random.default_rng(9)\nn = 140\nprb = 0.5 + 0.2 * np.sin(np.linspace(0, 12, n)) + rng.normal(0, 0.02, size=n)\nues = 30.0 + 10.0 * prb\nsinr = 14.0 + rng.normal(0, 1.0, size=n)\nsinr[25] = np.nan\nsinr[110] = np.nan\ndf = pd.DataFrame({'step': np.arange(n), 'prb_ratio': prb, 'ue_count': ues, 'sinr_db': sinr})\nX_df, Y_df = build_multihorizon_dataset(df, lags=(1, 2), horizons=(1, 2))\nassert X_df.isna().sum().sum() > 0\nassert not Y_df.isna().any().any()\nres = tune_multihorizon_prb_pipeline(X_df, Y_df, test_ratio=0.2, n_splits=3)\nassert np.isfinite(res['mean_test_rmse']) and res['mean_test_rmse'] < 0.12",
+          "hint_on_fail": "Não use dropna() global em X_df; descarte apenas as linhas de borda inicial e final (ou NaNs em Y_df)."
+        },
+        {
+          "id": "hid-02",
+          "name": "Separação temporal com gap no split treino/teste e integridade dos modelos",
+          "test_code": "import numpy as np\nimport pandas as pd\nrng = np.random.default_rng(5)\nn = 100\ndf = pd.DataFrame({'step': np.arange(n), 'prb_ratio': rng.uniform(0.1, 0.9, n), 'ue_count': rng.integers(5, 30, n), 'sinr_db': rng.normal(10, 2, n)})\nX_df, Y_df = build_multihorizon_dataset(df, lags=(1, 2), horizons=(1, 2, 3))\nres = tune_multihorizon_prb_pipeline(X_df, Y_df, test_ratio=0.2, n_splits=3)\nassert res['gap'] == 2\nassert res['n_train'] + res['n_test'] + res['gap'] == len(X_df)\nassert list(res['models']['target_h2'].named_steps.keys()) == ['imputer', 'scaler', 'selector', 'model']",
+          "hint_on_fail": "Calcule n_test = max(1, int(round(len(X_df) * test_ratio))) e n_train = len(X_df) - n_test - gap."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de borda para lags, horizons e amostras insuficientes",
+          "test_code": "import numpy as np\nimport pandas as pd\ndf = pd.DataFrame({'step': np.arange(15), 'prb_ratio': np.ones(15), 'ue_count': np.ones(15), 'sinr_db': np.ones(15)})\nfor fn in [\n    lambda: build_multihorizon_dataset(df, lags=[]),\n    lambda: build_multihorizon_dataset(df, horizons=[0]),\n    lambda: build_multihorizon_dataset(df, feature_cols=['missing']),\n]:\n    try:\n        fn()\n        assert False\n    except ValueError:\n        pass\nX_small, Y_small = build_multihorizon_dataset(df, lags=(1,), horizons=(1, 2, 3))\ntry:\n    tune_multihorizon_prb_pipeline(X_small, Y_small, test_ratio=0.2, n_splits=5)\n    assert False\nexcept ValueError:\n    pass",
+          "hint_on_fail": "Valide quantidade mínima de amostras antes de rodar TimeSeriesSplit e GridSearchCV."
+        }
+      ],
+      "evaluation_criteria": [
+        "Geração causal multi-horizonte preservando integridade das bordas e tolerância a `NaN`s internos.",
+        "Encapsulamento integral de imputação, escala, `SelectKBest` e `Ridge` dentro do `GridSearchCV` temporal.",
+        "Uso consistente de `gap = max_horizon - 1` no split externo e interno."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Em `build_multihorizon_dataset`, após ordenar por `time_col`, calcule `start_idx = max(max(clean_lags), 3)` e `end_idx = len(work) - (max(clean_horizons) - 1)`; fatie `iloc[start_idx:end_idx]` e valide que `Y_df` não tem `NaN`."
+        },
+        {
+          "level": 2,
+          "text": "Em `tune_multihorizon_prb_pipeline`, use `gap = max(0, Y_df.shape[1] - 1)` (ou extraia os inteiros `h` dos nomes `target_h{h}`) e fatie `X_train = X_df.iloc[:n_train]` e `X_test = X_df.iloc[n_train + gap:]`."
+        },
+        {
+          "level": 3,
+          "text": "Após `gs.fit(X_train, Y_train[h_col])`, extraia as features selecionadas via `list(X_df.columns[gs.best_estimator_.named_steps['selector'].get_support()])`."
+        }
+      ],
+      "reference_solution": "\"\"\"Tuning temporal com GridSearchCV + TimeSeriesSplit para previsão multi-horizonte de PRB.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\nfrom typing import Any\n\nimport numpy as np\nimport pandas as pd\nfrom sklearn.feature_selection import SelectKBest, f_regression\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.linear_model import Ridge\nfrom sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error\nfrom sklearn.model_selection import GridSearchCV, TimeSeriesSplit\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import StandardScaler\n\n\ndef _clean_pos_ints(values: Sequence[int], name: str) -> list[int]:\n    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence) or len(values) == 0:\n        raise ValueError(f\"{name} deve ser sequência não vazia de inteiros >= 1.\")\n    out: list[int] = []\n    for v in values:\n        if isinstance(v, bool) or not isinstance(v, int) or v < 1:\n            raise ValueError(f\"Elemento inválido em {name}: {v!r}.\")\n        out.append(v)\n    return sorted(set(out))\n\n\ndef build_multihorizon_dataset(\n    df: pd.DataFrame,\n    target_col: str = \"prb_ratio\",\n    time_col: str = \"step\",\n    feature_cols: Sequence[str] = (\"prb_ratio\", \"ue_count\", \"sinr_db\"),\n    lags: Sequence[int] = (1, 2, 3),\n    horizons: Sequence[int] = (1, 2, 3),\n) -> tuple[pd.DataFrame, pd.DataFrame]:\n    \"\"\"Constrói matriz causal X_df e alvos multi-horizonte Y_df sem look-ahead leakage.\"\"\"\n    if not isinstance(df, pd.DataFrame) or df.empty:\n        raise ValueError(\"df deve ser um DataFrame não vazio.\")\n    if target_col not in df.columns or time_col not in df.columns:\n        raise ValueError(\"target_col ou time_col ausente em df.\")\n    feat_list = list(feature_cols)\n    if not feat_list or any(col not in df.columns for col in feat_list):\n        raise ValueError(\"feature_cols contém coluna inexistente ou está vazio.\")\n\n    clean_lags = _clean_pos_ints(lags, \"lags\")\n    clean_horizons = _clean_pos_ints(horizons, \"horizons\")\n\n    work = df.sort_values(time_col, kind=\"mergesort\").reset_index(drop=True)\n    x_data: dict[str, pd.Series] = {}\n    for col in feat_list:\n        s = work[col].astype(float)\n        for k in clean_lags:\n            x_data[f\"{col}_lag_{k}\"] = s.shift(k)\n    x_data[f\"{target_col}_roll_mean_3\"] = work[target_col].astype(float).shift(1).rolling(3, min_periods=3).mean()\n\n    y_data: dict[str, pd.Series] = {}\n    target_series = work[target_col].astype(float)\n    for h in clean_horizons:\n        y_data[f\"target_h{h}\"] = target_series.shift(-(h - 1))\n\n    x_full = pd.DataFrame(x_data)\n    y_full = pd.DataFrame(y_data)\n\n    start_idx = max(max(clean_lags), 3)\n    end_idx = len(work) - (max(clean_horizons) - 1)\n    if end_idx <= start_idx:\n        raise ValueError(\"Série muito curta para os lags e horizontes especificados.\")\n\n    x_sliced = x_full.iloc[start_idx:end_idx]\n    y_sliced = y_full.iloc[start_idx:end_idx]\n    valid_y = ~y_sliced.isna().any(axis=1)\n    x_out = x_sliced.loc[valid_y].reset_index(drop=True)\n    y_out = y_sliced.loc[valid_y].reset_index(drop=True)\n    if x_out.empty:\n        raise ValueError(\"Nenhuma linha válida após remoção de alvos ausentes.\")\n    return x_out, y_out\n\n\ndef tune_multihorizon_prb_pipeline(\n    X_df: pd.DataFrame,\n    Y_df: pd.DataFrame,\n    test_ratio: float = 0.2,\n    n_splits: int = 3,\n) -> dict[str, Any]:\n    \"\"\"Executa GridSearchCV com TimeSeriesSplit por horizonte sem data leakage.\"\"\"\n    if not isinstance(X_df, pd.DataFrame) or not isinstance(Y_df, pd.DataFrame):\n        raise ValueError(\"X_df e Y_df devem ser DataFrames.\")\n    if X_df.empty or Y_df.empty or len(X_df) != len(Y_df):\n        raise ValueError(\"X_df e Y_df devem ser não vazios e ter o mesmo comprimento.\")\n    if (\n        isinstance(test_ratio, bool)\n        or not isinstance(test_ratio, (int, float))\n        or not math.isfinite(float(test_ratio))\n        or not (0.0 < float(test_ratio) < 1.0)\n    ):\n        raise ValueError(\"test_ratio deve estar em (0.0, 1.0).\")\n    if isinstance(n_splits, bool) or not isinstance(n_splits, int) or n_splits < 2:\n        raise ValueError(\"n_splits deve ser inteiro >= 2.\")\n    if Y_df.isna().any().any():\n        raise ValueError(\"Y_df não pode conter NaN.\")\n\n    max_h = 1\n    for col in Y_df.columns:\n        if col.startswith(\"target_h\") and col[8:].isdigit():\n            max_h = max(max_h, int(col[8:]))\n        else:\n            max_h = max(max_h, Y_df.shape[1])\n    gap = max(0, max_h - 1)\n\n    n = len(X_df)\n    n_test = max(1, int(round(n * float(test_ratio))))\n    n_train = n - n_test - gap\n    if n_train <= n_splits + gap + 2:\n        raise ValueError(\"Amostras insuficientes em X_df para TimeSeriesSplit com este gap.\")\n\n    X_train = X_df.iloc[:n_train]\n    X_test = X_df.iloc[n_train + gap :]\n    Y_train = Y_df.iloc[:n_train]\n    Y_test = Y_df.iloc[n_train + gap :]\n\n    n_feat = X_df.shape[1]\n    k_grid = sorted({min(3, n_feat), min(5, n_feat), min(8, n_feat)})\n    param_grid = {\n        \"selector__k\": k_grid,\n        \"model__alpha\": [0.1, 1.0, 10.0],\n    }\n    tscv = TimeSeriesSplit(n_splits=n_splits, gap=gap)\n\n    horizons_out: dict[str, dict[str, Any]] = {}\n    models_out: dict[str, Pipeline] = {}\n    test_rmses: list[float] = []\n\n    for h_col in Y_df.columns:\n        pipe = Pipeline(\n            [\n                (\"imputer\", SimpleImputer(strategy=\"median\")),\n                (\"scaler\", StandardScaler()),\n                (\"selector\", SelectKBest(score_func=f_regression)),\n                (\"model\", Ridge()),\n            ]\n        )\n        gs = GridSearchCV(\n            estimator=pipe,\n            param_grid=param_grid,\n            cv=tscv,\n            scoring=\"neg_root_mean_squared_error\",\n            refit=True,\n        )\n        gs.fit(X_train, Y_train[h_col].to_numpy(dtype=float))\n        best_pipe: Pipeline = gs.best_estimator_\n        preds = best_pipe.predict(X_test)\n        y_te = Y_test[h_col].to_numpy(dtype=float)\n\n        t_rmse = float(root_mean_squared_error(y_te, preds))\n        test_rmses.append(t_rmse)\n        support = best_pipe.named_steps[\"selector\"].get_support()\n        selected = sorted(str(c) for c in X_df.columns[support])\n\n        horizons_out[str(h_col)] = {\n            \"cv_best_rmse\": float(-gs.best_score_),\n            \"test_rmse\": t_rmse,\n            \"test_mae\": float(mean_absolute_error(y_te, preds)),\n            \"test_r2\": float(r2_score(y_te, preds)),\n            \"best_params\": dict(gs.best_params_),\n            \"selected_features\": selected,\n        }\n        models_out[str(h_col)] = best_pipe\n\n    return {\n        \"horizons\": horizons_out,\n        \"mean_test_rmse\": float(np.mean(test_rmses)),\n        \"n_train\": n_train,\n        \"n_test\": len(X_test),\n        \"gap\": gap,\n        \"models\": models_out,\n    }\n",
+      "solution_explanation": "A janela inicial (`max(max(lags), 3)`) e final (`max(horizons) - 1`) é descartada sem eliminar possíveis `NaN`s internos dos sensores, que ficam a cargo do `SimpleImputer` dentro do `Pipeline`. Tanto a partição externa quanto o `TimeSeriesSplit` aplicam `gap = max_horizon - 1` para impedir qualquer vazamento de alvos sobrepostos.",
+      "timeout_seconds": 10,
+      "memory_limit_mb": 384
+    }
+  ]
+}

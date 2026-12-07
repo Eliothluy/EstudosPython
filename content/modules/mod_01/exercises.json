@@ -1,0 +1,891 @@
+{
+  "module_id": "mod-01-python-fundamentals",
+  "exercises": [
+    {
+      "id": "m01-ex01",
+      "module_id": "mod-01-python-fundamentals",
+      "order": 1,
+      "title": "Conversor dBm/mW e Classificação de SNR em Enlaces 5G",
+      "statement": "Em experimentos de camada física (PHY) 5G/6G e traces do NS-3, potências de transmissão e recepção são registradas em escala logarítmica (**dBm**), enquanto orçamentos de enlace e a capacidade de Shannon exigem escala linear em miliwatts (**mW**):\n\n$$P_{\\text{mW}} = 10^{P_{\\text{dBm}} / 10}, \\qquad P_{\\text{dBm}} = 10 \\cdot \\log_{10}(P_{\\text{mW}})$$\n\nImplemente três funções puras com tipagem estática e validação defensiva de entradas:\n1. `dbm_to_mw(power_dbm: float) -> float`: converte potência em dBm no intervalo operacional $[-200.0,\\; 100.0]$ para miliwatts.\n2. `mw_to_dbm(power_mw: float) -> float`: converte potência estritamente positiva ($P_{\\text{mW}} > 0$) para dBm.\n3. `classify_snr(snr_db: float) -> str`: classifica a relação sinal-ruído (SNR em dB) em `\"critical\"` ($< 0$), `\"poor\"` ($[0, 10)$), `\"good\"` ($[10, 20)$) ou `\"excellent\"` ($\\ge 20$).",
+      "context": "A conversão entre escala logarítmica (decibéis-miliwatt) e linear é a operação fundamental em qualquer pipeline de pré-processamento de telemetria RF (E2SM-KPM) e calibração de potência de RUs Open RAN.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "type_annotations",
+        "numerical_stability",
+        "exception_handling"
+      ],
+      "requirements": [
+        "Rejeitar valores booleanos (`bool`) ou não numéricos nas três funções lançando `TypeError`.",
+        "Rejeitar `NaN` e infinitos (`not math.isfinite(x)`) lançando `ValueError`.",
+        "Em `dbm_to_mw`, aceitar apenas valores no intervalo fechado $[-200.0, 100.0]$; fora dessa faixa, lançar `ValueError`.",
+        "Em `mw_to_dbm`, exigir `power_mw > 0.0`; caso contrário, lançar `ValueError`.",
+        "Em `classify_snr`, retornar exatamente `'critical'`, `'poor'`, `'good'` ou `'excellent'` conforme os limiares $[0, 10, 20)$."
+      ],
+      "starter_code": "\"\"\"Conversão dBm <-> mW e classificação de SNR para telemetria 5G.\"\"\"\n\nimport math\n\n\ndef dbm_to_mw(power_dbm: float) -> float:\n    \"\"\"Converte potência em dBm [-200.0, 100.0] para miliwatts (mW).\"\"\"\n    raise NotImplementedError(\"Implemente dbm_to_mw\")\n\n\ndef mw_to_dbm(power_mw: float) -> float:\n    \"\"\"Converte potência positiva em miliwatts (mW) para dBm.\"\"\"\n    raise NotImplementedError(\"Implemente mw_to_dbm\")\n\n\ndef classify_snr(snr_db: float) -> str:\n    \"\"\"Classifica SNR em dB: 'critical', 'poor', 'good' ou 'excellent'.\"\"\"\n    raise NotImplementedError(\"Implemente classify_snr\")\n",
+      "examples": [
+        {
+          "input": "dbm_to_mw(30.0), mw_to_dbm(1.0)",
+          "output": "(1000.0, 0.0)",
+          "explanation": "30 dBm equivale a 1 W = 1000 mW, e 1 mW corresponde à referência 0 dBm."
+        },
+        {
+          "input": "classify_snr(14.5)",
+          "output": "'good'",
+          "explanation": "Como 10.0 <= 14.5 < 20.0, o enlace é classificado como 'good'."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Conversões padrão dBm <-> mW e ida-e-volta",
+          "test_code": "import math\nassert math.isclose(dbm_to_mw(0.0), 1.0, rel_tol=1e-9)\nassert math.isclose(dbm_to_mw(30.0), 1000.0, rel_tol=1e-9)\nassert math.isclose(dbm_to_mw(-10.0), 0.1, rel_tol=1e-9)\nassert math.isclose(mw_to_dbm(1000.0), 30.0, rel_tol=1e-9)\nassert math.isclose(mw_to_dbm(dbm_to_mw(23.0)), 23.0, rel_tol=1e-9)",
+          "hint_on_fail": "Verifique as fórmulas 10 ** (power_dbm / 10.0) e 10.0 * math.log10(power_mw)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Classificação de faixas de SNR",
+          "test_code": "assert classify_snr(-2.5) == 'critical'\nassert classify_snr(0.0) == 'poor'\nassert classify_snr(9.99) == 'poor'\nassert classify_snr(10.0) == 'good'\nassert classify_snr(19.99) == 'good'\nassert classify_snr(20.0) == 'excellent'",
+          "hint_on_fail": "Confira os limites fechados/abertos: <0, [0,10), [10,20) e >=20."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Rejeição de potência não positiva e valores não finitos",
+          "test_code": "import math\nfor bad_mw in (0.0, -1.0, float('nan'), float('inf')):\n    try:\n        mw_to_dbm(bad_mw)\n        assert False, f'Esperado ValueError para {bad_mw}'\n    except ValueError:\n        pass\nfor bad_snr in (float('nan'), float('inf'), float('-inf')):\n    try:\n        classify_snr(bad_snr)\n        assert False, f'Esperado ValueError para {bad_snr}'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide math.isfinite(x) e power_mw > 0 antes de calcular o logaritmo."
+        },
+        {
+          "id": "hid-02",
+          "name": "Limites de faixa dBm e rejeição de bool/strings",
+          "test_code": "import math\nassert math.isclose(dbm_to_mw(-200.0), 1e-20, rel_tol=1e-9)\nassert math.isclose(dbm_to_mw(100.0), 1e10, rel_tol=1e-9)\nfor out_dbm in (-200.1, 100.1, float('nan')):\n    try:\n        dbm_to_mw(out_dbm)\n        assert False, f'Esperado ValueError para {out_dbm}'\n    except ValueError:\n        pass\nfor fn in (dbm_to_mw, mw_to_dbm, classify_snr):\n    for bad in (True, False, '10'):\n        try:\n            fn(bad)\n            assert False, f'Esperado TypeError para {bad!r}'\n        except TypeError:\n            pass",
+          "hint_on_fail": "Em Python, bool é subclasse de int; verifique isinstance(x, bool) antes de isinstance(x, (int, float))."
+        },
+        {
+          "id": "hid-03",
+          "name": "Precisão em ruído térmico (-174 dBm) e entradas inteiras",
+          "test_code": "import math\nmw = dbm_to_mw(-174)\nassert math.isclose(mw_to_dbm(mw), -174.0, rel_tol=1e-9)\nassert classify_snr(0) == 'poor'\nassert classify_snr(20) == 'excellent'",
+          "hint_on_fail": "Aceite int e float convertendo para float após rejeitar bool."
+        }
+      ],
+      "evaluation_criteria": [
+        "Exatidão matemática das conversões logarítmica e linear.",
+        "Guarda explícita contra `bool` (subtipo de `int` em Python) e tipos inválidos.",
+        "Validação de finitude (`math.isfinite`) e domínios físicos."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Crie uma função auxiliar `_validate_finite_number(value: object, name: str) -> float` compartilhada pelas três funções."
+        },
+        {
+          "level": 2,
+          "text": "Lembre que `isinstance(True, int)` retorna `True` em Python; cheque `isinstance(value, bool)` antes de aceitar `(int, float)`."
+        },
+        {
+          "level": 3,
+          "text": "Use `math.isfinite(val)` para bloquear `nan` e `inf`, e confira `-200.0 <= val <= 100.0` em `dbm_to_mw` e `val > 0.0` em `mw_to_dbm`."
+        }
+      ],
+      "reference_solution": "\"\"\"Conversão dBm <-> mW e classificação de SNR para telemetria 5G.\"\"\"\n\nimport math\n\n\ndef _as_finite_float(value: object, name: str) -> float:\n    if isinstance(value, bool) or not isinstance(value, (int, float)):\n        raise TypeError(f\"{name} deve ser int ou float, recebido {type(value).__name__}.\")\n    result = float(value)\n    if not math.isfinite(result):\n        raise ValueError(f\"{name} deve ser um número finito.\")\n    return result\n\n\ndef dbm_to_mw(power_dbm: float) -> float:\n    \"\"\"Converte potência em dBm [-200.0, 100.0] para miliwatts (mW).\"\"\"\n    dbm = _as_finite_float(power_dbm, \"power_dbm\")\n    if not (-200.0 <= dbm <= 100.0):\n        raise ValueError(f\"power_dbm fora do intervalo operacional [-200, 100]: {dbm}.\")\n    return 10.0 ** (dbm / 10.0)\n\n\ndef mw_to_dbm(power_mw: float) -> float:\n    \"\"\"Converte potência positiva em miliwatts (mW) para dBm.\"\"\"\n    mw = _as_finite_float(power_mw, \"power_mw\")\n    if mw <= 0.0:\n        raise ValueError(f\"power_mw deve ser estritamente positivo, recebido {mw}.\")\n    return 10.0 * math.log10(mw)\n\n\ndef classify_snr(snr_db: float) -> str:\n    \"\"\"Classifica SNR em dB: 'critical', 'poor', 'good' ou 'excellent'.\"\"\"\n    snr = _as_finite_float(snr_db, \"snr_db\")\n    if snr < 0.0:\n        return \"critical\"\n    if snr < 10.0:\n        return \"poor\"\n    if snr < 20.0:\n        return \"good\"\n    return \"excellent\"\n",
+      "solution_explanation": "Um helper privado `_as_finite_float` centraliza a checagem de tipo (rejeitando `bool`, que herda de `int`) e de finitude via `math.isfinite`. Em seguida, cada função impõe seu domínio físico (`[-200, 100]` dBm ou $P_{\\text{mW}} > 0$) antes de aplicar $10^{P/10}$ ou $10\\log_{10}(P)$.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m01-ex02",
+      "module_id": "mod-01-python-fundamentals",
+      "order": 2,
+      "title": "Média Ponderada de Throughput e Normalização Segura Min-Max",
+      "statement": "Ao agregar a vazão média de usuários em diferentes slices (eMBB, URLLC, mMTC) ou normalizar atributos para modelos preditivos, pesos nulos e séries constantes provocam `ZeroDivisionError`.\n\nImplemente duas funções numericamente estáveis:\n1. `weighted_mean(values: Sequence[float], weights: Sequence[float]) -> float`: calcula $\\bar{x}_w = \\frac{\\sum_{i} v_i w_i}{\\sum_{i} w_i}$.\n2. `safe_minmax_normalize(series: Sequence[float], eps: float = 1e-12) -> list[float]`: normaliza cada ponto como $\\tilde{x}_i = \\frac{x_i - x_{\\min}}{x_{\\max} - x_{\\min}}$, retornando zeros `[0.0, ...]` quando $x_{\\max} - x_{\\min} \\le \\varepsilon$.",
+      "context": "Séries de telemetria em células ociosas frequentemente permanecem constantes durante vários intervalos TTI; pipelines robustos não podem quebrar com divisão por zero.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "numerical_stability",
+        "python_collections",
+        "type_annotations"
+      ],
+      "requirements": [
+        "Em `weighted_mean`, lançar `ValueError` se as sequências forem vazias, tiverem comprimentos diferentes, contiverem não finitos, algum peso $< 0$ ou soma dos pesos $\\le 0$.",
+        "Em `safe_minmax_normalize`, lançar `ValueError` se `series` for vazia, `eps <= 0` (ou não finito), ou houver elemento não finito.",
+        "Rejeitar valores `bool` ou não numéricos lançando `ValueError` (ou `TypeError`) sem aceitar silenciosamente `True`/`False` como `1`/`0`.",
+        "Quando `max(series) - min(series) <= eps`, retornar `[0.0] * len(series)` sem gerar `ZeroDivisionError`."
+      ],
+      "starter_code": "\"\"\"Média ponderada e normalização Min-Max numericamente estável.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\n\n\ndef weighted_mean(values: Sequence[float], weights: Sequence[float]) -> float:\n    \"\"\"Calcula a média ponderada garantindo soma de pesos > 0.\"\"\"\n    raise NotImplementedError(\"Implemente weighted_mean\")\n\n\ndef safe_minmax_normalize(series: Sequence[float], eps: float = 1e-12) -> list[float]:\n    \"\"\"Normaliza valores para [0, 1] evitando divisão por zero em séries constantes.\"\"\"\n    raise NotImplementedError(\"Implemente safe_minmax_normalize\")\n",
+      "examples": [
+        {
+          "input": "weighted_mean([100.0, 20.0], [0.75, 0.25])",
+          "output": "80.0",
+          "explanation": "(100*0.75 + 20*0.25) / (0.75 + 0.25) = 80.0."
+        },
+        {
+          "input": "safe_minmax_normalize([5.0, 5.0, 5.0])",
+          "output": "[0.0, 0.0, 0.0]",
+          "explanation": "Amplitude zero (<= eps) retorna vetor de zeros sem dividir por zero."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Média ponderada e normalização Min-Max padrão",
+          "test_code": "import math\nassert math.isclose(weighted_mean([100.0, 20.0], [0.75, 0.25]), 80.0, rel_tol=1e-9)\nnorm = safe_minmax_normalize([10.0, 20.0, 30.0])\nassert len(norm) == 3\nassert all(math.isclose(a, b, rel_tol=1e-9) for a, b in zip(norm, [0.0, 0.5, 1.0]))",
+          "hint_on_fail": "Verifique o cálculo do somatório de produtos dividido pelo somatório dos pesos."
+        },
+        {
+          "id": "pub-02",
+          "name": "Estabilidade em séries constantes",
+          "test_code": "assert safe_minmax_normalize([5.0, 5.0, 5.0]) == [0.0, 0.0, 0.0]\nassert safe_minmax_normalize([42.0]) == [0.0]",
+          "hint_on_fail": "Teste if span <= eps antes de dividir por (x_max - x_min)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Validação de tamanhos, vazios, pesos negativos e soma zero",
+          "test_code": "for args in [([], []), ([1.0, 2.0], [1.0]), ([1.0, 2.0], [1.0, -0.5]), ([1.0, 2.0], [0.0, 0.0])]:\n    try:\n        weighted_mean(*args)\n        assert False, f'Esperado ValueError para {args}'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Garanta len(values) == len(weights) > 0, todos os pesos >= 0 e soma > 0."
+        },
+        {
+          "id": "hid-02",
+          "name": "Valores negativos e preservação de imutabilidade de entrada",
+          "test_code": "import math\nsrc = [-10.0, 0.0, 10.0]\nout = safe_minmax_normalize(src)\nassert src == [-10.0, 0.0, 10.0]\nassert all(math.isclose(a, b, rel_tol=1e-9) for a, b in zip(out, [0.0, 0.5, 1.0]))",
+          "hint_on_fail": "Não modifique a sequência de entrada; retorne uma nova list[float]."
+        },
+        {
+          "id": "hid-03",
+          "name": "Série quase constante dentro de eps e entradas inválidas",
+          "test_code": "assert safe_minmax_normalize([1.0, 1.0 + 1e-15], eps=1e-12) == [0.0, 0.0]\nfor bad in ([], [1.0, float('nan')], [1.0, float('inf')]):\n    try:\n        safe_minmax_normalize(bad)\n        assert False, f'Esperado ValueError para {bad}'\n    except ValueError:\n        pass\ntry:\n    safe_minmax_normalize([1.0, 2.0], eps=0.0)\n    assert False\nexcept ValueError:\n    pass",
+          "hint_on_fail": "Verifique math.isfinite em todos os elementos e eps > 0."
+        }
+      ],
+      "evaluation_criteria": [
+        "Prevenção de divisão por zero em soma de pesos nula e séries constantes/quase constantes.",
+        "Validação completa de tamanhos, positividade de pesos e finitude.",
+        "Não mutação das coleções originais."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Valide todos os valores convertendo-os para `float` finito antes de calcular mínimos, máximos ou somas."
+        },
+        {
+          "level": 2,
+          "text": "Em `weighted_mean`, cheque `if not values or len(values) != len(weights)` e depois `any(w < 0)` e `total_weight <= 0.0`."
+        },
+        {
+          "level": 3,
+          "text": "Em `safe_minmax_normalize`, calcule `span = x_max - x_min`; se `span <= eps`, retorne `[0.0] * len(clean)`."
+        }
+      ],
+      "reference_solution": "\"\"\"Média ponderada e normalização Min-Max numericamente estável.\"\"\"\n\nfrom collections.abc import Sequence\nimport math\n\n\ndef _validate_float_seq(seq: Sequence[float], name: str) -> list[float]:\n    if len(seq) == 0:\n        raise ValueError(f\"{name} não pode estar vazio.\")\n    cleaned: list[float] = []\n    for item in seq:\n        if isinstance(item, bool) or not isinstance(item, (int, float)):\n            raise ValueError(f\"{name} deve conter apenas números reais.\")\n        val = float(item)\n        if not math.isfinite(val):\n            raise ValueError(f\"{name} contém valor não finito: {item!r}.\")\n        cleaned.append(val)\n    return cleaned\n\n\ndef weighted_mean(values: Sequence[float], weights: Sequence[float]) -> float:\n    \"\"\"Calcula a média ponderada garantindo soma de pesos > 0.\"\"\"\n    vals = _validate_float_seq(values, \"values\")\n    wts = _validate_float_seq(weights, \"weights\")\n    if len(vals) != len(wts):\n        raise ValueError(\"values e weights devem possuir o mesmo comprimento.\")\n    if any(w < 0.0 for w in wts):\n        raise ValueError(\"weights não pode conter pesos negativos.\")\n    total_weight = sum(wts)\n    if total_weight <= 0.0:\n        raise ValueError(\"A soma dos pesos deve ser estritamente positiva.\")\n    return sum(v * w for v, w in zip(vals, wts)) / total_weight\n\n\ndef safe_minmax_normalize(series: Sequence[float], eps: float = 1e-12) -> list[float]:\n    \"\"\"Normaliza valores para [0, 1] evitando divisão por zero em séries constantes.\"\"\"\n    if isinstance(eps, bool) or not isinstance(eps, (int, float)) or not math.isfinite(float(eps)) or eps <= 0.0:\n        raise ValueError(\"eps deve ser um número finito positivo.\")\n    vals = _validate_float_seq(series, \"series\")\n    x_min = min(vals)\n    x_max = max(vals)\n    span = x_max - x_min\n    if span <= float(eps):\n        return [0.0] * len(vals)\n    return [(x - x_min) / span for x in vals]\n",
+      "solution_explanation": "A função auxiliar `_validate_float_seq` garante sequência não vazia e livre de booleanos, `NaN` ou `Inf`. `weighted_mean` verifica igualdade de comprimentos, não negatividade dos pesos e soma positiva antes da razão. `safe_minmax_normalize` protege contra amplitudes $\\le \\varepsilon$ retornando `[0.0] * len(vals)`.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m01-ex03",
+      "module_id": "mod-01-python-fundamentals",
+      "order": 3,
+      "title": "Agregação de Indicadores KPM por Célula com Compreensões",
+      "statement": "Um coletor E2SM-KPM emite registros no formato:\n`{\"cell_id\": str, \"slice\": str, \"prb_used\": int, \"prb_total\": int, \"throughput_mbps\": float}`.\n\nImplemente duas funções de agregação e ranqueamento:\n1. `summarize_cell_kpms(samples: list[dict[str, Any]]) -> dict[str, dict[str, Any]]`: retorna um dicionário ordenado por `cell_id` contendo para cada célula:\n   - `\"samples_count\"`: quantidade de amostras da célula (`int`);\n   - `\"avg_prb_ratio\"`: média aritmética de `prb_used / prb_total` (`float`);\n   - `\"total_throughput_mbps\"`: soma de `throughput_mbps` (`float`);\n   - `\"peak_throughput_mbps\"`: maior `throughput_mbps` observado (`float`);\n   - `\"slices\"`: lista ordenada sem duplicatas dos nomes de slices da célula (`list[str]`).\n2. `rank_congested_cells(summary: dict[str, dict[str, Any]], min_prb_ratio: float = 0.8) -> list[str]`: retorna os `cell_id`s com `avg_prb_ratio >= min_prb_ratio`, ordenados por `(-avg_prb_ratio, cell_id)`.",
+      "context": "xApps de balanceamento de carga (MLB) e controle de admissão no Near-RT RIC agregam milhares de medições por `cell_id` para identificar células congestionadas de maneira determinística.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "python_collections",
+        "type_annotations",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "Se `samples` for vazio, retornar `{}` sem erros.",
+        "Validar em cada registro: presença das 5 chaves obrigatórias, `cell_id` e `slice` não vazios, `prb_total > 0`, `0 <= prb_used <= prb_total` (inteiros não-bool) e `throughput_mbps >= 0` finito; violação lança `ValueError`.",
+        "Em `rank_congested_cells`, validar `0.0 <= min_prb_ratio <= 1.0` finito (senão `ValueError`).",
+        "Não mutar a lista `samples` nem os dicionários originais."
+      ],
+      "starter_code": "\"\"\"Agregação de telemetria E2SM-KPM por célula e ranking de congestionamento.\"\"\"\n\nfrom typing import Any\n\n\ndef summarize_cell_kpms(samples: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:\n    \"\"\"Agrupa amostras KPM por cell_id de forma determinística e validada.\"\"\"\n    raise NotImplementedError(\"Implemente summarize_cell_kpms\")\n\n\ndef rank_congested_cells(\n    summary: dict[str, dict[str, Any]],\n    min_prb_ratio: float = 0.8,\n) -> list[str]:\n    \"\"\"Retorna cell_ids com avg_prb_ratio >= min_prb_ratio ordenados por (-avg_prb_ratio, cell_id).\"\"\"\n    raise NotImplementedError(\"Implemente rank_congested_cells\")\n",
+      "examples": [
+        {
+          "input": "[{'cell_id': 'gNB-1', 'slice': 'eMBB', 'prb_used': 80, 'prb_total': 100, 'throughput_mbps': 120.0}]",
+          "output": "{'gNB-1': {'samples_count': 1, 'avg_prb_ratio': 0.8, 'total_throughput_mbps': 120.0, 'peak_throughput_mbps': 120.0, 'slices': ['eMBB']}}",
+          "explanation": "Calcula razão de PRBs 80/100=0.8 e lista ordenada de slices únicos."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Agregação multi-célula e multi-slice",
+          "test_code": "import math\nsamples = [\n    {'cell_id': 'c2', 'slice': 'URLLC', 'prb_used': 90, 'prb_total': 100, 'throughput_mbps': 30.0},\n    {'cell_id': 'c1', 'slice': 'eMBB', 'prb_used': 50, 'prb_total': 100, 'throughput_mbps': 100.0},\n    {'cell_id': 'c1', 'slice': 'URLLC', 'prb_used': 70, 'prb_total': 100, 'throughput_mbps': 50.0},\n]\nres = summarize_cell_kpms(samples)\nassert list(res.keys()) == ['c1', 'c2']\nassert res['c1']['samples_count'] == 2\nassert math.isclose(res['c1']['avg_prb_ratio'], 0.6, rel_tol=1e-9)\nassert math.isclose(res['c1']['total_throughput_mbps'], 150.0, rel_tol=1e-9)\nassert math.isclose(res['c1']['peak_throughput_mbps'], 100.0, rel_tol=1e-9)\nassert res['c1']['slices'] == ['URLLC', 'eMBB']",
+          "hint_on_fail": "Ordene as chaves de saída por cell_id e use set/sorted para slices únicos."
+        },
+        {
+          "id": "pub-02",
+          "name": "Ranking de congestionamento e entrada vazia",
+          "test_code": "assert summarize_cell_kpms([]) == {}\nsummary = {\n    'cell-a': {'avg_prb_ratio': 0.85},\n    'cell-b': {'avg_prb_ratio': 0.79},\n    'cell-c': {'avg_prb_ratio': 0.92},\n}\nassert rank_congested_cells(summary, min_prb_ratio=0.8) == ['cell-c', 'cell-a']",
+          "hint_on_fail": "Filtre avg_prb_ratio >= min_prb_ratio e ordene por (-avg_prb_ratio, cell_id)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Desempate determinístico e igualdade exata no limiar",
+          "test_code": "summary = {\n    'cell-b': {'avg_prb_ratio': 0.80},\n    'cell-a': {'avg_prb_ratio': 0.80},\n    'cell-c': {'avg_prb_ratio': 0.95},\n}\nassert rank_congested_cells(summary, min_prb_ratio=0.80) == ['cell-c', 'cell-a', 'cell-b']",
+          "hint_on_fail": "Use tupla de ordenação (-stats['avg_prb_ratio'], cell_id) com comparação >=."
+        },
+        {
+          "id": "hid-02",
+          "name": "Detecção de registros malformados ou inconsistentes",
+          "test_code": "bad_records = [\n    [{'cell_id': 'c1', 'slice': 'eMBB', 'prb_used': 10, 'prb_total': 0, 'throughput_mbps': 1.0}],\n    [{'cell_id': 'c1', 'slice': 'eMBB', 'prb_used': 101, 'prb_total': 100, 'throughput_mbps': 1.0}],\n    [{'cell_id': 'c1', 'slice': 'eMBB', 'prb_used': 10, 'prb_total': 100, 'throughput_mbps': -1.0}],\n    [{'cell_id': '', 'slice': 'eMBB', 'prb_used': 10, 'prb_total': 100, 'throughput_mbps': 1.0}],\n    [{'cell_id': 'c1', 'slice': 'eMBB', 'prb_used': 10, 'prb_total': 100}],\n]\nfor rec in bad_records:\n    try:\n        summarize_cell_kpms(rec)\n        assert False, f'Esperado ValueError para {rec}'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Valide chaves obrigatórias, strings não vazias, 0 <= prb_used <= prb_total e throughput >= 0."
+        },
+        {
+          "id": "hid-03",
+          "name": "Imutabilidade dos dados de entrada",
+          "test_code": "original = [{'cell_id': 'c1', 'slice': 'mMTC', 'prb_used': 5, 'prb_total': 50, 'throughput_mbps': 2.5}]\nsnapshot = [dict(original[0])]\nout = summarize_cell_kpms(original)\nassert original == snapshot\nassert out['c1']['slices'] == ['mMTC']",
+          "hint_on_fail": "Não altere os dicionários recebidos na lista samples."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso idiomático de agrupamento em dicionários, conjuntos (`set`) e compreensões.",
+        "Ordenação determinística com critério de desempate explícito.",
+        "Validação defensiva completa de cada amostra antes de agregar."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Use `collections.defaultdict(list)` para agrupar registros válidos por `cell_id`."
+        },
+        {
+          "level": 2,
+          "text": "Depois do agrupamento, uma dict comprehension sobre `sorted(grouped)` produz o resumo final já ordenado por `cell_id`."
+        },
+        {
+          "level": 3,
+          "text": "Em `rank_congested_cells`, use `[cid for cid, _ in sorted(candidates, key=lambda item: (-item[1], item[0]))]`."
+        }
+      ],
+      "reference_solution": "\"\"\"Agregação de telemetria E2SM-KPM por célula e ranking de congestionamento.\"\"\"\n\nfrom collections import defaultdict\nimport math\nfrom typing import Any\n\n_REQUIRED_KEYS = {\"cell_id\", \"slice\", \"prb_used\", \"prb_total\", \"throughput_mbps\"}\n\n\ndef _validate_sample(sample: Any) -> tuple[str, str, float, float]:\n    if not isinstance(sample, dict) or not _REQUIRED_KEYS.issubset(sample.keys()):\n        raise ValueError(\"Amostra deve ser dict com todas as chaves obrigatórias.\")\n\n    cell_id = sample[\"cell_id\"]\n    slice_name = sample[\"slice\"]\n    if not isinstance(cell_id, str) or not cell_id.strip():\n        raise ValueError(\"cell_id deve ser uma string não vazia.\")\n    if not isinstance(slice_name, str) or not slice_name.strip():\n        raise ValueError(\"slice deve ser uma string não vazia.\")\n\n    prb_used = sample[\"prb_used\"]\n    prb_total = sample[\"prb_total\"]\n    if isinstance(prb_used, bool) or not isinstance(prb_used, int):\n        raise ValueError(\"prb_used deve ser int.\")\n    if isinstance(prb_total, bool) or not isinstance(prb_total, int) or prb_total <= 0:\n        raise ValueError(\"prb_total deve ser int > 0.\")\n    if not (0 <= prb_used <= prb_total):\n        raise ValueError(\"prb_used deve estar no intervalo [0, prb_total].\")\n\n    throughput = sample[\"throughput_mbps\"]\n    if isinstance(throughput, bool) or not isinstance(throughput, (int, float)):\n        raise ValueError(\"throughput_mbps deve ser numérico.\")\n    thr = float(throughput)\n    if not math.isfinite(thr) or thr < 0.0:\n        raise ValueError(\"throughput_mbps deve ser finito e >= 0.\")\n\n    return cell_id, slice_name, prb_used / prb_total, thr\n\n\ndef summarize_cell_kpms(samples: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:\n    \"\"\"Agrupa amostras KPM por cell_id de forma determinística e validada.\"\"\"\n    if not samples:\n        return {}\n\n    grouped: dict[str, list[tuple[str, float, float]]] = defaultdict(list)\n    for sample in samples:\n        cell_id, slice_name, prb_ratio, thr = _validate_sample(sample)\n        grouped[cell_id].append((slice_name, prb_ratio, thr))\n\n    return {\n        cell_id: {\n            \"samples_count\": len(rows),\n            \"avg_prb_ratio\": sum(r[1] for r in rows) / len(rows),\n            \"total_throughput_mbps\": sum(r[2] for r in rows),\n            \"peak_throughput_mbps\": max(r[2] for r in rows),\n            \"slices\": sorted({r[0] for r in rows}),\n        }\n        for cell_id, rows in sorted(grouped.items())\n    }\n\n\ndef rank_congested_cells(\n    summary: dict[str, dict[str, Any]],\n    min_prb_ratio: float = 0.8,\n) -> list[str]:\n    \"\"\"Retorna cell_ids com avg_prb_ratio >= min_prb_ratio ordenados por (-avg_prb_ratio, cell_id).\"\"\"\n    if isinstance(min_prb_ratio, bool) or not isinstance(min_prb_ratio, (int, float)):\n        raise ValueError(\"min_prb_ratio deve ser numérico.\")\n    threshold = float(min_prb_ratio)\n    if not math.isfinite(threshold) or not (0.0 <= threshold <= 1.0):\n        raise ValueError(\"min_prb_ratio deve estar no intervalo [0.0, 1.0].\")\n\n    congested = [\n        (cell_id, float(stats[\"avg_prb_ratio\"]))\n        for cell_id, stats in summary.items()\n        if float(stats[\"avg_prb_ratio\"]) >= threshold\n    ]\n    congested.sort(key=lambda item: (-item[1], item[0]))\n    return [cell_id for cell_id, _ in congested]\n",
+      "solution_explanation": "Cada amostra é validada por `_validate_sample` antes de entrar no agrupamento por `cell_id`. Uma compreensão de dicionário sobre `sorted(grouped.items())` gera métricas consolidadas e `slices` únicos ordenados. No ranking, a chave `(-avg_prb_ratio, cell_id)` garante desempate determinístico.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m01-ex04",
+      "module_id": "mod-01-python-fundamentals",
+      "order": 4,
+      "title": "Parser Defensivo de Traces JSONL com Exceções Tipadas",
+      "statement": "Traces em formato JSON Lines (**JSONL**) coletados de experimentos NS-3 podem conter linhas corrompidas ou medições fora de limites físicos.\n\nImplemente a hierarquia de exceções e o parser:\n1. `TelemetryParseError(Exception)`: inicializada com `(line_number: int, reason: str)`, armazenando `self.line_number`, `self.reason` e mensagem `f\"Linha {line_number}: {reason}\"`.\n2. `InvalidMetricRangeError(TelemetryParseError)`: subclasse específica para violações de faixa física (`timestamp_ms < 0`, `latency_ms < 0.0` ou `bler` fora de $[0.0, 1.0]$).\n3. `parse_kpm_jsonl(raw_text: str, *, strict: bool = True) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]`: lê linha a linha (ignorando linhas em branco, mas preservando a numeração física 1-based).\n   - Campos obrigatórios de cada objeto JSON: `timestamp_ms` (`int` não-bool $\\ge 0$), `ue_id` (`str` não vazia), `latency_ms` (número finito $\\ge 0$) e `bler` (número finito em $[0, 1]$).\n   - Registros válidos têm `latency_ms` e `bler` normalizados como `float` e `timestamp_ms` como `int`.\n   - Em linha inválida: se `strict=True`, lança a exceção correspondente; se `strict=False`, registra `{\"line_number\": int, \"error_type\": str, \"reason\": str}` na lista de erros e prossegue.",
+      "context": "Em pipelines de pesquisa com múltiplos nós distribuídos, falhas parciais de escrita em disco não devem corromper silenciosamente métricas estatísticas; erros tipados permitem auditar e isolar registros defeituosos.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "file_io_serialization",
+        "exception_handling",
+        "type_annotations"
+      ],
+      "requirements": [
+        "`InvalidMetricRangeError` deve herdar de `TelemetryParseError`.",
+        "Rejeitar `NaN`/`Infinity` em JSON (mesmo aceitos por padrão em `json.loads`), objetos não-dict e booleanos no lugar de inteiros/floats.",
+        "Preservar números de linha 1-based reais do texto original, inclusive após linhas em branco ignoradas.",
+        "Retornar `(valid_records, errors)` onde `errors` é `[]` quando não há falhas."
+      ],
+      "starter_code": "\"\"\"Parser defensivo de logs JSONL de telemetria com hierarquia de exceções.\"\"\"\n\nimport json\nimport math\nfrom typing import Any\n\n\nclass TelemetryParseError(Exception):\n    \"\"\"Erro base de parsing ou estrutura de registro KPM.\"\"\"\n\n    def __init__(self, line_number: int, reason: str) -> None:\n        raise NotImplementedError(\"Implemente TelemetryParseError.__init__\")\n\n\nclass InvalidMetricRangeError(TelemetryParseError):\n    \"\"\"Erro lançado quando uma métrica numérica viola limites físicos válidos.\"\"\"\n\n\ndef parse_kpm_jsonl(\n    raw_text: str,\n    *,\n    strict: bool = True,\n) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:\n    \"\"\"Analisa texto JSONL retornando (registros_validos, erros_coletados).\"\"\"\n    raise NotImplementedError(\"Implemente parse_kpm_jsonl\")\n",
+      "examples": [
+        {
+          "input": "'{\"timestamp_ms\": 10, \"ue_id\": \"ue-1\", \"latency_ms\": 4.2, \"bler\": 0.01}'",
+          "output": "([{'timestamp_ms': 10, 'ue_id': 'ue-1', 'latency_ms': 4.2, 'bler': 0.01}], [])",
+          "explanation": "Linha válida normalizada com lista de erros vazia."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Parsing válido com linhas em branco e normalização",
+          "test_code": "raw = '\\n{\"timestamp_ms\": 100, \"ue_id\": \"ue-1\", \"latency_ms\": 5, \"bler\": 0}\\n\\n{\"timestamp_ms\": 200, \"ue_id\": \"ue-2\", \"latency_ms\": 2.5, \"bler\": 0.02}\\n'\nrecords, errors = parse_kpm_jsonl(raw)\nassert errors == []\nassert len(records) == 2\nassert type(records[0]['latency_ms']) is float\nassert type(records[0]['bler']) is float",
+          "hint_on_fail": "Ignore linhas vazias com strip(), mas enumere com start=1 antes de pular."
+        },
+        {
+          "id": "pub-02",
+          "name": "Exceções tipadas em modo strict=True",
+          "test_code": "assert issubclass(InvalidMetricRangeError, TelemetryParseError)\ntry:\n    parse_kpm_jsonl('{\"timestamp_ms\": 1, \"ue_id\": \"u1\", \"latency_ms\": 3.0, \"bler\": 1.5}', strict=True)\n    assert False, 'Esperado InvalidMetricRangeError'\nexcept InvalidMetricRangeError as exc:\n    assert exc.line_number == 1\ntry:\n    parse_kpm_jsonl('\\n{bad json', strict=True)\n    assert False, 'Esperado TelemetryParseError'\nexcept TelemetryParseError as exc:\n    assert exc.line_number == 2",
+          "hint_on_fail": "Verifique se InvalidMetricRangeError herda de TelemetryParseError e guarda line_number/reason."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Coleta resiliente de erros com strict=False",
+          "test_code": "raw = '\\n'.join([\n    '{\"timestamp_ms\": 10, \"ue_id\": \"ue-1\", \"latency_ms\": 4.0, \"bler\": 0.05}',\n    '',\n    'not json',\n    '{\"timestamp_ms\": 20, \"ue_id\": \"ue-2\", \"latency_ms\": -1.0, \"bler\": 0.1}',\n    '{\"timestamp_ms\": 30, \"ue_id\": \"ue-3\", \"latency_ms\": 2.0, \"bler\": 0.0}',\n])\nrecords, errors = parse_kpm_jsonl(raw, strict=False)\nassert len(records) == 2\nassert [r['ue_id'] for r in records] == ['ue-1', 'ue-3']\nassert len(errors) == 2\nassert errors[0]['line_number'] == 3 and errors[0]['error_type'] == 'TelemetryParseError'\nassert errors[1]['line_number'] == 4 and errors[1]['error_type'] == 'InvalidMetricRangeError'",
+          "hint_on_fail": "Em strict=False, capture TelemetryParseError (que também captura InvalidMetricRangeError) e registre error_type = exc.__class__.__name__."
+        },
+        {
+          "id": "hid-02",
+          "name": "Rejeição de bool, NaN, JSON array e ue_id vazio",
+          "test_code": "bad_lines = [\n    '[1, 2, 3]',\n    '{\"timestamp_ms\": true, \"ue_id\": \"u1\", \"latency_ms\": 1.0, \"bler\": 0.1}',\n    '{\"timestamp_ms\": 1, \"ue_id\": \"   \", \"latency_ms\": 1.0, \"bler\": 0.1}',\n    '{\"timestamp_ms\": 1, \"ue_id\": \"u1\", \"latency_ms\": NaN, \"bler\": 0.1}',\n    '{\"timestamp_ms\": 1, \"ue_id\": \"u1\", \"latency_ms\": 1.0}',\n]\nfor line in bad_lines:\n    try:\n        parse_kpm_jsonl(line, strict=True)\n        assert False, f'Deveria falhar para {line}'\n    except TelemetryParseError:\n        pass",
+          "hint_on_fail": "Cheque isinstance(data, dict), math.isfinite nos floats e isinstance(..., bool) antes de aceitar int/float."
+        },
+        {
+          "id": "hid-03",
+          "name": "timestamp negativo dispara InvalidMetricRangeError",
+          "test_code": "try:\n    parse_kpm_jsonl('{\"timestamp_ms\": -5, \"ue_id\": \"u1\", \"latency_ms\": 1.0, \"bler\": 0.1}')\n    assert False\nexcept InvalidMetricRangeError as exc:\n    assert exc.line_number == 1 and bool(exc.reason)",
+          "hint_on_fail": "timestamp_ms inteiro negativo é violação de faixa (InvalidMetricRangeError)."
+        }
+      ],
+      "evaluation_criteria": [
+        "Hierarquia de exceções correta preservando contexto da linha.",
+        "Separação limpa entre erro estrutural/tipo e violação de domínio físico.",
+        "Robustez contra peculiaridades de `json.loads` (`NaN`, `Infinity`, listas) e `bool` como `int`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Itere com `for line_number, raw_line in enumerate(raw_text.splitlines(), start=1):` e faça `if not raw_line.strip(): continue`."
+        },
+        {
+          "level": 2,
+          "text": "Separe a validação de uma única linha em `_parse_single_line(line_number, raw_line)` lançando `TelemetryParseError` ou `InvalidMetricRangeError`."
+        },
+        {
+          "level": 3,
+          "text": "No loop principal, envolva a chamada em `try ... except TelemetryParseError as exc:`: se `strict`, faça `raise`; caso contrário, anexe o dicionário de erro."
+        }
+      ],
+      "reference_solution": "\"\"\"Parser defensivo de logs JSONL de telemetria com hierarquia de exceções.\"\"\"\n\nimport json\nimport math\nfrom typing import Any\n\n\nclass TelemetryParseError(Exception):\n    \"\"\"Erro base de parsing ou estrutura de registro KPM.\"\"\"\n\n    def __init__(self, line_number: int, reason: str) -> None:\n        self.line_number = line_number\n        self.reason = reason\n        super().__init__(f\"Linha {line_number}: {reason}\")\n\n\nclass InvalidMetricRangeError(TelemetryParseError):\n    \"\"\"Erro lançado quando uma métrica numérica viola limites físicos válidos.\"\"\"\n\n\n_REQUIRED = {\"timestamp_ms\", \"ue_id\", \"latency_ms\", \"bler\"}\n\n\ndef _parse_single_line(line_number: int, line: str) -> dict[str, Any]:\n    try:\n        obj = json.loads(line)\n    except json.JSONDecodeError as exc:\n        raise TelemetryParseError(line_number, f\"JSON inválido: {exc.msg}\") from exc\n\n    if not isinstance(obj, dict):\n        raise TelemetryParseError(line_number, \"Registro deve ser um objeto JSON.\")\n    if not _REQUIRED.issubset(obj.keys()):\n        missing = sorted(_REQUIRED - set(obj.keys()))\n        raise TelemetryParseError(line_number, f\"Campos ausentes: {missing}\")\n\n    ts = obj[\"timestamp_ms\"]\n    if isinstance(ts, bool) or not isinstance(ts, int):\n        raise TelemetryParseError(line_number, \"timestamp_ms deve ser int.\")\n    if ts < 0:\n        raise InvalidMetricRangeError(line_number, \"timestamp_ms não pode ser negativo.\")\n\n    ue_id = obj[\"ue_id\"]\n    if not isinstance(ue_id, str) or not ue_id.strip():\n        raise TelemetryParseError(line_number, \"ue_id deve ser string não vazia.\")\n\n    lat_raw = obj[\"latency_ms\"]\n    if isinstance(lat_raw, bool) or not isinstance(lat_raw, (int, float)):\n        raise TelemetryParseError(line_number, \"latency_ms deve ser numérico.\")\n    latency = float(lat_raw)\n    if not math.isfinite(latency):\n        raise TelemetryParseError(line_number, \"latency_ms deve ser finito.\")\n    if latency < 0.0:\n        raise InvalidMetricRangeError(line_number, \"latency_ms não pode ser negativo.\")\n\n    bler_raw = obj[\"bler\"]\n    if isinstance(bler_raw, bool) or not isinstance(bler_raw, (int, float)):\n        raise TelemetryParseError(line_number, \"bler deve ser numérico.\")\n    bler = float(bler_raw)\n    if not math.isfinite(bler):\n        raise TelemetryParseError(line_number, \"bler deve ser finito.\")\n    if not (0.0 <= bler <= 1.0):\n        raise InvalidMetricRangeError(line_number, \"bler deve estar em [0.0, 1.0].\")\n\n    return {\n        \"timestamp_ms\": ts,\n        \"ue_id\": ue_id,\n        \"latency_ms\": latency,\n        \"bler\": bler,\n    }\n\n\ndef parse_kpm_jsonl(\n    raw_text: str,\n    *,\n    strict: bool = True,\n) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:\n    \"\"\"Analisa texto JSONL retornando (registros_validos, erros_coletados).\"\"\"\n    valid_records: list[dict[str, Any]] = []\n    errors: list[dict[str, Any]] = []\n\n    for line_number, raw_line in enumerate(raw_text.splitlines(), start=1):\n        stripped = raw_line.strip()\n        if not stripped:\n            continue\n        try:\n            valid_records.append(_parse_single_line(line_number, stripped))\n        except TelemetryParseError as exc:\n            if strict:\n                raise\n            errors.append(\n                {\n                    \"line_number\": exc.line_number,\n                    \"error_type\": exc.__class__.__name__,\n                    \"reason\": exc.reason,\n                }\n            )\n\n    return valid_records, errors\n",
+      "solution_explanation": "A função `_parse_single_line` verifica sintaxe JSON, estrutura de objeto, tipos (excluindo `bool` e não finitos) e faixas físicas, diferenciando `TelemetryParseError` de `InvalidMetricRangeError`. No modo `strict=False`, a captura polimórfica de `TelemetryParseError` coleta metadados estruturados sem abortar o lote.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m01-ex05",
+      "module_id": "mod-01-python-fundamentals",
+      "order": 5,
+      "title": "Gerador Lazy de Janelas Deslizantes de Latência em Streaming",
+      "statement": "Traces contínuos de latência em slices URLLC podem conter milhões de amostras e não devem ser materializados integralmente em memória.\n\nImplemente duas funções geradoras verdadeiramente *lazy* utilizando `collections.deque(maxlen=window_size)`:\n1. `sliding_window_stats(stream: Iterable[float], window_size: int) -> Iterator[dict[str, float | int]]`: para cada janela completa de tamanho `window_size`, produz:\n   - `\"index\"`: índice 0-based do primeiro elemento da janela;\n   - `\"mean\"`: média aritmética da janela;\n   - `\"min\"`: valor mínimo da janela;\n   - `\"max\"`: valor máximo da janela;\n   - `\"std\"`: desvio padrão populacional $\\sqrt{\\frac{1}{w}\\sum_{j=1}^w (x_j - \\mu)^2}$.\n2. `detect_latency_spikes(stream: Iterable[float], window_size: int, threshold_ms: float) -> Iterator[tuple[int, float]]`: consome `sliding_window_stats` em streaming e produz `(index, mean)` sempre que `mean > threshold_ms`.",
+      "context": "Avaliação preguiçosa com `yield` mantém a pegada de memória em $\\mathcal{O}(w)$ e permite interromper a leitura no primeiro incidente sem processar o restante do arquivo de trace.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "iterators_generators",
+        "algorithmic_complexity",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "Validar `window_size >= 1` (`int` não-bool) e `threshold_ms >= 0.0` (finito) **imediatamente** na chamada da função (não apenas quando `next()` for chamado).",
+        "Consumo estritamente *lazy*: pedir apenas 1 janela com `next(...)` deve consumir exatamente `window_size` itens de `stream`.",
+        "Validar cada item do fluxo como número real finito (`int`/`float` não-bool), lançando `ValueError` em item inválido.",
+        "Para fluxos com menos que `window_size` elementos, o iterador termina sem produzir itens."
+      ],
+      "starter_code": "\"\"\"Geradores lazy em memória O(w) para estatísticas de janelas deslizantes.\"\"\"\n\nfrom collections import deque\nfrom collections.abc import Iterable, Iterator\nimport math\n\n\ndef sliding_window_stats(\n    stream: Iterable[float],\n    window_size: int,\n) -> Iterator[dict[str, float | int]]:\n    \"\"\"Produz estatísticas lazy para cada janela completa de tamanho window_size.\"\"\"\n    raise NotImplementedError(\"Implemente sliding_window_stats\")\n\n\ndef detect_latency_spikes(\n    stream: Iterable[float],\n    window_size: int,\n    threshold_ms: float,\n) -> Iterator[tuple[int, float]]:\n    \"\"\"Produz (index, mean) em streaming sempre que a média da janela > threshold_ms.\"\"\"\n    raise NotImplementedError(\"Implemente detect_latency_spikes\")\n",
+      "examples": [
+        {
+          "input": "list(sliding_window_stats([2.0, 4.0, 6.0, 8.0], window_size=2))",
+          "output": "[{'index': 0, 'mean': 3.0, 'min': 2.0, 'max': 4.0, 'std': 1.0}, {'index': 1, 'mean': 5.0, 'min': 4.0, 'max': 6.0, 'std': 1.0}, {'index': 2, 'mean': 7.0, 'min': 6.0, 'max': 8.0, 'std': 1.0}]",
+          "explanation": "Três janelas consecutivas de tamanho 2, cada uma com desvio padrão populacional 1.0."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Estatísticas de janelas deslizantes",
+          "test_code": "import math\nout = list(sliding_window_stats([2.0, 4.0, 6.0, 8.0], 2))\nassert len(out) == 3\nassert out[0]['index'] == 0\nassert math.isclose(out[0]['mean'], 3.0, rel_tol=1e-9)\nassert math.isclose(out[0]['min'], 2.0, rel_tol=1e-9)\nassert math.isclose(out[0]['max'], 4.0, rel_tol=1e-9)\nassert math.isclose(out[0]['std'], 1.0, rel_tol=1e-9)\nassert out[2]['index'] == 2 and math.isclose(out[2]['mean'], 7.0, rel_tol=1e-9)",
+          "hint_on_fail": "Calcule std populacional dividindo por window_size (não window_size - 1)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Detecção de picos e window_size=1",
+          "test_code": "import math\nspikes = list(detect_latency_spikes([1.0, 5.0, 6.0, 2.0, 9.0], window_size=2, threshold_ms=4.0))\nassert spikes == [(1, 5.5), (3, 5.5)]\nsingle = list(sliding_window_stats([3.0, 7.0], 1))\nassert [w['std'] for w in single] == [0.0, 0.0]",
+          "hint_on_fail": "detect_latency_spikes deve emitir apenas quando mean > threshold_ms (estrito)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Validação imediata (eager) de parâmetros antes de iterar",
+          "test_code": "for bad_w in (0, -2, True, 2.5):\n    try:\n        sliding_window_stats([1.0, 2.0], bad_w)\n        assert False, f'Esperado ValueError imediato para window_size={bad_w}'\n    except ValueError:\n        pass\ntry:\n    detect_latency_spikes([1.0], 1, -0.1)\n    assert False\nexcept ValueError:\n    pass",
+          "hint_on_fail": "Valide os argumentos na função externa antes de retornar o gerador interno."
+        },
+        {
+          "id": "hid-02",
+          "name": "Avaliação verdadeiramente lazy sob fluxo infinito",
+          "test_code": "consumed = [0]\ndef infinite_stream():\n    i = 1\n    while True:\n        consumed[0] += 1\n        yield float(i)\n        i += 1\nit = sliding_window_stats(infinite_stream(), window_size=3)\nfirst = next(it)\nassert consumed[0] == 3\nassert first['index'] == 0 and first['mean'] == 2.0\nsecond = next(it)\nassert consumed[0] == 4 and second['index'] == 1",
+          "hint_on_fail": "Não converta stream em list(stream); itere diretamente com deque(maxlen=window_size)."
+        },
+        {
+          "id": "hid-03",
+          "name": "Fluxo curto, item não finito e escalabilidade O(N)",
+          "test_code": "assert list(sliding_window_stats([1.0, 2.0], 5)) == []\ntry:\n    list(sliding_window_stats([1.0, float('nan'), 2.0], 2))\n    assert False\nexcept ValueError:\n    pass\nbig = list(sliding_window_stats((float(i % 10) for i in range(20000)), 10))\nassert len(big) == 19991",
+          "hint_on_fail": "Valide cada item no fluxo e mantenha soma incremental ou janela curta eficiente."
+        }
+      ],
+      "evaluation_criteria": [
+        "Separação entre validação imediata de parâmetros e corpo gerador interno (`yield`).",
+        "Uso de `collections.deque(maxlen=...)` mantendo memória $\\mathcal{O}(w)$.",
+        "Cálculo numericamente estável da variância via desvios centrados `(x - mean) ** 2`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Se uma função contém `yield` diretamente no corpo, a validação de `window_size` só executa no primeiro `next()`. Envolva o gerador em uma função interna `_iter()`."
+        },
+        {
+          "level": 2,
+          "text": "Use `window = deque(maxlen=window_size)` e um contador de índice `idx`: quando `len(window) == window_size`, o início da janela é `idx - window_size + 1`."
+        },
+        {
+          "level": 3,
+          "text": "Calcule `mean = sum(window) / window_size` e `std = math.sqrt(sum((x - mean) ** 2 for x in window) / window_size)`."
+        }
+      ],
+      "reference_solution": "\"\"\"Geradores lazy em memória O(w) para estatísticas de janelas deslizantes.\"\"\"\n\nfrom collections import deque\nfrom collections.abc import Iterable, Iterator\nimport math\n\n\ndef sliding_window_stats(\n    stream: Iterable[float],\n    window_size: int,\n) -> Iterator[dict[str, float | int]]:\n    \"\"\"Produz estatísticas lazy para cada janela completa de tamanho window_size.\"\"\"\n    if isinstance(window_size, bool) or not isinstance(window_size, int) or window_size < 1:\n        raise ValueError(\"window_size deve ser um inteiro >= 1.\")\n\n    def _generate() -> Iterator[dict[str, float | int]]:\n        window: deque[float] = deque(maxlen=window_size)\n        for idx, raw in enumerate(stream):\n            if isinstance(raw, bool) or not isinstance(raw, (int, float)):\n                raise ValueError(\"Todos os itens do fluxo devem ser numéricos.\")\n            val = float(raw)\n            if not math.isfinite(val):\n                raise ValueError(\"Fluxo contém valor não finito.\")\n            window.append(val)\n            if len(window) == window_size:\n                mean = sum(window) / window_size\n                var = sum((x - mean) ** 2 for x in window) / window_size\n                yield {\n                    \"index\": idx - window_size + 1,\n                    \"mean\": mean,\n                    \"min\": min(window),\n                    \"max\": max(window),\n                    \"std\": math.sqrt(var),\n                }\n\n    return _generate()\n\n\ndef detect_latency_spikes(\n    stream: Iterable[float],\n    window_size: int,\n    threshold_ms: float,\n) -> Iterator[tuple[int, float]]:\n    \"\"\"Produz (index, mean) em streaming sempre que a média da janela > threshold_ms.\"\"\"\n    if (\n        isinstance(threshold_ms, bool)\n        or not isinstance(threshold_ms, (int, float))\n        or not math.isfinite(float(threshold_ms))\n        or threshold_ms < 0.0\n    ):\n        raise ValueError(\"threshold_ms deve ser finito e >= 0.\")\n\n    stats_iter = sliding_window_stats(stream, window_size)\n    threshold = float(threshold_ms)\n\n    def _filter() -> Iterator[tuple[int, float]]:\n        for item in stats_iter:\n            mean = float(item[\"mean\"])\n            if mean > threshold:\n                yield (int(item[\"index\"]), mean)\n\n    return _filter()\n",
+      "solution_explanation": "A função externa valida os parâmetros imediatamente e devolve o iterador `_generate()` que mantém apenas `window_size` elementos em um `deque`. Isso assegura avaliação preguiçosa genuína sobre fluxos potencialmente infinitos, enquanto `(x - mean) ** 2` evita cancelamento catastrófico no cálculo de `std`.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m01-ex06",
+      "module_id": "mod-01-python-fundamentals",
+      "order": 6,
+      "title": "Decorador Parametrizado de Cache LRU com Telemetria de Acertos",
+      "statement": "Em xApps de controle Near-RT RIC, consultas repetidas de parâmetros de propagação ou tabelas MCS para os mesmos argumentos podem ser aceleradas com memoização limitada.\n\nImplemente a fábrica de decoradores `bounded_memoize(max_size: int = 128)` utilizando closures e `collections.OrderedDict`:\n- Valida `max_size >= 1` (`int` não-bool; senão `ValueError`).\n- Preserva `__name__`, `__doc__` e `__wrapped__` da função decorada usando `functools.wraps`.\n- Usa chave `(args, tuple(sorted(kwargs.items())))` e política LRU: acertos (`hits`) movem a entrada para o topo de uso recente; quando cheio, a inserção de nova chave remove a entrada menos recentemente usada e incrementa `evictions`.\n- Armazena corretamente valores de retorno falsy como `None`, `0` ou `False`.\n- Expõe no wrapper os métodos:\n  - `cache_stats() -> dict[str, int]`: `{\"hits\", \"misses\", \"evictions\", \"currsize\", \"maxsize\"}`;\n  - `cache_clear() -> None`: limpa entradas e zera `hits`, `misses` e `evictions`.",
+      "context": "Fábricas de decoradores parametrizados ilustram o poder de closures com estado encapsulado (`nonlocal` / objetos internos) para instrumentar funções científicas sem poluir sua lógica de domínio.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "functions_closures",
+        "python_collections",
+        "type_annotations"
+      ],
+      "requirements": [
+        "Rejeitar `max_size <= 0`, `bool` ou não-`int` com `ValueError`.",
+        "Tratar corretamente retornos `None` sem confundi-los com cache miss.",
+        "Manter isolamento completo entre instâncias distintas de funções decoradas.",
+        "Ordem de `kwargs` não deve duplicar entradas de cache (`f(a=1, b=2)` e `f(b=2, a=1)` compartilham a mesma chave)."
+      ],
+      "starter_code": "\"\"\"Decorador parametrizado de cache LRU com estatísticas de uso.\"\"\"\n\nfrom collections import OrderedDict\nfrom collections.abc import Callable\nfrom functools import wraps\nfrom typing import Any, TypeVar\n\nF = TypeVar(\"F\", bound=Callable[..., Any])\n\n\ndef bounded_memoize(max_size: int = 128) -> Callable[[F], F]:\n    \"\"\"Cria um decorador de cache LRU com limite max_size e telemetria.\"\"\"\n    raise NotImplementedError(\"Implemente bounded_memoize\")\n",
+      "examples": [
+        {
+          "input": "@bounded_memoize(max_size=2)\ndef f(x): return x * 10\nf(1); f(1); f.cache_stats()",
+          "output": "{'hits': 1, 'misses': 1, 'evictions': 0, 'currsize': 1, 'maxsize': 2}",
+          "explanation": "A primeira chamada causa miss, a segunda acerta o cache mantendo currsize=1."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Metadados wraps, cache de None e estatísticas",
+          "test_code": "calls = [0]\n@bounded_memoize(max_size=4)\ndef lookup_mcs(snr: int) -> int | None:\n    '''Retorna MCS ou None.'''\n    calls[0] += 1\n    return None if snr < 0 else snr * 2\n\nassert lookup_mcs.__name__ == 'lookup_mcs'\nassert 'MCS' in (lookup_mcs.__doc__ or '')\nassert lookup_mcs(-1) is None\nassert lookup_mcs(-1) is None\nassert lookup_mcs(5) == 10\nassert calls[0] == 2\nstats = lookup_mcs.cache_stats()\nassert stats == {'hits': 1, 'misses': 2, 'evictions': 0, 'currsize': 2, 'maxsize': 4}",
+          "hint_on_fail": "Use sentinela _MISSING = object() ou 'if key in cache' em vez de checar valor None."
+        },
+        {
+          "id": "pub-02",
+          "name": "Política de despejo LRU e contagem de evictions",
+          "test_code": "@bounded_memoize(max_size=2)\ndef compute(x: int) -> int:\n    return x + 1\n\ncompute(1)  # cache: [1]\ncompute(2)  # cache: [1, 2]\ncompute(1)  # hit! cache LRU->MRU: [2, 1]\ncompute(3)  # despeja 2! cache: [1, 3]\nassert compute.cache_stats()['evictions'] == 1\ncompute(1)  # deve ser hit\nassert compute.cache_stats()['hits'] == 2\ncompute(2)  # deve ser miss (foi despejado)\nassert compute.cache_stats()['misses'] == 4\nassert compute.cache_stats()['evictions'] == 2",
+          "hint_on_fail": "Em hit chame cache.move_to_end(key); em inserção além de max_size chame cache.popitem(last=False)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Reset completo via cache_clear",
+          "test_code": "@bounded_memoize(max_size=2)\ndef sq(x: int) -> int:\n    return x * x\n\nsq(2); sq(2); sq(3); sq(4)\nsq.cache_clear()\nassert sq.cache_stats() == {'hits': 0, 'misses': 0, 'evictions': 0, 'currsize': 0, 'maxsize': 2}\nassert sq(2) == 4\nassert sq.cache_stats()['misses'] == 1",
+          "hint_on_fail": "cache_clear deve limpar OrderedDict e zerar hits, misses e evictions."
+        },
+        {
+          "id": "hid-02",
+          "name": "Independência de ordem de kwargs e validação de max_size",
+          "test_code": "@bounded_memoize(max_size=3)\ndef link(a: int, b: int) -> int:\n    return a * 10 + b\n\nassert link(a=1, b=2) == 12\nassert link(b=2, a=1) == 12\nassert link.cache_stats()['hits'] == 1\nfor bad in (0, -5, True, 1.5):\n    try:\n        bounded_memoize(bad)\n        assert False, f'Esperado ValueError para {bad}'\n    except ValueError:\n        pass",
+          "hint_on_fail": "Use tuple(sorted(kwargs.items())) na chave e valide max_size antes de retornar o decorador."
+        },
+        {
+          "id": "hid-03",
+          "name": "Isolamento entre múltiplas funções decoradas",
+          "test_code": "dec = bounded_memoize(max_size=2)\n@dec\ndef f1(x: int) -> int:\n    return x + 1\n@dec\ndef f2(x: int) -> int:\n    return x + 100\nassert f1(1) == 2 and f2(1) == 101\nassert f1.cache_stats()['currsize'] == 1 and f2.cache_stats()['currsize'] == 1",
+          "hint_on_fail": "Crie cache e contadores dentro da função `decorator(func)`, não dentro de `bounded_memoize`!"
+        }
+      ],
+      "evaluation_criteria": [
+        "Escopo correto da closure (estado por função decorada, não compartilhado no decorador).",
+        "Manutenção exata da invariante LRU com `OrderedDict`.",
+        "Preservação de assinatura/metadados via `functools.wraps`."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Declare `cache = OrderedDict()` e os contadores (`hits`, `misses`, `evictions`) dentro de `decorator(func)`, para que cada função decorada tenha seu próprio estado."
+        },
+        {
+          "level": 2,
+          "text": "Use `key = (args, tuple(sorted(kwargs.items())))` e `if key in cache:` com `cache.move_to_end(key)` nos acertos."
+        },
+        {
+          "level": 3,
+          "text": "Quando `len(cache) >= max_size` durante um miss, execute `cache.popitem(last=False)` e incremente `evictions` antes de gravar a nova chave."
+        }
+      ],
+      "reference_solution": "\"\"\"Decorador parametrizado de cache LRU com estatísticas de uso.\"\"\"\n\nfrom collections import OrderedDict\nfrom collections.abc import Callable\nfrom functools import wraps\nfrom typing import Any, TypeVar\n\nF = TypeVar(\"F\", bound=Callable[..., Any])\n\n\ndef bounded_memoize(max_size: int = 128) -> Callable[[F], F]:\n    \"\"\"Cria um decorador de cache LRU com limite max_size e telemetria.\"\"\"\n    if isinstance(max_size, bool) or not isinstance(max_size, int) or max_size < 1:\n        raise ValueError(\"max_size deve ser um inteiro >= 1.\")\n\n    def decorator(func: F) -> F:\n        cache: OrderedDict[tuple[Any, ...], Any] = OrderedDict()\n        hits = 0\n        misses = 0\n        evictions = 0\n\n        @wraps(func)\n        def wrapper(*args: Any, **kwargs: Any) -> Any:\n            nonlocal hits, misses, evictions\n            key = (args, tuple(sorted(kwargs.items())))\n            if key in cache:\n                hits += 1\n                cache.move_to_end(key)\n                return cache[key]\n\n            misses += 1\n            result = func(*args, **kwargs)\n            if len(cache) >= max_size:\n                cache.popitem(last=False)\n                evictions += 1\n            cache[key] = result\n            return result\n\n        def cache_stats() -> dict[str, int]:\n            return {\n                \"hits\": hits,\n                \"misses\": misses,\n                \"evictions\": evictions,\n                \"currsize\": len(cache),\n                \"maxsize\": max_size,\n            }\n\n        def cache_clear() -> None:\n            nonlocal hits, misses, evictions\n            cache.clear()\n            hits = 0\n            misses = 0\n            evictions = 0\n\n        wrapper.cache_stats = cache_stats  # type: ignore[attr-defined]\n        wrapper.cache_clear = cache_clear  # type: ignore[attr-defined]\n        return wrapper  # type: ignore[return-value]\n\n    return decorator\n",
+      "solution_explanation": "O estado do cache (`OrderedDict`, `hits`, `misses`, `evictions`) é instanciado dentro de `decorator(func)`, garantindo total independência mesmo quando um mesmo `@bounded_memoize(k)` é reutilizado em várias funções. `move_to_end` e `popitem(last=False)` realizam atualização e despejo LRU em $\\mathcal{O}(1)$.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m01-ex07",
+      "module_id": "mod-01-python-fundamentals",
+      "order": 7,
+      "title": "Detector Robusto de Anomalias por Z-Score Modificado (MAD)",
+      "statement": "O z-score clássico ($\\frac{x_i - \\mu}{\\sigma}$) sofre colapso quando poucos picos extremos de interferência RF inflam $\\mu$ e $\\sigma$. O **Z-Score Modificado baseado em MAD** é resistente a *outliers*:\n\n$$\\tilde{x} = \\text{mediana}(x), \\quad \\text{MAD} = \\text{mediana}(|x_i - \\tilde{x}|), \\quad M_i = \\frac{0.6745 \\cdot (x_i - \\tilde{x})}{\\text{MAD}}$$\n\nQuando $\\text{MAD} \\le \\varepsilon$ (mais de 50% das medições idênticas na linha de base), utilize o estimador auxiliar **MeanAD** ($\\text{MeanAD} = \\frac{1}{n}\\sum |x_i - \\tilde{x}|$):\n$$M_i = \\frac{x_i - \\tilde{x}}{1.253314 \\cdot \\text{MeanAD}} \\quad (\\text{se } \\text{MeanAD} > \\varepsilon), \\qquad M_i = 0.0 \\quad (\\text{caso contrário})$$\n\nImplemente:\n1. `median(values: Sequence[float]) -> float`: mediana exata em $\\mathcal{O}(n \\log n)$.\n2. `robust_z_scores(values: Sequence[float], eps: float = 1e-12) -> list[float]`.\n3. `detect_anomalies(values: Sequence[float], threshold: float = 3.5) -> list[dict[str, float | int]]`: retorna `[{\"index\": i, \"value\": x_i, \"z_score\": M_i}, ...]` para todo ponto com $|M_i| > \\text{threshold}$.",
+      "context": "xApps de detecção de interferência e degradação anômala em células 5G precisam identificar *spikes* sem depender de bibliotecas externas pesadas e sem falhar quando a maioria das amostras é constante.",
+      "difficulty": "hard",
+      "xp": 50,
+      "concepts": [
+        "numerical_stability",
+        "algorithmic_complexity",
+        "python_collections"
+      ],
+      "requirements": [
+        "Rejeitar sequências vazias, valores `bool`/não numéricos, `NaN`/`Inf`, `eps <= 0` e `threshold <= 0` com `ValueError`.",
+        "Não mutar a sequência original passada em `values`.",
+        "Aplicar o fallback de MeanAD quando `MAD <= eps` e retornar lista de zeros quando `MeanAD <= eps`.",
+        "Condição estrita de anomalia: `abs(z_score) > threshold`, preservando ordem crescente de `index`."
+      ],
+      "starter_code": "\"\"\"Detector de anomalias em telemetria usando Z-Score Modificado (MAD + fallback MeanAD).\"\"\"\n\nfrom collections.abc import Sequence\nimport math\n\n\ndef median(values: Sequence[float]) -> float:\n    \"\"\"Calcula a mediana exata de uma sequência numérica finita.\"\"\"\n    raise NotImplementedError(\"Implemente median\")\n\n\ndef robust_z_scores(values: Sequence[float], eps: float = 1e-12) -> list[float]:\n    \"\"\"Calcula o Z-score modificado com fallback estável para MAD == 0.\"\"\"\n    raise NotImplementedError(\"Implemente robust_z_scores\")\n\n\ndef detect_anomalies(\n    values: Sequence[float],\n    threshold: float = 3.5,\n) -> list[dict[str, float | int]]:\n    \"\"\"Retorna registros de amostras com |z_score| > threshold ordenados por índice.\"\"\"\n    raise NotImplementedError(\"Implemente detect_anomalies\")\n",
+      "examples": [
+        {
+          "input": "detect_anomalies([10.0, 11.0, 10.0, 12.0, 10.0, 100.0])",
+          "output": "[{'index': 5, 'value': 100.0, 'z_score': 120.7355}]",
+          "explanation": "Mediana=10.5, MAD=0.5, logo M_5 = 0.6745 * (100.0 - 10.5) / 0.5 = 120.7355."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Detecção de pico isolado com mediana/MAD",
+          "test_code": "import math\nseries = [10.0, 11.0, 10.0, 12.0, 10.0, 100.0]\nanomalies = detect_anomalies(series, threshold=3.5)\nassert len(anomalies) == 1\nassert anomalies[0]['index'] == 5\nassert math.isclose(anomalies[0]['value'], 100.0, rel_tol=1e-9)\nassert anomalies[0]['z_score'] > 10.0",
+          "hint_on_fail": "Calcule mediana de [10, 10, 10, 11, 12, 100] (=10.5) e MAD (=0.5)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Fallback MeanAD quando MAD == 0 e série constante",
+          "test_code": "assert robust_z_scores([7.0, 7.0, 7.0]) == [0.0, 0.0, 0.0]\nassert detect_anomalies([7.0, 7.0, 7.0]) == []\nspikes = detect_anomalies([5.0, 5.0, 5.0, 5.0, 5.0, 30.0], threshold=3.5)\nassert len(spikes) == 1 and spikes[0]['index'] == 5",
+          "hint_on_fail": "Quando MAD <= eps, use MeanAD = sum(abs(x - med)) / n antes de dividir por zero."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Mediana exata em comprimentos par/ímpar sem mutar entrada",
+          "test_code": "import math\nraw = [30.0, 10.0, 20.0, 40.0]\nassert math.isclose(median(raw), 25.0, rel_tol=1e-9)\nassert raw == [30.0, 10.0, 20.0, 40.0]\nassert math.isclose(median([5.0, -3.0, 1.0]), 1.0, rel_tol=1e-9)",
+          "hint_on_fail": "Use sorted(vals) em vez de list.sort() para não alterar a entrada."
+        },
+        {
+          "id": "hid-02",
+          "name": "Anomalia negativa (queda abrupta de throughput)",
+          "test_code": "series = [50.0, 51.0, 49.0, 50.0, 52.0, 0.5]\nres = detect_anomalies(series, threshold=3.5)\nassert len(res) == 1\nassert res[0]['index'] == 5 and res[0]['z_score'] < -3.5",
+          "hint_on_fail": "Mantenha o sinal em z_score e compare abs(z) > threshold na detecção."
+        },
+        {
+          "id": "hid-03",
+          "name": "Validações de borda e condição estrita > threshold",
+          "test_code": "for bad in ([], [1.0, float('nan')], [True, 1.0]):\n    try:\n        robust_z_scores(bad)\n        assert False\n    except ValueError:\n        pass\ntry:\n    detect_anomalies([1.0, 2.0, 3.0], threshold=0.0)\n    assert False\nexcept ValueError:\n    pass\nscores = robust_z_scores([1.0, 2.0, 3.0, 10.0])\nexact = abs(scores[3])\nassert detect_anomalies([1.0, 2.0, 3.0, 10.0], threshold=exact) == []",
+          "hint_on_fail": "A condição deve ser estritamente abs(score) > threshold."
+        }
+      ],
+      "evaluation_criteria": [
+        "Implementação correta dos dois estágios de escala robusta (MAD e fallback MeanAD).",
+        "Complexidade $\\mathcal{O}(n \\log n)$ na mediana sem dependência externa.",
+        "Tratamento completo de casos degenerados (séries constantes, quedas negativas, bordas)."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Ordene uma cópia limpa dos valores para obter `median`: para tamanho par, tire a média dos dois elementos centrais."
+        },
+        {
+          "level": 2,
+          "text": "Calcule `deviations = [abs(x - med) for x in vals]` e obtenha `mad = median(deviations)`."
+        },
+        {
+          "level": 3,
+          "text": "Se `mad > eps`, divida `0.6745 * (x - med)` por `mad`; senão calcule `mean_ad = sum(deviations) / len(vals)` e use `1.253314 * mean_ad` se `mean_ad > eps`."
+        }
+      ],
+      "reference_solution": "\"\"\"Detector de anomalias em telemetria usando Z-Score Modificado (MAD + fallback MeanAD).\"\"\"\n\nfrom collections.abc import Sequence\nimport math\n\n\ndef _clean_values(values: Sequence[float]) -> list[float]:\n    if len(values) == 0:\n        raise ValueError(\"values não pode estar vazio.\")\n    cleaned: list[float] = []\n    for item in values:\n        if isinstance(item, bool) or not isinstance(item, (int, float)):\n            raise ValueError(\"values deve conter apenas números reais.\")\n        val = float(item)\n        if not math.isfinite(val):\n            raise ValueError(\"values contém valor não finito.\")\n        cleaned.append(val)\n    return cleaned\n\n\ndef _median_sorted(sorted_vals: list[float]) -> float:\n    n = len(sorted_vals)\n    mid = n // 2\n    if n % 2 == 1:\n        return sorted_vals[mid]\n    return 0.5 * (sorted_vals[mid - 1] + sorted_vals[mid])\n\n\ndef median(values: Sequence[float]) -> float:\n    \"\"\"Calcula a mediana exata de uma sequência numérica finita.\"\"\"\n    cleaned = _clean_values(values)\n    return _median_sorted(sorted(cleaned))\n\n\ndef robust_z_scores(values: Sequence[float], eps: float = 1e-12) -> list[float]:\n    \"\"\"Calcula o Z-score modificado com fallback estável para MAD == 0.\"\"\"\n    if isinstance(eps, bool) or not isinstance(eps, (int, float)) or not math.isfinite(float(eps)) or eps <= 0.0:\n        raise ValueError(\"eps deve ser um número finito positivo.\")\n    cleaned = _clean_values(values)\n    med = _median_sorted(sorted(cleaned))\n    deviations = [abs(x - med) for x in cleaned]\n    mad = _median_sorted(sorted(deviations))\n    eps_val = float(eps)\n\n    if mad > eps_val:\n        return [0.6745 * (x - med) / mad for x in cleaned]\n\n    mean_ad = sum(deviations) / len(cleaned)\n    if mean_ad > eps_val:\n        denom = 1.253314 * mean_ad\n        return [(x - med) / denom for x in cleaned]\n\n    return [0.0] * len(cleaned)\n\n\ndef detect_anomalies(\n    values: Sequence[float],\n    threshold: float = 3.5,\n) -> list[dict[str, float | int]]:\n    \"\"\"Retorna registros de amostras com |z_score| > threshold ordenados por índice.\"\"\"\n    if (\n        isinstance(threshold, bool)\n        or not isinstance(threshold, (int, float))\n        or not math.isfinite(float(threshold))\n        or threshold <= 0.0\n    ):\n        raise ValueError(\"threshold deve ser um número finito positivo.\")\n    scores = robust_z_scores(values)\n    thr = float(threshold)\n    return [\n        {\"index\": idx, \"value\": float(val), \"z_score\": z}\n        for idx, (val, z) in enumerate(zip(values, scores))\n        if abs(z) > thr\n    ]\n",
+      "solution_explanation": "Os fatores $0.6745$ e $1.253314$ tornam o MAD e o MeanAD estimadores consistentes com o desvio padrão sob normalidade. Quando mais da metade dos dados coincide com a mediana (`MAD == 0`), a transição automática para MeanAD preserva a sensibilidade a *outliers* sem divisão por zero.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m01-ex08",
+      "module_id": "mod-01-python-fundamentals",
+      "order": 8,
+      "title": "Compactador RLE e Filtro de Histerese Temporal para Estados de Canal",
+      "statement": "Traces milissegundo a milissegundo de estados discretos de canal (`\"GOOD\"`, `\"FAIR\"`, `\"OUTAGE\"`) apresentam longas repetições intercaladas por oscilações rápidas (*glitches*).\n\nImplemente três algoritmos lineares $\\mathcal{O}(n)$:\n1. `rle_encode(states: Sequence[str]) -> list[tuple[str, int]]`: compactação Run-Length sem perdas.\n2. `rle_decode(encoded: Sequence[tuple[str, int]]) -> list[str]`: descompactação exata.\n3. `debounce_states(states: Sequence[str], min_run_length: int) -> list[str]`: filtro determinístico de histerese (equivalente ao *Time-to-Trigger* em 5G):\n   - Se `states` for vazio ou `min_run_length == 1`, retorna `list(states)`.\n   - Caso contrário, inicia com `confirmed = states[0]`, `candidate = None`, `count = 0`.\n   - Para cada estado `s` da sequência:\n     - Se `s == confirmed`, zera `candidate = None`, `count = 0` e emite `confirmed`.\n     - Senão, se `s == candidate`, incrementa `count += 1`; caso contrário, define `candidate = s`, `count = 1`.\n     - Quando `count >= min_run_length`, promove `confirmed = candidate`, zera candidato/contagem e emite `confirmed`.",
+      "context": "Filtros de permanência mínima (*Time-to-Trigger* / *debounce*) evitam oscilações rápidas de adaptação de enlace ou handovers espúrios por desvanecimento instantâneo em canais sem fio.",
+      "difficulty": "hard",
+      "xp": 50,
+      "concepts": [
+        "python_collections",
+        "algorithmic_complexity",
+        "exception_handling"
+      ],
+      "requirements": [
+        "Validar que cada estado é uma `str` não vazia após `.strip()`; caso contrário, lançar `ValueError`.",
+        "Em `rle_decode`, validar tuplas de 2 elementos com `count` inteiro (não-bool) `>= 1`; senão lançar `ValueError`.",
+        "Em `debounce_states`, exigir `min_run_length >= 1` (`int` não-bool); senão lançar `ValueError`.",
+        "Executar em tempo $\\mathcal{O}(n)$ sem laços quadráticos nem mutação da entrada."
+      ],
+      "starter_code": "\"\"\"Codificação Run-Length (RLE) e filtro de histerese temporal de estados RF.\"\"\"\n\nfrom collections.abc import Sequence\n\n\ndef rle_encode(states: Sequence[str]) -> list[tuple[str, int]]:\n    \"\"\"Compacta execuções consecutivas idênticas em pares (estado, contagem).\"\"\"\n    raise NotImplementedError(\"Implemente rle_encode\")\n\n\ndef rle_decode(encoded: Sequence[tuple[str, int]]) -> list[str]:\n    \"\"\"Reconstitui a sequência original a partir de pares (estado, contagem).\"\"\"\n    raise NotImplementedError(\"Implemente rle_decode\")\n\n\ndef debounce_states(states: Sequence[str], min_run_length: int) -> list[str]:\n    \"\"\"Aplica filtro determinístico Time-to-Trigger exigindo min_run_length amostras consecutivas.\"\"\"\n    raise NotImplementedError(\"Implemente debounce_states\")\n",
+      "examples": [
+        {
+          "input": "rle_encode(['GOOD', 'GOOD', 'OUTAGE', 'GOOD'])",
+          "output": "[('GOOD', 2), ('OUTAGE', 1), ('GOOD', 1)]",
+          "explanation": "Agrupa apenas execuções consecutivas preservando a ordem."
+        },
+        {
+          "input": "debounce_states(['GOOD', 'OUTAGE', 'GOOD', 'OUTAGE', 'OUTAGE', 'OUTAGE'], 3)",
+          "output": "['GOOD', 'GOOD', 'GOOD', 'GOOD', 'GOOD', 'OUTAGE']",
+          "explanation": "O primeiro 'OUTAGE' é filtrado; somente após 3 'OUTAGE' seguidos o estado confirmado muda."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Ida e volta RLE lossless",
+          "test_code": "seq = ['GOOD', 'GOOD', 'FAIR', 'OUTAGE', 'OUTAGE', 'OUTAGE', 'GOOD']\nenc = rle_encode(seq)\nassert enc == [('GOOD', 2), ('FAIR', 1), ('OUTAGE', 3), ('GOOD', 1)]\nassert rle_decode(enc) == seq",
+          "hint_on_fail": "Agrupe somente elementos adjacentes iguais mantendo contagem incremental."
+        },
+        {
+          "id": "pub-02",
+          "name": "Debounce Time-to-Trigger filtrando glitches",
+          "test_code": "raw = ['GOOD', 'OUTAGE', 'GOOD', 'OUTAGE', 'OUTAGE', 'OUTAGE']\nassert debounce_states(raw, 3) == ['GOOD', 'GOOD', 'GOOD', 'GOOD', 'GOOD', 'OUTAGE']",
+          "hint_on_fail": "Só altere o estado confirmado quando candidate_count atingir min_run_length."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Sequências vazias e min_run_length=1",
+          "test_code": "assert rle_encode([]) == []\nassert rle_decode([]) == []\nassert debounce_states([], 3) == []\nassert debounce_states(['A', 'B', 'A'], 1) == ['A', 'B', 'A']",
+          "hint_on_fail": "Trate entradas vazias devolvendo lista vazia sem IndexError."
+        },
+        {
+          "id": "hid-02",
+          "name": "Validações de estados vazios, counts inválidos e bool",
+          "test_code": "for bad_states in (['GOOD', ''], ['   '], [123]):\n    try:\n        rle_encode(bad_states)\n        assert False\n    except ValueError:\n        pass\nfor bad_enc in ([('GOOD', 0)], [('GOOD', -1)], [('GOOD', True)], [('', 2)]):\n    try:\n        rle_decode(bad_enc)\n        assert False\n    except ValueError:\n        pass\nfor bad_run in (0, -3, True):\n    try:\n        debounce_states(['GOOD'], bad_run)\n        assert False\n    except ValueError:\n        pass",
+          "hint_on_fail": "Verifique string não vazia após strip(), int não-bool e limites >= 1."
+        },
+        {
+          "id": "hid-03",
+          "name": "Troca de candidato no meio da janela e escalabilidade O(N)",
+          "test_code": "assert debounce_states(['A', 'B', 'C', 'C', 'A'], 2) == ['A', 'A', 'A', 'C', 'C']\nhuge = ['GOOD'] * 50000 + ['OUTAGE'] * 50000\nenc = rle_encode(huge)\nassert enc == [('GOOD', 50000), ('OUTAGE', 50000)]\nassert len(rle_decode(enc)) == 100000\nassert len(debounce_states(huge, 5)) == 100000",
+          "hint_on_fail": "Quando o estado difere de confirmed e difere de candidate, reinicie candidate_count = 1."
+        }
+      ],
+      "evaluation_criteria": [
+        "Complexidade estritamente linear em tempo para traces de 100 mil amostras.",
+        "Implementação exata da máquina de transição de histerese para candidatos alternados.",
+        "Validação completa de contratos e tipos de entrada."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Para `rle_encode`, mantenha `current_state` e `count`, adicionando à lista de saída apenas quando o estado mudar ou ao final do loop."
+        },
+        {
+          "level": 2,
+          "text": "Em `rle_decode`, `out.extend([state] * count)` expande cada bloco em Python C-speed."
+        },
+        {
+          "level": 3,
+          "text": "Em `debounce_states`, se `s != confirmed`, atualize `candidate` e `count` antes de checar `if count >= min_run_length:` e faça `result.append(confirmed)` ao fim de cada iteração."
+        }
+      ],
+      "reference_solution": "\"\"\"Codificação Run-Length (RLE) e filtro de histerese temporal de estados RF.\"\"\"\n\nfrom collections.abc import Sequence\n\n\ndef _validate_state(state: object) -> str:\n    if not isinstance(state, str) or not state.strip():\n        raise ValueError(f\"Estado inválido: {state!r}. Esperado string não vazia.\")\n    return state\n\n\ndef rle_encode(states: Sequence[str]) -> list[tuple[str, int]]:\n    \"\"\"Compacta execuções consecutivas idênticas em pares (estado, contagem).\"\"\"\n    if not states:\n        return []\n    encoded: list[tuple[str, int]] = []\n    current = _validate_state(states[0])\n    count = 1\n    for raw in states[1:]:\n        state = _validate_state(raw)\n        if state == current:\n            count += 1\n        else:\n            encoded.append((current, count))\n            current = state\n            count = 1\n    encoded.append((current, count))\n    return encoded\n\n\ndef rle_decode(encoded: Sequence[tuple[str, int]]) -> list[str]:\n    \"\"\"Reconstitui a sequência original a partir de pares (estado, contagem).\"\"\"\n    decoded: list[str] = []\n    for item in encoded:\n        if not isinstance(item, tuple) or len(item) != 2:\n            raise ValueError(\"Cada entrada codificada deve ser uma tupla (estado, contagem).\")\n        state, count = item\n        valid_state = _validate_state(state)\n        if isinstance(count, bool) or not isinstance(count, int) or count < 1:\n            raise ValueError(\"Contagem RLE deve ser inteiro >= 1.\")\n        decoded.extend([valid_state] * count)\n    return decoded\n\n\ndef debounce_states(states: Sequence[str], min_run_length: int) -> list[str]:\n    \"\"\"Aplica filtro determinístico Time-to-Trigger exigindo min_run_length amostras consecutivas.\"\"\"\n    if isinstance(min_run_length, bool) or not isinstance(min_run_length, int) or min_run_length < 1:\n        raise ValueError(\"min_run_length deve ser inteiro >= 1.\")\n\n    validated = [_validate_state(s) for s in states]\n    if not validated or min_run_length == 1:\n        return validated\n\n    confirmed = validated[0]\n    candidate: str | None = None\n    candidate_count = 0\n    filtered: list[str] = []\n\n    for state in validated:\n        if state == confirmed:\n            candidate = None\n            candidate_count = 0\n        else:\n            if state == candidate:\n                candidate_count += 1\n            else:\n                candidate = state\n                candidate_count = 1\n            if candidate_count >= min_run_length:\n                confirmed = candidate\n                candidate = None\n                candidate_count = 0\n        filtered.append(confirmed)\n\n    return filtered\n",
+      "solution_explanation": "Todas as três funções percorrem os dados em uma única passagem $\\mathcal{O}(n)$. O filtro `debounce_states` modela explicitamente o mecanismo 3GPP *Time-to-Trigger*: oscilações rápidas entre estados diferentes reiniciam a contagem do candidato, exigindo estabilidade consecutiva antes da troca.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m01-ex09",
+      "module_id": "mod-01-python-fundamentals",
+      "order": 9,
+      "title": "Avaliador Seguro de Regras Declarativas de SLA via Whitelist de AST",
+      "statement": "rApps no Non-RT RIC enviam políticas declarativas via interface A1 na forma de expressões lógicas, como:\n`\"latency_ms <= 10 and (bler < 0.01 or throughput_mbps >= 50)\"`.\n\nUsar `eval()` em strings externas abre brecha crítica de execução remota de código (RCE). Construa um compilador seguro usando `ast.parse(..., mode=\"eval\")` com lista branca estrita de nós:\n1. `class UnsafeExpressionError(ValueError)`: lançada em erro de sintaxe, expressão vazia, nó AST proibido, constante não permitida, variável ausente ou divisão por zero.\n2. `compile_sla_rule(expr: str) -> Callable[[Mapping[str, float | int | bool]], bool]`: valida e compila uma única vez a árvore sintática, retornando uma closure avaliadora.\n\nNós AST permitidos exclusivamente:\n- `Expression`, `BoolOp` (`And`, `Or`), `UnaryOp` (`Not`, `UAdd`, `USub`),\n- `BinOp` (`Add`, `Sub`, `Mult`, `Div`, `Mod`),\n- `Compare` (`Eq`, `NotEq`, `Lt`, `LtE`, `Gt`, `GtE`, incluindo comparações encadeadas como `0 <= bler <= 0.05`),\n- `Name` (`Load`), `Constant` (apenas `int`, `float` finito e `bool`).",
+      "context": "Interpretadores baseados em AST permitem aceitar regras definidas por pesquisadores ou arquivos de configuração com garantia formal de que nenhuma função arbitrária, atributo (`__class__`) ou importação seja executada.",
+      "difficulty": "advanced",
+      "xp": 75,
+      "concepts": [
+        "exception_handling",
+        "functions_closures",
+        "type_annotations"
+      ],
+      "requirements": [
+        "Validar toda a árvore AST **durante** `compile_sla_rule(expr)` antes de retornar a closure.",
+        "Qualquer `Call`, `Attribute`, `Subscript`, `ListComp`, `Lambda`, `NamedExpr` ou constante string deve lançar `UnsafeExpressionError` na compilação.",
+        "Suportar avaliação curto-circuito para `and`/`or` e comparações encadeadas (`a < b <= c`).",
+        "Na execução da closure, variável ausente em `metrics`, valor não finito ou divisão/módulo por zero lançam `UnsafeExpressionError`."
+      ],
+      "starter_code": "\"\"\"Compilador e avaliador seguro de regras SLA usando whitelist de AST.\"\"\"\n\nimport ast\nfrom collections.abc import Callable, Mapping\nimport math\n\n\nclass UnsafeExpressionError(ValueError):\n    \"\"\"Erro disparado para expressões inseguras, malformadas ou variáveis inválidas.\"\"\"\n\n\ndef compile_sla_rule(\n    expr: str,\n) -> Callable[[Mapping[str, float | int | bool]], bool]:\n    \"\"\"Valida a AST de expr contra uma whitelist estrita e retorna função avaliadora.\"\"\"\n    raise NotImplementedError(\"Implemente compile_sla_rule\")\n",
+      "examples": [
+        {
+          "input": "rule = compile_sla_rule('latency_ms <= 10 and bler < 0.01'); rule({'latency_ms': 8.5, 'bler': 0.002})",
+          "output": "True",
+          "explanation": "Ambas as cláusulas são satisfeitas pelas métricas fornecidas."
+        },
+        {
+          "input": "compile_sla_rule(\"__import__('os').system('ls')\")",
+          "output": "UnsafeExpressionError",
+          "explanation": "Nós ast.Call e ast.Attribute são bloqueados na compilação."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Regras booleanas e aritméticas de SLA",
+          "test_code": "rule = compile_sla_rule('(prb_used / prb_total) >= 0.8 or (priority == 1 and latency_ms <= 5)')\nassert rule({'prb_used': 85, 'prb_total': 100, 'priority': 2, 'latency_ms': 20}) is True\nassert rule({'prb_used': 20, 'prb_total': 100, 'priority': 1, 'latency_ms': 4.5}) is True\nassert rule({'prb_used': 20, 'prb_total': 100, 'priority': 1, 'latency_ms': 8.0}) is False",
+          "hint_on_fail": "Implemente avaliação recursiva para BinOp, BoolOp e Compare."
+        },
+        {
+          "id": "pub-02",
+          "name": "Comparações encadeadas e operadores unários",
+          "test_code": "rule = compile_sla_rule('5 <= snr_db <= 25 and rsrp_dbm >= -95 and not congested')\nassert rule({'snr_db': 18.0, 'rsrp_dbm': -85.0, 'congested': False}) is True\nassert rule({'snr_db': 30.0, 'rsrp_dbm': -85.0, 'congested': False}) is False\nassert rule({'snr_db': 18.0, 'rsrp_dbm': -85.0, 'congested': True}) is False",
+          "hint_on_fail": "Compare possui comparators[i] e ops[i]: avalie em pares (left, op, right) encadeados com AND."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Bloqueio de segurança contra chamadas, atributos e comprehensions",
+          "test_code": "malicious = [\n    \"__import__('os').system('id')\",\n    '[x for x in [1, 2]]',\n    'abs(-5)',\n    'x.__class__',\n    '(lambda: True)()',\n    '(x := 1)',\n]\nfor expr in malicious:\n    try:\n        compile_sla_rule(expr)\n        assert False, f'Expressão perigosa aceita: {expr}'\n    except UnsafeExpressionError:\n        pass",
+          "hint_on_fail": "Valide recursivamente cada nó com ast.walk(tree) ou validador explícito na compilação."
+        },
+        {
+          "id": "hid-02",
+          "name": "Erros de sintaxe, strings, variável ausente e divisão por zero",
+          "test_code": "for bad in ('', '   ', 'x <', \"'abc' == 'abc'\", 'True if x else False'):\n    try:\n        compile_sla_rule(bad)\n        assert False, f'Deveria falhar: {bad}'\n    except UnsafeExpressionError:\n        pass\nr = compile_sla_rule('(a / b) > 1')\nfor metrics in ({'a': 10}, {'a': 10, 'b': 0}, {'a': 10, 'b': float('nan')}):\n    try:\n        r(metrics)\n        assert False\n    except UnsafeExpressionError:\n        pass",
+          "hint_on_fail": "Rejeite ast.IfExp e ast.Constant com str; cheque divisão por 0 e variáveis ausentes/não finitas em tempo de avaliação."
+        },
+        {
+          "id": "hid-03",
+          "name": "Precedência aritmética/booleana, módulo e tipo bool de retorno",
+          "test_code": "r = compile_sla_rule('a + b * 2 == 11 and (c % 3) == 1')\nres = r({'a': 3, 'b': 4, 'c': 7})\nassert res is True and type(res) is bool\nr_num = compile_sla_rule('latency_ms - 5')\nassert r_num({'latency_ms': 5}) is False and r_num({'latency_ms': 6}) is True",
+          "hint_on_fail": "Retorne bool(result) no topo da closure avaliadora."
+        }
+      ],
+      "evaluation_criteria": [
+        "Segurança estrita por whitelist de nós AST (nunca blacklist, nunca `eval()`).",
+        "Separação clara entre fase de validação/compilação e fase de execução.",
+        "Tratamento completo de operadores unários, binários, booleanos e comparações encadeadas."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Chame `ast.parse(expr, mode='eval')` e escreva `_validate_ast(tree)` verificando cada nó permitido antes de construir a closure."
+        },
+        {
+          "level": 2,
+          "text": "Use despacho por tabela/isinstance para `ast.BinOp`, `ast.UnaryOp`, `ast.BoolOp`, `ast.Compare`, `ast.Name` e `ast.Constant`."
+        },
+        {
+          "level": 3,
+          "text": "Em `ast.Compare`, comece com `left = _eval_node(node.left, metrics)` e itere `for op, comp in zip(node.ops, node.comparators)`: se a comparação falhar, retorne `False` imediatamente (curto-circuito) atualizando `left = right`."
+        }
+      ],
+      "reference_solution": "\"\"\"Compilador e avaliador seguro de regras SLA usando whitelist de AST.\"\"\"\n\nimport ast\nfrom collections.abc import Callable, Mapping\nimport math\nimport operator\nfrom typing import Any\n\n\nclass UnsafeExpressionError(ValueError):\n    \"\"\"Erro disparado para expressões inseguras, malformadas ou variáveis inválidas.\"\"\"\n\n\n_BIN_OPS: dict[type[ast.operator], Callable[[float, float], float]] = {\n    ast.Add: operator.add,\n    ast.Sub: operator.sub,\n    ast.Mult: operator.mul,\n    ast.Div: operator.truediv,\n    ast.Mod: operator.mod,\n}\n\n_CMP_OPS: dict[type[ast.cmpop], Callable[[Any, Any], bool]] = {\n    ast.Eq: operator.eq,\n    ast.NotEq: operator.ne,\n    ast.Lt: operator.lt,\n    ast.LtE: operator.le,\n    ast.Gt: operator.gt,\n    ast.GtE: operator.ge,\n}\n\n\ndef _validate_ast(node: ast.AST) -> None:\n    if isinstance(node, ast.Expression):\n        _validate_ast(node.body)\n    elif isinstance(node, ast.BoolOp):\n        if not isinstance(node.op, (ast.And, ast.Or)):\n            raise UnsafeExpressionError(f\"Operador booleano proibido: {type(node.op).__name__}\")\n        for val in node.values:\n            _validate_ast(val)\n    elif isinstance(node, ast.UnaryOp):\n        if not isinstance(node.op, (ast.Not, ast.UAdd, ast.USub)):\n            raise UnsafeExpressionError(f\"Operador unário proibido: {type(node.op).__name__}\")\n        _validate_ast(node.operand)\n    elif isinstance(node, ast.BinOp):\n        if type(node.op) not in _BIN_OPS:\n            raise UnsafeExpressionError(f\"Operador aritmético proibido: {type(node.op).__name__}\")\n        _validate_ast(node.left)\n        _validate_ast(node.right)\n    elif isinstance(node, ast.Compare):\n        _validate_ast(node.left)\n        for op in node.ops:\n            if type(op) not in _CMP_OPS:\n                raise UnsafeExpressionError(f\"Comparador proibido: {type(op).__name__}\")\n        for comp in node.comparators:\n            _validate_ast(comp)\n    elif isinstance(node, ast.Name):\n        if not isinstance(node.ctx, ast.Load):\n            raise UnsafeExpressionError(\"Apenas leitura de variáveis é permitida.\")\n    elif isinstance(node, ast.Constant):\n        if type(node.value) not in (int, float, bool):\n            raise UnsafeExpressionError(f\"Constante de tipo proibido: {type(node.value).__name__}\")\n        if isinstance(node.value, float) and not math.isfinite(node.value):\n            raise UnsafeExpressionError(\"Constante numérica não finita.\")\n    else:\n        raise UnsafeExpressionError(f\"Nó AST não permitido: {type(node).__name__}\")\n\n\ndef _validate_metric_value(name: str, value: object) -> float | int | bool:\n    if type(value) is bool:\n        return value\n    if isinstance(value, (int, float)):\n        if not math.isfinite(float(value)):\n            raise UnsafeExpressionError(f\"Métrica {name!r} contém valor não finito.\")\n        return value\n    raise UnsafeExpressionError(f\"Métrica {name!r} possui tipo inválido: {type(value).__name__}.\")\n\n\ndef _eval_node(node: ast.AST, metrics: Mapping[str, float | int | bool]) -> Any:\n    if isinstance(node, ast.Constant):\n        return node.value\n    if isinstance(node, ast.Name):\n        if node.id not in metrics:\n            raise UnsafeExpressionError(f\"Variável desconhecida na regra SLA: {node.id!r}\")\n        return _validate_metric_value(node.id, metrics[node.id])\n    if isinstance(node, ast.UnaryOp):\n        val = _eval_node(node.operand, metrics)\n        if isinstance(node.op, ast.Not):\n            return not bool(val)\n        if isinstance(node.op, ast.UAdd):\n            return +val\n        return -val\n    if isinstance(node, ast.BinOp):\n        left = _eval_node(node.left, metrics)\n        right = _eval_node(node.right, metrics)\n        if isinstance(node.op, (ast.Div, ast.Mod)) and right == 0:\n            raise UnsafeExpressionError(\"Divisão ou módulo por zero na expressão SLA.\")\n        res = _BIN_OPS[type(node.op)](left, right)\n        if isinstance(res, float) and not math.isfinite(res):\n            raise UnsafeExpressionError(\"Resultado aritmético não finito.\")\n        return res\n    if isinstance(node, ast.BoolOp):\n        if isinstance(node.op, ast.And):\n            res: Any = True\n            for sub in node.values:\n                res = _eval_node(sub, metrics)\n                if not res:\n                    return res\n            return res\n        res = False\n        for sub in node.values:\n            res = _eval_node(sub, metrics)\n            if res:\n                return res\n        return res\n    if isinstance(node, ast.Compare):\n        left = _eval_node(node.left, metrics)\n        for op, comp in zip(node.ops, node.comparators):\n            right = _eval_node(comp, metrics)\n            if not _CMP_OPS[type(op)](left, right):\n                return False\n            left = right\n        return True\n    raise UnsafeExpressionError(f\"Nó inesperado: {type(node).__name__}\")\n\n\ndef compile_sla_rule(\n    expr: str,\n) -> Callable[[Mapping[str, float | int | bool]], bool]:\n    \"\"\"Valida a AST de expr contra uma whitelist estrita e retorna função avaliadora.\"\"\"\n    if not isinstance(expr, str) or not expr.strip():\n        raise UnsafeExpressionError(\"Expressão SLA deve ser uma string não vazia.\")\n    try:\n        tree = ast.parse(expr, mode=\"eval\")\n    except SyntaxError as exc:\n        raise UnsafeExpressionError(f\"Erro de sintaxe na expressão SLA: {exc.msg}\") from exc\n\n    _validate_ast(tree)\n\n    def evaluate(metrics: Mapping[str, float | int | bool]) -> bool:\n        if not isinstance(metrics, Mapping):\n            raise UnsafeExpressionError(\"metrics deve ser um Mapping.\")\n        return bool(_eval_node(tree.body, metrics))\n\n    return evaluate\n",
+      "solution_explanation": "A função `_validate_ast` percorre integralmente a AST durante a compilação e rejeita qualquer nó fora da whitelist (impedindo chamadas de funções, acesso a atributos, comprehensions ou lambdas). Em seguida, `_eval_node` interpreta recursivamente apenas os nós validados com suporte a curto-circuito e comparações encadeadas.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m01-ex10",
+      "module_id": "mod-01-python-fundamentals",
+      "order": 10,
+      "title": "Pipeline Streaming O(N log K) Top-K UEs e Mediana Móvel com Dual Heap",
+      "statement": "Em traces massivos com dezenas de milhares de eventos por segundo, ordenar janelas do zero custa $\\mathcal{O}(N \\cdot W \\log W)$ e ordenação global custa $\\mathcal{O}(N \\log N)$ em espaço $\\mathcal{O}(N)$.\n\nImplemente dois algoritmos escaláveis em streaming utilizando `heapq` e `collections.deque`:\n1. `top_k_worst_ues(events: Iterable[tuple[str, float]], k: int) -> list[tuple[str, float]]`: em uma única passagem e memória $\\mathcal{O}(k)$, encontra os `k` eventos `(ue_id, latency_ms)` com maior `latency_ms`, retornando-os ordenados por `(-latency_ms, ue_id)`.\n2. `streaming_rolling_median(stream: Iterable[float], window_size: int) -> list[float]`: utilizando **dois heaps** (max-heap inferior + min-heap superior) com **remoção preguiçosa** (*lazy deletion*), calcula a mediana exata de cada janela de tamanho `window_size` em tempo $\\mathcal{O}(N \\log W)$.",
+      "context": "Monitoramento de latência de cauda e ranqueamento instantâneo dos piores UEs no Near-RT RIC exige estruturas de prioridade com complexidade logarítmica por evento para cumprir janelas de controle de 10 ms.",
+      "difficulty": "advanced",
+      "xp": 75,
+      "concepts": [
+        "algorithmic_complexity",
+        "iterators_generators",
+        "numerical_stability"
+      ],
+      "requirements": [
+        "Em `top_k_worst_ues`, validar `k >= 0` (`int` não-bool); se `k == 0`, retornar `[]`. Validar `ue_id` não vazio e `latency_ms >= 0` finito.",
+        "Em `streaming_rolling_median`, validar `window_size >= 1` (`int` não-bool) e todos os elementos finitos.",
+        "Manter complexidade $\\mathcal{O}(N \\log W)$ na mediana móvel (escalando tranquilamente para $N = 30\\,000$, $W = 1\\,000$ abaixo de 1 segundo).",
+        "Lidar corretamente com valores duplicados na janela móvel ao usar remoção preguiçosa."
+      ],
+      "starter_code": "\"\"\"Algoritmos streaming O(N log K) e O(N log W) com heaps e remoção preguiçosa.\"\"\"\n\nfrom collections import Counter, deque\nfrom collections.abc import Iterable\nimport heapq\nimport math\n\n\ndef top_k_worst_ues(\n    events: Iterable[tuple[str, float]],\n    k: int,\n) -> list[tuple[str, float]]:\n    \"\"\"Retorna os k eventos (ue_id, latency_ms) de maior latência ordenados por (-latency_ms, ue_id).\"\"\"\n    raise NotImplementedError(\"Implemente top_k_worst_ues\")\n\n\ndef streaming_rolling_median(\n    stream: Iterable[float],\n    window_size: int,\n) -> list[float]:\n    \"\"\"Calcula a mediana móvel exata em O(N log W) usando dual heap + lazy deletion.\"\"\"\n    raise NotImplementedError(\"Implemente streaming_rolling_median\")\n",
+      "examples": [
+        {
+          "input": "top_k_worst_ues([('ue-2', 12.0), ('ue-1', 12.0), ('ue-3', 5.0), ('ue-4', 25.0)], k=2)",
+          "output": "[('ue-4', 25.0), ('ue-1', 12.0)]",
+          "explanation": "Maior latência primeiro; no empate 12.0, 'ue-1' vence 'ue-2' lexicograficamente."
+        },
+        {
+          "input": "streaming_rolling_median([1.0, 3.0, -1.0, -3.0, 5.0], window_size=3)",
+          "output": "[1.0, -1.0, -1.0]",
+          "explanation": "Medianas de [1,3,-1]=1, [3,-1,-3]=-1 e [-1,-3,5]=-1."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Top-K piores latências com desempate determinístico",
+          "test_code": "events = [('ue-2', 12.0), ('ue-1', 12.0), ('ue-3', 5.0), ('ue-4', 25.0)]\nassert top_k_worst_ues(events, 2) == [('ue-4', 25.0), ('ue-1', 12.0)]\nassert top_k_worst_ues(events, 0) == []\nassert len(top_k_worst_ues(events, 10)) == 4",
+          "hint_on_fail": "Use chave (-latency_ms, ue_id) para ordenar e desempatar."
+        },
+        {
+          "id": "pub-02",
+          "name": "Mediana móvel em janelas ímpares e pares",
+          "test_code": "import math\nassert streaming_rolling_median([1.0, 3.0, -1.0, -3.0, 5.0], 3) == [1.0, -1.0, -1.0]\neven_med = streaming_rolling_median([1.0, 2.0, 10.0, 4.0], 2)\nassert all(math.isclose(a, b, rel_tol=1e-9) for a, b in zip(even_med, [1.5, 6.0, 7.0]))",
+          "hint_on_fail": "Para W par, a mediana é a média dos topos do max-heap inferior e min-heap superior."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Validação de parâmetros e valores inválidos",
+          "test_code": "for bad_k in (-1, True, 1.5):\n    try:\n        top_k_worst_ues([], bad_k)\n        assert False\n    except ValueError:\n        pass\nfor bad_ev in ([('', 5.0)], [('ue-1', -1.0)], [('ue-1', float('nan'))]):\n    try:\n        top_k_worst_ues(bad_ev, 1)\n        assert False\n    except ValueError:\n        pass\ntry:\n    streaming_rolling_median([1.0, float('inf')], 2)\n    assert False\nexcept ValueError:\n    pass",
+          "hint_on_fail": "Valide ue_id, latência não negativa finita e parâmetros inteiros."
+        },
+        {
+          "id": "hid-02",
+          "name": "Equivalência exata com oráculo O(N*W log W) com duplicatas",
+          "test_code": "import math, random\nrng = random.Random(42)\nseq = [float(rng.randint(-5, 5)) for _ in range(150)]\nfor w in (1, 6, 7):\n    expected = []\n    for i in range(len(seq) - w + 1):\n        win = sorted(seq[i:i+w])\n        expected.append(win[w // 2] if w % 2 else 0.5 * (win[w // 2 - 1] + win[w // 2]))\n    got = streaming_rolling_median(seq, w)\n    assert len(got) == len(expected)\n    assert all(math.isclose(a, b, rel_tol=1e-9) for a, b in zip(got, expected))",
+          "hint_on_fail": "Verifique a contagem exata no Counter de remoção preguiçosa ao lidar com duplicatas repetidas."
+        },
+        {
+          "id": "hid-03",
+          "name": "Escalabilidade real em 30 mil amostras com janela 1000",
+          "test_code": "import time\nt0 = time.monotonic()\nmeds = streaming_rolling_median((float((i * 37) % 1000) for i in range(30000)), 1000)\ntop10 = top_k_worst_ues(((f'ue-{i % 500:03d}', float((i * 19) % 1000)) for i in range(40000)), 10)\nelapsed = time.monotonic() - t0\nassert len(meds) == 29001\nassert len(top10) == 10\nassert elapsed < 2.0, f'Lento demais: {elapsed:.2f}s'",
+          "hint_on_fail": "Evite ordenar a janela a cada passo; use dual-heap com remoção preguiçosa e heapq.nsmallest."
+        }
+      ],
+      "evaluation_criteria": [
+        "Complexidade temporal $\\mathcal{O}(N \\log W)$ na mediana móvel e espacial $\\mathcal{O}(K)$ no Top-K.",
+        "Invariante de balanceamento entre max-heap `low` e min-heap `high` após remoção preguiçosa.",
+        "Exatidão numérica inclusive com muitos valores duplicados e janelas pares/ímpares."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Para `top_k_worst_ues`, crie um gerador que valida cada par `(ue_id, lat)` e aplique `heapq.nsmallest(k, gen, key=lambda x: (-x[1], x[0]))` (que internamente mantém apenas `k` itens)."
+        },
+        {
+          "level": 2,
+          "text": "Na mediana móvel, mantenha `low` (valores negados), `high` (valores positivos), `low_size`, `high_size` e `delayed = Counter()`."
+        },
+        {
+          "level": 3,
+          "text": "Sempre execute `prune(low)` e `prune(high)` antes de ler o topo e após rebalancear, garantindo que `low_size == high_size` ou `low_size == high_size + 1`."
+        }
+      ],
+      "reference_solution": "\"\"\"Algoritmos streaming O(N log K) e O(N log W) com heaps e remoção preguiçosa.\"\"\"\n\nfrom collections import Counter, deque\nfrom collections.abc import Iterable, Iterator\nimport heapq\nimport math\n\n\ndef _validated_events(events: Iterable[tuple[str, float]]) -> Iterator[tuple[str, float]]:\n    for ue_id, raw_lat in events:\n        if not isinstance(ue_id, str) or not ue_id.strip():\n            raise ValueError(\"ue_id deve ser string não vazia.\")\n        if isinstance(raw_lat, bool) or not isinstance(raw_lat, (int, float)):\n            raise ValueError(\"latency_ms deve ser numérico.\")\n        lat = float(raw_lat)\n        if not math.isfinite(lat) or lat < 0.0:\n            raise ValueError(\"latency_ms deve ser finito e >= 0.\")\n        yield (ue_id, lat)\n\n\ndef top_k_worst_ues(\n    events: Iterable[tuple[str, float]],\n    k: int,\n) -> list[tuple[str, float]]:\n    \"\"\"Retorna os k eventos (ue_id, latency_ms) de maior latência ordenados por (-latency_ms, ue_id).\"\"\"\n    if isinstance(k, bool) or not isinstance(k, int) or k < 0:\n        raise ValueError(\"k deve ser um inteiro >= 0.\")\n    if k == 0:\n        return []\n    return heapq.nsmallest(k, _validated_events(events), key=lambda item: (-item[1], item[0]))\n\n\ndef streaming_rolling_median(\n    stream: Iterable[float],\n    window_size: int,\n) -> list[float]:\n    \"\"\"Calcula a mediana móvel exata em O(N log W) usando dual heap + lazy deletion.\"\"\"\n    if isinstance(window_size, bool) or not isinstance(window_size, int) or window_size < 1:\n        raise ValueError(\"window_size deve ser um inteiro >= 1.\")\n\n    low: list[float] = []   # max-heap (armazena -x)\n    high: list[float] = []  # min-heap (armazena +x)\n    low_size = 0\n    high_size = 0\n    delayed: Counter[float] = Counter()\n    window: deque[float] = deque()\n    medians: list[float] = []\n\n    def prune(heap: list[float], is_max: bool) -> None:\n        while heap:\n            val = -heap[0] if is_max else heap[0]\n            if delayed[val] > 0:\n                delayed[val] -= 1\n                if delayed[val] == 0:\n                    del delayed[val]\n                heapq.heappop(heap)\n            else:\n                break\n\n    def rebalance() -> None:\n        nonlocal low_size, high_size\n        while low_size > high_size + 1:\n            prune(low, True)\n            moved = -heapq.heappop(low)\n            heapq.heappush(high, moved)\n            low_size -= 1\n            high_size += 1\n        while low_size < high_size:\n            prune(high, False)\n            moved = heapq.heappop(high)\n            heapq.heappush(low, -moved)\n            high_size -= 1\n            low_size += 1\n        prune(low, True)\n        prune(high, False)\n\n    for raw in stream:\n        if isinstance(raw, bool) or not isinstance(raw, (int, float)):\n            raise ValueError(\"Fluxo deve conter apenas números reais.\")\n        val = float(raw)\n        if not math.isfinite(val):\n            raise ValueError(\"Fluxo contém valor não finito.\")\n        if val == 0.0:\n            val = 0.0  # normaliza -0.0\n\n        if len(window) == window_size:\n            out_val = window.popleft()\n            if low_size > 0 and out_val <= -low[0]:\n                low_size -= 1\n            else:\n                high_size -= 1\n            delayed[out_val] += 1\n            prune(low, True)\n            prune(high, False)\n\n        window.append(val)\n        if high_size > 0 and val >= high[0]:\n            heapq.heappush(high, val)\n            high_size += 1\n        else:\n            heapq.heappush(low, -val)\n            low_size += 1\n\n        rebalance()\n\n        if len(window) == window_size:\n            if window_size % 2 == 1:\n                medians.append(float(-low[0]))\n            else:\n                medians.append(0.5 * (-low[0] + high[0]))\n\n    return medians\n",
+      "solution_explanation": "`top_k_worst_ues` utiliza `heapq.nsmallest` sobre um gerador validador, mantendo apenas `k` elementos em memória via max-heap interno de CPython. `streaming_rolling_median` mantém a metade inferior em `low` e a superior em `high`, marcando elementos que saem da janela em `delayed` para remoção preguiçosa $\\mathcal{O}(\\log W)$.",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    }
+  ]
+}

@@ -1,0 +1,476 @@
+{
+  "concepts": [
+    {
+      "id": "python_collections",
+      "name": "Coleções Nativas e Compreensões",
+      "domain": "python_fundamentals",
+      "description": "Uso idiomático de list, tuple, dict, set e dict/list comprehensions para indexação rápida e transformação de séries de telemetria.",
+      "katex_formula": "\\mathcal{O}(1) \\text{ (lookup em } \\texttt{dict/set}\\text{)},\\quad \\mathcal{O}(n) \\text{ (varredura linear)}",
+      "module_ids": ["mod-01-python-fundamentals"]
+    },
+    {
+      "id": "type_annotations",
+      "name": "Tipagem Estática e Contratos de API",
+      "domain": "python_fundamentals",
+      "description": "Anotações de tipos com PEP 484/585/604, generics, TypedDict e contratos explícitos em pipelines científicos.",
+      "katex_formula": "f: \\mathcal{X} \\to \\mathcal{Y}, \\quad \\text{Optional}[T] \\equiv T \\cup \\{\\bot\\}",
+      "module_ids": ["mod-01-python-fundamentals", "mod-02-oop"]
+    },
+    {
+      "id": "functions_closures",
+      "name": "Funções de Ordem Superior e Closures",
+      "domain": "python_fundamentals",
+      "description": "Funções puras, escopo léxico, closures, decoradores e parametrização de experimentos reproduzíveis.",
+      "katex_formula": "(g \\circ f)(x) = g(f(x))",
+      "module_ids": ["mod-01-python-fundamentals"]
+    },
+    {
+      "id": "iterators_generators",
+      "name": "Iteradores, Geradores e Streaming",
+      "domain": "python_fundamentals",
+      "description": "Avaliação preguiçosa com yield e expressões geradoras para processar traces extensos com memória constante.",
+      "katex_formula": "\\text{Memória}(\\text{stream}) = \\mathcal{O}(1) \\ll \\mathcal{O}(N)",
+      "module_ids": ["mod-01-python-fundamentals"]
+    },
+    {
+      "id": "file_io_serialization",
+      "name": "Manipulação Segura de Arquivos e JSON/CSV",
+      "domain": "python_fundamentals",
+      "description": "Leitura e escrita determinística com pathlib, gerenciadores de contexto e serialização estruturada de experimentos.",
+      "katex_formula": "\\text{UTF-8}: \\Sigma^* \\xrightarrow{\\text{parse}} \\mathcal{D}_{\\text{struct}}",
+      "module_ids": ["mod-01-python-fundamentals"]
+    },
+    {
+      "id": "exception_handling",
+      "name": "Tratamento de Exceções e Validação Defensiva",
+      "domain": "python_fundamentals",
+      "description": "Hierarquias de exceções customizadas, estilo EAFP e proteção contra entradas inválidas em pipelines de dados.",
+      "katex_formula": "x \\notin \\text{Dom}(f) \\implies \\text{raise } \\mathcal{E}_{\\text{domain}}",
+      "module_ids": ["mod-01-python-fundamentals"]
+    },
+    {
+      "id": "numerical_stability",
+      "name": "Estabilidade Numérica e Casos de Borda",
+      "domain": "python_fundamentals",
+      "description": "Prevenção de divisão por zero, overflow/underflow em ponto flutuante IEEE-754 e normalização segura.",
+      "katex_formula": "\\tilde{x}_i = \\frac{x_i - x_{\\min}}{\\max(x_{\\max} - x_{\\min}, \\varepsilon)}, \\quad \\varepsilon > 0",
+      "module_ids": ["mod-01-python-fundamentals", "mod-03-scientific-computing"]
+    },
+    {
+      "id": "algorithmic_complexity",
+      "name": "Complexidade Algorítmica e Escalabilidade",
+      "domain": "python_fundamentals",
+      "description": "Análise assintótica de tempo e espaço na agregação de métricas em grandes volumes de logs.",
+      "katex_formula": "T(n) = \\mathcal{O}(n \\log n) \\quad \\text{vs.} \\quad \\mathcal{O}(n^2)",
+      "module_ids": ["mod-01-python-fundamentals"]
+    },
+    {
+      "id": "classes_encapsulation",
+      "name": "Classes, Estado e Encapsulamento",
+      "domain": "oop",
+      "description": "Modelagem de entidades científicas com invariantes protegidas via @property, validação no __init__ e __slots__.",
+      "katex_formula": "\\forall t \\ge 0,\\; s_t \\in \\mathcal{S}_{\\text{válido}} \\implies \\text{Invariante}(s_t) = \\top",
+      "module_ids": ["mod-02-oop"]
+    },
+    {
+      "id": "inheritance_polymorphism",
+      "name": "Herança, MRO e Polimorfismo",
+      "domain": "oop",
+      "description": "Linearização C3 (MRO), uso seguro de super(), substituição de Liskov e despacho polimórfico entre modelos.",
+      "katex_formula": "S <: T \\implies \\forall x: S,\\; P(x) \\text{ preserva contrato de } T",
+      "module_ids": ["mod-02-oop"]
+    },
+    {
+      "id": "composition_over_inheritance",
+      "name": "Composição e Injeção de Dependências",
+      "domain": "oop",
+      "description": "Desacoplamento entre simuladores, políticas de escalonamento e coletores de telemetria por composição.",
+      "katex_formula": "\\text{Simulador} = \\langle \\text{Canal},\\; \\text{Escalonador},\\; \\text{Monitor} \\rangle",
+      "module_ids": ["mod-02-oop"]
+    },
+    {
+      "id": "protocols_abc",
+      "name": "Protocolos Estruturais e Classes Abstratas",
+      "domain": "oop",
+      "description": "Definição de interfaces extensíveis via typing.Protocol e abc.ABC para plugins de algoritmos e xApps.",
+      "katex_formula": "\\text{Protocol}\\{\\text{step}(s) \\to a\\}",
+      "module_ids": ["mod-02-oop"]
+    },
+    {
+      "id": "dunder_methods",
+      "name": "Modelo de Dados Python e Dunder Methods",
+      "domain": "oop",
+      "description": "Sobrecarga semântica com __repr__, __eq__, __lt__, __len__, __iter__ e __call__ para objetos matemáticos.",
+      "katex_formula": "\\mathbf{v}_1 + \\mathbf{v}_2 \\iff \\texttt{v1.\\_\\_add\\_\\_(v2)}",
+      "module_ids": ["mod-02-oop"]
+    },
+    {
+      "id": "dataclasses_immutability",
+      "name": "Dataclasses e Objetos de Valor Imutáveis",
+      "domain": "oop",
+      "description": "Estruturas @dataclass(frozen=True, slots=True) para eventos de rede, configurações e chaves hasháveis.",
+      "katex_formula": "x = x' \\implies h(x) = h(x')",
+      "module_ids": ["mod-02-oop"]
+    },
+    {
+      "id": "design_patterns_scientific",
+      "name": "Padrões de Projeto em Simulação Científica",
+      "domain": "oop",
+      "description": "Aplicação de Strategy, Factory e Observer na construção de pipelines modulares de simulação e avaliação.",
+      "katex_formula": "\\pi_k \\in \\Pi_{\\text{Strategy}} : s_t \\mapsto a_t",
+      "module_ids": ["mod-02-oop", "mod-08-oran-5g-6g-ns3"]
+    },
+    {
+      "id": "numpy_vectorization",
+      "name": "Vetorização e Memória Contígua em NumPy",
+      "domain": "scientific_computing",
+      "description": "Substituição de laços Python por ufuncs vetorizadas, manipulação de strides, dtypes e views sem cópia.",
+      "katex_formula": "\\mathbf{y} = \\alpha \\mathbf{x} + \\beta, \\quad \\mathbf{x}, \\mathbf{y} \\in \\mathbb{R}^n",
+      "module_ids": ["mod-03-scientific-computing"]
+    },
+    {
+      "id": "numpy_broadcasting",
+      "name": "Broadcasting Multidimensional",
+      "domain": "scientific_computing",
+      "description": "Alinhamento implícito de dimensões em tensores para matrizes de ganho de canal entre estações rádio-base e UEs.",
+      "katex_formula": "G_{u,b} = \\| \\mathbf{p}_u - \\mathbf{q}_b \\|_2^{-\\alpha}, \\quad (U,1,2) \\ominus (1,B,2)",
+      "module_ids": ["mod-03-scientific-computing"]
+    },
+    {
+      "id": "linear_algebra",
+      "name": "Álgebra Linear Numérica e Decomposições",
+      "domain": "scientific_computing",
+      "description": "Sistemas lineares Ax=b, autovalores/autovetores, SVD, fatoração de Cholesky e número de condição em MIMO.",
+      "katex_formula": "\\mathbf{H} = \\mathbf{U}\\mathbf{\\Sigma}\\mathbf{V}^H, \\quad \\kappa(\\mathbf{H}) = \\frac{\\sigma_{\\max}}{\\sigma_{\\min}}",
+      "module_ids": ["mod-03-scientific-computing"]
+    },
+    {
+      "id": "numerical_integration",
+      "name": "Quadratura Numérica e Solvers de EDOs",
+      "domain": "scientific_computing",
+      "description": "Integração por regra de Simpson/Gauss-Kronrod e resolução de sistemas dinâmicos contínuos com scipy.integrate.",
+      "katex_formula": "\\int_a^b f(t)\\,dt \\approx \\sum_{k=1}^{m} w_k f(t_k), \\quad \\frac{d\\mathbf{x}}{dt} = \\mathbf{F}(\\mathbf{x}, t)",
+      "module_ids": ["mod-03-scientific-computing"]
+    },
+    {
+      "id": "numerical_optimization",
+      "name": "Otimização Numérica com e sem Restrições",
+      "domain": "scientific_computing",
+      "description": "Minimização via L-BFGS-B, SLSQP e alocação ótima de potência via water-filling e condições KKT.",
+      "katex_formula": "\\max_{\\mathbf{p} \\ge 0} \\sum_{k=1}^K \\log_2\\left(1 + \\frac{g_k p_k}{N_0 B}\\right) \\;\\text{s.a.}\\; \\sum_{k=1}^K p_k \\le P_{\\max}",
+      "module_ids": ["mod-03-scientific-computing"]
+    },
+    {
+      "id": "signal_processing_fft",
+      "name": "Análise Espectral (FFT) e Capacidade de Shannon",
+      "domain": "scientific_computing",
+      "description": "Transformada Rápida de Fourier, densidade espectral de potência e cálculo de capacidade/SINR em enlaces RF.",
+      "katex_formula": "X[k] = \\sum_{n=0}^{N-1} x[n] e^{-j\\frac{2\\pi}{N}kn}, \\quad C = B\\log_2(1 + \\text{SINR})",
+      "module_ids": ["mod-03-scientific-computing", "mod-08-oran-5g-6g-ns3"]
+    },
+    {
+      "id": "sparse_matrices",
+      "name": "Matrizes Esparsas e Grafos de Rede",
+      "domain": "scientific_computing",
+      "description": "Representações CSR/CSC para matrizes de adjacência, Laplacianos de grafos de interferência e solvers esparsos.",
+      "katex_formula": "\\mathbf{L} = \\mathbf{D} - \\mathbf{A}, \\quad \\text{nnz}(\\mathbf{L}) \\ll n^2",
+      "module_ids": ["mod-03-scientific-computing"]
+    },
+    {
+      "id": "pandas_dataframes",
+      "name": "Manipulação Tabular e Séries Temporais com Pandas",
+      "domain": "statistics_data_analysis",
+      "description": "Indexação temporal, groupby, janelas móveis, tratamento de dados ausentes e agregação de logs de telemetria.",
+      "katex_formula": "\\bar{x}_{t,w} = \\frac{1}{w}\\sum_{i=0}^{w-1} x_{t-i}",
+      "module_ids": ["mod-04-statistics-data-analysis"]
+    },
+    {
+      "id": "probability_distributions",
+      "name": "Distribuições de Probabilidade em Redes e Dados",
+      "domain": "statistics_data_analysis",
+      "description": "Modelagem de chegadas de pacotes (Poisson), tempos entre chegadas (Exponencial) e desvanecimento (Rayleigh/Gaussiana).",
+      "katex_formula": "P(N(t)=k) = \\frac{(\\lambda t)^k e^{-\\lambda t}}{k!}, \\quad f_R(r) = \\frac{r}{\\sigma^2}e^{-r^2/(2\\sigma^2)}",
+      "module_ids": ["mod-04-statistics-data-analysis"]
+    },
+    {
+      "id": "confidence_intervals",
+      "name": "Intervalos de Confiança e Bootstrap",
+      "domain": "statistics_data_analysis",
+      "description": "Quantificação de incerteza experimental com intervalo t de Student e reamostragem bootstrap não-paramétrica.",
+      "katex_formula": "\\text{IC}_{1-\\alpha} = \\bar{x} \\pm t_{\\alpha/2,\\,n-1}\\frac{s}{\\sqrt{n}}",
+      "module_ids": ["mod-04-statistics-data-analysis"]
+    },
+    {
+      "id": "hypothesis_testing",
+      "name": "Testes de Hipótese e Correção Múltipla",
+      "domain": "statistics_data_analysis",
+      "description": "Testes t de Welch, Mann-Whitney U, Kolmogorov-Smirnov, poder estatístico e controle de taxa de falsas descobertas.",
+      "katex_formula": "t = \\frac{\\bar{X}_1 - \\bar{X}_2}{\\sqrt{s_1^2/n_1 + s_2^2/n_2}}, \\quad p < \\alpha",
+      "module_ids": ["mod-04-statistics-data-analysis"]
+    },
+    {
+      "id": "correlation_regression",
+      "name": "Correlação e Regressão Linear Estatística",
+      "domain": "statistics_data_analysis",
+      "description": "Correlação de Pearson/Spearman, mínimos quadrados ordinários, análise de resíduos e coeficiente de determinação.",
+      "katex_formula": "\\hat{\\boldsymbol{\\beta}} = (\\mathbf{X}^T\\mathbf{X})^{-1}\\mathbf{X}^T\\mathbf{y}, \\quad R^2 = 1 - \\frac{\\text{SS}_{\\text{res}}}{\\text{SS}_{\\text{tot}}}",
+      "module_ids": ["mod-04-statistics-data-analysis"]
+    },
+    {
+      "id": "qos_kpms_metrics",
+      "name": "Métricas QoS, KPMs e Equidade de Jain",
+      "domain": "statistics_data_analysis",
+      "description": "Avaliação de latência p95/p99, jitter, taxa de perda, violação de SLA e índice de equidade de Jain entre fluxos.",
+      "katex_formula": "\\mathcal{J}(\\mathbf{x}) = \\frac{\\left(\\sum_{i=1}^n x_i\\right)^2}{n \\sum_{i=1}^n x_i^2} \\in \\left[\\frac{1}{n},\\,1\\right]",
+      "module_ids": ["mod-04-statistics-data-analysis", "mod-08-oran-5g-6g-ns3"]
+    },
+    {
+      "id": "empirical_cdf_outliers",
+      "name": "ECDF, Quantis de Cauda e Detecção de Outliers",
+      "domain": "statistics_data_analysis",
+      "description": "Função de distribuição empírica e identificação robusta de anomalias via IQR e z-score modificado (MAD).",
+      "katex_formula": "\\hat{F}_n(x) = \\frac{1}{n}\\sum_{i=1}^n \\mathbf{1}\\{x_i \\le x\\}, \\quad M_i = \\frac{0.6745(x_i - \\tilde{x})}{\\text{MAD}}",
+      "module_ids": ["mod-04-statistics-data-analysis"]
+    },
+    {
+      "id": "train_val_test_split",
+      "name": "Particionamento Treino/Validação/Teste",
+      "domain": "machine_learning",
+      "description": "Separação estratificada, agrupada por sessão/célula e temporal para estimar erro real de generalização.",
+      "katex_formula": "\\mathcal{D} = \\mathcal{D}_{\\text{train}} \\sqcup \\mathcal{D}_{\\text{val}} \\sqcup \\mathcal{D}_{\\text{test}}",
+      "module_ids": ["mod-05-machine-learning"]
+    },
+    {
+      "id": "data_leakage_prevention",
+      "name": "Prevenção de Data Leakage com Pipelines",
+      "domain": "machine_learning",
+      "description": "Encapsulamento de imputadores, scalers e seletores em sklearn.pipeline.Pipeline ajustados somente nos folds de treino.",
+      "katex_formula": "\\hat{\\phi}_{\\text{train}}(x_{\\text{test}}) = \\frac{x_{\\text{test}} - \\mu_{\\text{train}}}{\\sigma_{\\text{train}}}",
+      "module_ids": ["mod-05-machine-learning"]
+    },
+    {
+      "id": "cross_validation",
+      "name": "Validação Cruzada K-Fold e Temporal",
+      "domain": "machine_learning",
+      "description": "Estratégias StratifiedKFold, GroupKFold e TimeSeriesSplit para seleção de hiperparâmetros sem vazamento futuro.",
+      "katex_formula": "\\text{CV}(\\lambda) = \\frac{1}{K}\\sum_{k=1}^K \\mathcal{L}\\left(f_{\\lambda}^{(-k)},\\; \\mathcal{D}_k\\right)",
+      "module_ids": ["mod-05-machine-learning"]
+    },
+    {
+      "id": "linear_regularized_models",
+      "name": "Modelos Lineares Regularizados (Ridge/Lasso/Logística)",
+      "domain": "machine_learning",
+      "description": "Trade-off viés-variância com penalidades L1/L2, classificação probabilística calibrada e interpretabilidade de pesos.",
+      "katex_formula": "\\min_{\\mathbf{w}} \\|\\mathbf{y} - \\mathbf{X}\\mathbf{w}\\|_2^2 + \\alpha_2\\|\\mathbf{w}\\|_2^2 + \\alpha_1\\|\\mathbf{w}\\|_1",
+      "module_ids": ["mod-05-machine-learning"]
+    },
+    {
+      "id": "tree_ensembles",
+      "name": "Árvores e Ensembles (Random Forest / Gradient Boosting)",
+      "domain": "machine_learning",
+      "description": "Bagging e boosting em dados tabulares heterogêneos de rede, controle de profundidade e importância de atributos.",
+      "katex_formula": "F_M(x) = F_0(x) + \\sum_{m=1}^M \\nu\\, h_m(x)",
+      "module_ids": ["mod-05-machine-learning"]
+    },
+    {
+      "id": "unsupervised_clustering",
+      "name": "Redução de Dimensionalidade e Clusterização",
+      "domain": "machine_learning",
+      "description": "PCA por variância explicada, K-Means, índice Silhouette e detecção não supervisionada de anomalias de tráfego.",
+      "katex_formula": "\\min_{\\{\\boldsymbol{\\mu}_k\\}} \\sum_{k=1}^K \\sum_{x_i \\in C_k} \\|x_i - \\boldsymbol{\\mu}_k\\|_2^2",
+      "module_ids": ["mod-05-machine-learning"]
+    },
+    {
+      "id": "classification_metrics",
+      "name": "Métricas de Classificação e Desbalanceamento",
+      "domain": "machine_learning",
+      "description": "Precisão, Revocação, F1-score, ROC-AUC e PR-AUC aplicados à detecção de falhas raras em enlaces.",
+      "katex_formula": "F_1 = \\frac{2 \\cdot \\text{Precisão} \\cdot \\text{Revocação}}{\\text{Precisão} + \\text{Revocação}}",
+      "module_ids": ["mod-05-machine-learning"]
+    },
+    {
+      "id": "time_series_features",
+      "name": "Engenharia de Atributos em Séries Temporais",
+      "domain": "machine_learning",
+      "description": "Construção de lags causais, estatísticas deslizantes estritamente passadas e previsão multi-horizonte.",
+      "katex_formula": "\\mathbf{z}_t = \\left[x_{t-1},\\dots,x_{t-p},\\; \\bar{x}_{t-1,w}\\right]",
+      "module_ids": ["mod-05-machine-learning"]
+    },
+    {
+      "id": "pytorch_tensors_autograd",
+      "name": "Tensores PyTorch e Diferenciação Automática",
+      "domain": "deep_learning",
+      "description": "Grafo computacional dinâmico, retropropagação via autograd, cálculo exato de gradientes e contexto torch.no_grad.",
+      "katex_formula": "\\frac{\\partial \\mathcal{L}}{\\partial \\theta} = \\sum_{i} \\frac{\\partial \\mathcal{L}}{\\partial z_i}\\frac{\\partial z_i}{\\partial \\theta}",
+      "module_ids": ["mod-06-deep-learning"]
+    },
+    {
+      "id": "mlp_activations",
+      "name": "Arquiteturas MLP, Ativações e Normalização",
+      "domain": "deep_learning",
+      "description": "Camadas lineares, funções ReLU/GELU/SiLU, inicialização Kaiming/Xavier e estabilidade com LayerNorm/BatchNorm.",
+      "katex_formula": "\\text{LayerNorm}(\\mathbf{x}) = \\gamma \\odot \\frac{\\mathbf{x} - \\mu}{\\sqrt{\\sigma^2 + \\varepsilon}} + \\beta",
+      "module_ids": ["mod-06-deep-learning"]
+    },
+    {
+      "id": "loss_functions_optimizers",
+      "name": "Funções de Perda, Otimizadores e Clipping",
+      "domain": "deep_learning",
+      "description": "Cross-Entropy com logits, Huber loss, AdamW com weight decay desacoplado, schedulers e gradient norm clipping.",
+      "katex_formula": "\\theta_{t+1} = \\theta_t - \\eta\\left(\\frac{\\hat{m}_t}{\\sqrt{\\hat{v}_t} + \\varepsilon} + \\lambda \\theta_t\\right)",
+      "module_ids": ["mod-06-deep-learning"]
+    },
+    {
+      "id": "conv1d_temporal",
+      "name": "Redes Convolucionais 1D para Sinais e Séries",
+      "domain": "deep_learning",
+      "description": "Extração de padrões locais em formas de onda IQ e séries temporais de tráfego com Conv1d e convolução dilatada.",
+      "katex_formula": "(x * w)[t] = \\sum_{k=0}^{K-1} x[t + d\\cdot k]\\, w[k]",
+      "module_ids": ["mod-06-deep-learning"]
+    },
+    {
+      "id": "lstm_sequence_modeling",
+      "name": "Modelagem Sequencial com LSTM",
+      "domain": "deep_learning",
+      "description": "Portas de esquecimento, entrada e saída em células LSTM para capturar dependências temporais longas sem explosão de gradiente.",
+      "katex_formula": "\\mathbf{c}_t = \\mathbf{f}_t \\odot \\mathbf{c}_{t-1} + \\mathbf{i}_t \\odot \\tilde{\\mathbf{c}}_t, \\quad \\mathbf{h}_t = \\mathbf{o}_t \\odot \\tanh(\\mathbf{c}_t)",
+      "module_ids": ["mod-06-deep-learning"]
+    },
+    {
+      "id": "attention_transformers",
+      "name": "Mecanismos de Atenção e Transformers",
+      "domain": "deep_learning",
+      "description": "Scaled Dot-Product Attention, máscaras causais e ponderação dinâmica de contexto em séries multivariadas.",
+      "katex_formula": "\\text{Attention}(Q,K,V) = \\text{softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right)V",
+      "module_ids": ["mod-06-deep-learning"]
+    },
+    {
+      "id": "regularization_training_loops",
+      "name": "Loops de Treinamento, Regularização e Reprodutibilidade",
+      "domain": "deep_learning",
+      "description": "Controle determinístico de sementes, Dropout, early stopping e validação em PyTorch com THREADS=1.",
+      "katex_formula": "\\mathcal{L}_{\\text{reg}}(\\theta) = \\mathcal{L}(\\theta) + \\frac{\\lambda}{2}\\|\\theta\\|_2^2",
+      "module_ids": ["mod-06-deep-learning"]
+    },
+    {
+      "id": "markov_decision_process",
+      "name": "Processos de Decisão de Markov (MDP)",
+      "domain": "reinforcement_learning",
+      "description": "Formalização de estados, ações, transições estocásticas, recompensas e retorno descontado em controle sequencial.",
+      "katex_formula": "\\mathcal{M} = (\\mathcal{S}, \\mathcal{A}, P, R, \\gamma), \\quad G_t = \\sum_{k=0}^{\\infty} \\gamma^k R_{t+k+1}",
+      "module_ids": ["mod-07-reinforcement-learning"]
+    },
+    {
+      "id": "bellman_equations",
+      "name": "Equações de Bellman e Programação Dinâmica",
+      "domain": "reinforcement_learning",
+      "description": "Equações de expectativa e otimalidade de Bellman para V^pi, Q^* e iteração de valor/política.",
+      "katex_formula": "Q^*(s,a) = \\mathbb{E}\\left[R_{t+1} + \\gamma \\max_{a'} Q^*(S_{t+1}, a') \\mid S_t=s, A_t=a\\right]",
+      "module_ids": ["mod-07-reinforcement-learning"]
+    },
+    {
+      "id": "multi_armed_bandits",
+      "name": "Multi-Armed Bandits e Exploração (UCB1)",
+      "domain": "reinforcement_learning",
+      "description": "Dilema exploração vs. explotação com epsilon-greedy, UCB1 e seleção contextual de canais/MCS sem fio.",
+      "katex_formula": "A_t = \\arg\\max_a \\left[ Q_t(a) + c\\sqrt{\\frac{\\ln t}{N_t(a)}} \\right]",
+      "module_ids": ["mod-07-reinforcement-learning", "mod-08-oran-5g-6g-ns3"]
+    },
+    {
+      "id": "tabular_q_learning",
+      "name": "Q-Learning Tabular Off-Policy",
+      "domain": "reinforcement_learning",
+      "description": "Aprendizado por diferença temporal TD(0) off-policy convergindo para a função ação-valor ótima Q*.",
+      "katex_formula": "Q(s,a) \\leftarrow Q(s,a) + \\alpha\\left[r + \\gamma \\max_{a'} Q(s',a') - Q(s,a)\\right]",
+      "module_ids": ["mod-07-reinforcement-learning"]
+    },
+    {
+      "id": "sarsa_on_policy",
+      "name": "SARSA On-Policy e Políticas Seguras",
+      "domain": "reinforcement_learning",
+      "description": "Atualização TD on-policy considerando o custo de exploração da própria política em ambientes com penalidades severas.",
+      "katex_formula": "Q(s,a) \\leftarrow Q(s,a) + \\alpha\\left[r + \\gamma Q(s',a') - Q(s,a)\\right]",
+      "module_ids": ["mod-07-reinforcement-learning"]
+    },
+    {
+      "id": "deep_q_network",
+      "name": "Deep Q-Network (DQN), Replay Buffer e Target Net",
+      "domain": "reinforcement_learning",
+      "description": "Aproximação neural de Q(s,a;theta) estabilizada por amostragem i.i.d. de experience replay e rede-alvo congelada.",
+      "katex_formula": "\\mathcal{L}(\\theta) = \\mathbb{E}_{(s,a,r,s')\\sim\\mathcal{B}}\\left[\\left(r + \\gamma\\max_{a'}Q(s',a';\\theta^-) - Q(s,a;\\theta)\\right)^2\\right]",
+      "module_ids": ["mod-07-reinforcement-learning"]
+    },
+    {
+      "id": "policy_gradient_reinforce",
+      "name": "Gradiente de Política (REINFORCE) e Baseline",
+      "domain": "reinforcement_learning",
+      "description": "Otimização direta de políticas estocásticas parametrizadas com subtração de baseline para redução de variância.",
+      "katex_formula": "\\nabla_\\theta J(\\theta) = \\mathbb{E}_{\\pi_\\theta}\\left[(G_t - b(S_t))\\nabla_\\theta \\ln \\pi_\\theta(A_t \\mid S_t)\\right]",
+      "module_ids": ["mod-07-reinforcement-learning"]
+    },
+    {
+      "id": "oran_architecture",
+      "name": "Arquitetura Open RAN (Near-RT/Non-RT RIC, E2, A1, O1)",
+      "domain": "oran_5g_6g_ns3",
+      "description": "Desagregação CU/DU/RU, laços de controle em diferentes escalas temporais (10 ms-1 s no Near-RT RIC e >1 s no Non-RT RIC) e interfaces padrão.",
+      "katex_formula": "\\tau_{\\text{RT}} < 10\\text{ ms} < \\tau_{\\text{Near-RT}} \\le 1\\text{ s} < \\tau_{\\text{Non-RT}}",
+      "module_ids": ["mod-08-oran-5g-6g-ns3"]
+    },
+    {
+      "id": "e2sm_kpm_telemetry",
+      "name": "Telemetria E2SM-KPM e Indicadores de Desempenho",
+      "domain": "oran_5g_6g_ns3",
+      "description": "Extração e agregação de KPMs O-RAN (PRB usage, DRB throughput, CQI, SINR, RSRP, buffer occupancy) por célula e slice.",
+      "katex_formula": "\\rho_{\\text{PRB}} = \\frac{N_{\\text{PRB, alocados}}}{N_{\\text{PRB, totais}}} \\in [0, 1]",
+      "module_ids": ["mod-08-oran-5g-6g-ns3"]
+    },
+    {
+      "id": "xapp_control_loops",
+      "name": "xApps no Near-RT RIC e Controle E2SM-RC",
+      "domain": "oran_5g_6g_ns3",
+      "description": "Ciclos de inferência e atuação de xApps em tempo quase real respeitando orçamentos estritos de latência e limites operacionais.",
+      "katex_formula": "t_{\\text{ingest}} + t_{\\text{infer}} + t_{\\text{E2SM-RC}} \\le T_{\\text{RIC}}",
+      "module_ids": ["mod-08-oran-5g-6g-ns3"]
+    },
+    {
+      "id": "rapp_policy_a1",
+      "name": "rApps no Non-RT RIC e Políticas via Interface A1",
+      "domain": "oran_5g_6g_ns3",
+      "description": "Planejamento estratégico de médio/longo prazo, geração de políticas declarativas A1 e calibração de metas de SLA.",
+      "katex_formula": "\\mathcal{P}_{A1} = \\langle \\text{scope},\\; \\text{SLA}_{\\text{target}},\\; \\text{bounds} \\rangle",
+      "module_ids": ["mod-08-oran-5g-6g-ns3"]
+    },
+    {
+      "id": "ns3_5g_lena_traces",
+      "name": "Análise de Traces NS-3 e 5G-LENA (NR)",
+      "domain": "oran_5g_6g_ns3",
+      "description": "Processamento de traces PHY/MAC/RLC/PDCP gerados pelo módulo 5G-LENA do NS-3, mapeamento SINR-MCS e BLER.",
+      "katex_formula": "\\text{SINR}_{\\text{dB}} = 10\\log_{10}\\left(\\frac{P_s}{\\sum_{i\\neq s} P_i + N_0 B}\\right)",
+      "module_ids": ["mod-08-oran-5g-6g-ns3"]
+    },
+    {
+      "id": "network_slicing_qos",
+      "name": "Network Slicing 5G/6G (eMBB, URLLC, mMTC)",
+      "domain": "oran_5g_6g_ns3",
+      "description": "Alocação dinâmica de PRBs e isolamento de recursos entre slices com restrições heterogêneas de vazão e latência ultrabaixa.",
+      "katex_formula": "\\max_{\\mathbf{r}} \\sum_{s\\in\\mathcal{S}} w_s U_s(r_s) \\;\\text{s.a.}\\; \\sum_{s} r_s \\le R_{\\text{tot}},\\; L_s(r_s) \\le L_s^{\\max}",
+      "module_ids": ["mod-08-oran-5g-6g-ns3"]
+    },
+    {
+      "id": "radio_resource_management",
+      "name": "Gerenciamento de Recursos de Rádio (RRM)",
+      "domain": "oran_5g_6g_ns3",
+      "description": "Escalonamento Proportional Fair, controle de handover com histerese/TTT e controle de potência intercelular.",
+      "katex_formula": "k^* = \\arg\\max_{u} \\frac{R_u(t)}{\\bar{R}_u(t)^{\\beta}}",
+      "module_ids": ["mod-08-oran-5g-6g-ns3"]
+    },
+    {
+      "id": "oran_rl_closed_loop",
+      "name": "Controle Closed-Loop Open RAN com RL e Guardrails",
+      "domain": "oran_5g_6g_ns3",
+      "description": "Integração de agentes RL em xApps com validação de restrições seguras (fallback heurístico) sobre telemetria E2SM-KPM.",
+      "katex_formula": "a_t^{\\text{exec}} = \\Pi_{\\mathcal{A}_{\\text{seguro}}}\\big(\\pi_\\theta(s_t^{\\text{KPM}})\\big)",
+      "module_ids": ["mod-07-reinforcement-learning", "mod-08-oran-5g-6g-ns3"]
+    }
+  ]
+}
