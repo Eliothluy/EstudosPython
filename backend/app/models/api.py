@@ -348,6 +348,8 @@ class LessonView(BaseModel):
 class ModuleExerciseSummary(BaseModel):
     id: str
     order: int
+    unit: str | None = None
+    unit_order: int | None = None
     title: str
     difficulty: str
     xp: int
@@ -372,6 +374,10 @@ class ModuleDetailResponse(BaseModel):
     is_mastered: bool
     exercises_passed: int
     exercises_total: int
+    unlock_requirement_min: int | None = None
+    unlock_requirement_total: int | None = None
+    unlock_requirement_module_title: str | None = None
+    unlock_requirement_module_order: int | None = None
     lessons: list[LessonView]
     exercises: list[ModuleExerciseSummary]
     project: ModuleExerciseSummary
@@ -408,7 +414,10 @@ class ExerciseDetailResponse(BaseModel):
     id: str
     module_id: str
     order: int
+    unit: str | None = None
+    unit_order: int | None = None
     title: str
+    learning_objective: str | None = None
     statement: str
     context: str
     difficulty: str
@@ -429,6 +438,7 @@ class ExerciseDetailResponse(BaseModel):
     best_score: float
     last_code: str | None = None
     solution_available: bool
+    execution_mode: Literal["module", "script"] = "module"
 
     @classmethod
     def from_definition(
@@ -464,7 +474,10 @@ class ExerciseDetailResponse(BaseModel):
             id=item.id,
             module_id=item.module_id,
             order=item.order,
+            unit=item.unit,
+            unit_order=item.unit_order,
             title=item.title,
+            learning_objective=item.learning_objective,
             statement=item.statement,
             context=item.context,
             difficulty=item.difficulty,
@@ -485,6 +498,7 @@ class ExerciseDetailResponse(BaseModel):
             best_score=best_score,
             last_code=last_code,
             solution_available=solution_available,
+            execution_mode=item.execution_mode,
         )
 
 
@@ -581,6 +595,12 @@ class TutorResponse(BaseModel):
     next_step: str
     related_concepts: list[dict[str, Any]] = Field(default_factory=list)
     fallback_reason: str | None = None
+    error_category: Literal["syntax", "logic", "runtime"] | None = None
+    error_category_label: str | None = None
+    beginner_mode: bool = False
+    mini_example: dict[str, Any] | None = None
+    reinforcement_exercises: list[dict[str, Any]] = Field(default_factory=list)
+    hold_advancement: bool = False
 
 
 class JsonBackupPayload(BaseModel):

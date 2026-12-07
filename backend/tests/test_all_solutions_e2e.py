@@ -1,4 +1,4 @@
-"""Validação E2E real no DockerSandboxRunner para todas as 88 soluções e starter_codes."""
+"""Validação E2E real no DockerSandboxRunner para todas as 129 soluções e starter_codes."""
 
 from __future__ import annotations
 
@@ -12,13 +12,13 @@ from app.services.sandbox_runner import DockerSandboxRunner, SandboxTestCase
 CONTENT_DIR = (PROJECT_ROOT / "content").resolve()
 
 
-def _load_all_88_items() -> list[ExerciseDefinition]:
+def _load_all_129_items() -> list[ExerciseDefinition]:
     loader = ContentLoader(CONTENT_DIR)
     loader.reload(strict_concepts=True)
     return loader.get_all_exercises(include_projects=True)
 
 
-ALL_ITEMS: list[ExerciseDefinition] = _load_all_88_items()
+ALL_ITEMS: list[ExerciseDefinition] = _load_all_129_items()
 
 
 @pytest.fixture(scope="module")
@@ -26,12 +26,12 @@ def docker_runner() -> DockerSandboxRunner:
     return DockerSandboxRunner()
 
 
-def test_e2e_discovers_all_88_items() -> None:
-    assert len(ALL_ITEMS) == 88
+def test_e2e_discovers_all_129_items() -> None:
+    assert len(ALL_ITEMS) == 129
     exercises = [item for item in ALL_ITEMS if item.difficulty != "project"]
     projects = [item for item in ALL_ITEMS if item.difficulty == "project"]
-    assert len(exercises) == 80
-    assert len(projects) == 8
+    assert len(exercises) == 120
+    assert len(projects) == 9
 
 
 @pytest.mark.parametrize("item", ALL_ITEMS, ids=lambda x: x.id)
@@ -66,6 +66,7 @@ def test_item_reference_passes_and_starter_fails(
         hidden_tests=hidden_cases,
         timeout_seconds=item.timeout_seconds,
         memory_limit_mb=item.memory_limit_mb,
+        execution_mode=item.execution_mode,
     )
     assert ref_res.sandbox_engine == "docker"
     assert ref_res.timed_out is False, f"{item.id} deu timeout na reference_solution"
@@ -85,6 +86,7 @@ def test_item_reference_passes_and_starter_fails(
         hidden_tests=hidden_cases,
         timeout_seconds=item.timeout_seconds,
         memory_limit_mb=item.memory_limit_mb,
+        execution_mode=item.execution_mode,
     )
     assert starter_res.sandbox_engine == "docker"
     assert starter_res.passed is False, f"{item.id} passou indevidamente com starter_code!"

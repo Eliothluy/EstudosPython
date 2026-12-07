@@ -12,6 +12,7 @@ Difficulty = Literal[
     "intermediate",
     "hard",
     "advanced",
+    "challenge",
     "project",
 ]
 
@@ -21,6 +22,7 @@ RegularDifficulty = Literal[
     "intermediate",
     "hard",
     "advanced",
+    "challenge",
 ]
 
 EXPECTED_EXERCISE_XP: dict[str, int] = {
@@ -29,9 +31,11 @@ EXPECTED_EXERCISE_XP: dict[str, int] = {
     "intermediate": 35,
     "hard": 50,
     "advanced": 75,
+    "challenge": 50,
 }
 
 EXPECTED_PROJECT_XP: dict[int, int] = {
+    0: 150,
     1: 150,
     2: 175,
     3: 200,
@@ -57,16 +61,16 @@ EXPECTED_LEVEL_MIN_XP: tuple[int, ...] = (
     4700,
 )
 
-_EXERCISE_ID_RE = re.compile(r"^m0([1-8])-ex(0[1-9]|10)$")
-_PROJECT_ID_RE = re.compile(r"^m0([1-8])-proj$")
-_MODULE_ID_RE = re.compile(r"^mod-0([1-8])-[a-z0-9-]+$")
+_EXERCISE_ID_RE = re.compile(r"^m0([0-8])-ex([0-9]{2})$")
+_PROJECT_ID_RE = re.compile(r"^m0([0-8])-proj$")
+_MODULE_ID_RE = re.compile(r"^mod-0([0-8])-[a-z0-9-]+$")
 
 
 class CompletionCriteria(BaseModel):
     """Critérios obrigatórios de progressão e maestria do módulo."""
 
-    unlock_next_min_exercises: Literal[7] = 7
-    mastery_min_exercises: Literal[8] = 8
+    unlock_next_min_exercises: int = Field(default=7, ge=1)
+    mastery_min_exercises: int = Field(default=8, ge=1)
     require_project_for_mastery: Literal[True] = True
 
 
@@ -101,7 +105,7 @@ class ModuleMeta(BaseModel):
     """Schema oficial de content/modules/mod_0X/module.json."""
 
     id: str = Field(..., min_length=1)
-    order: int = Field(..., ge=1, le=8)
+    order: int = Field(..., ge=0, le=8)
     tier: str = Field(..., min_length=1)
     title: str = Field(..., min_length=1)
     subtitle: str = Field(..., min_length=1)
@@ -163,8 +167,11 @@ class ExerciseDefinition(BaseModel):
 
     id: str = Field(..., min_length=1)
     module_id: str = Field(..., min_length=1)
-    order: int = Field(..., ge=1, le=11)
+    order: int = Field(..., ge=1, le=99)
     title: str = Field(..., min_length=1)
+    learning_objective: str | None = None
+    unit: str | None = None
+    unit_order: int | None = Field(default=None, ge=1, le=20)
     statement: str = Field(..., min_length=1)
     context: str = Field(..., min_length=1)
     difficulty: Difficulty
@@ -179,6 +186,7 @@ class ExerciseDefinition(BaseModel):
     hints: list[HintItem]
     reference_solution: str = Field(..., min_length=1)
     solution_explanation: str = Field(..., min_length=1)
+    execution_mode: Literal["module", "script"] = "module"
     timeout_seconds: int = Field(default=5, ge=1, le=60)
     memory_limit_mb: int = Field(default=256, ge=64, le=2048)
 
@@ -204,8 +212,8 @@ class ExerciseDefinition(BaseModel):
                 raise ValueError(
                     f"ID de projeto inválido: {self.id!r}. Esperado 'm0X-proj'."
                 )
-            if self.order != 11:
-                raise ValueError(f"Projeto {self.id!r} deve ter order=11.")
+            if self.order < 11:
+                raise ValueError(f"Projeto {self.id!r} deve ter order >= 11.")
             if not (150 <= self.xp <= 300):
                 raise ValueError(f"XP de projeto {self.id!r} deve estar entre 150 e 300.")
             if len(self.public_tests) < 3:
@@ -219,10 +227,28 @@ class ExerciseDefinition(BaseModel):
         else:
             if not _EXERCISE_ID_RE.match(self.id):
                 raise ValueError(
-                    f"ID de exercício inválido: {self.id!r}. Esperado 'm0X-ex01'..'m0X-ex10'."
+                    f"ID de exercício inválido: {self.id!r}. Esperado 'm0X-ex01'..'m0X-ex99'."
                 )
-            if not (1 <= self.order <= 10):
+            if self.module_id.startswith("mod-00-"):
+                if not (1 <= self.order <= 99):
+                    raise ValueError(
+                        f"Exercício {self.id!r} deve ter order entre 1 e 99."
+                    )
+                if not (self.learning_objective and self.learning_objective.strip()):
+                    raise ValueError(
+                        f"Exercício {self.id!r} do Módulo 0 deve possuir learning_objective."
+                    )
+                if not (self.unit and self.unit.strip()):
+                    raise ValueError(
+                        f"Exercício {self.id!r} do Módulo 0 deve possuir unit."
+                    )
+                if self.unit_order is None:
+                    raise ValueError(
+                        f"Exercício {self.id!r} do Módulo 0 deve possuir unit_order."
+                    )
+            elif not (1 <= self.order <= 10):
                 raise ValueError(f"Exercício {self.id!r} deve ter order entre 1 e 10.")
+
             expected_xp = EXPECTED_EXERCISE_XP[self.difficulty]
             if self.xp != expected_xp:
                 raise ValueError(
@@ -250,18 +276,19 @@ class ExercisesFile(BaseModel):
     """Schema oficial de content/modules/mod_0X/exercises.json."""
 
     module_id: str = Field(..., min_length=1)
-    exercises: list[ExerciseDefinition] = Field(..., min_length=10, max_length=10)
+    exercises: list[ExerciseDefinition] = Field(..., min_length=10)
 
     @model_validator(mode="after")
     def _validate_exercises_distribution(self) -> "ExercisesFile":
         ids = [ex.id for ex in self.exercises]
-        if len(set(ids)) != 10:
+        if len(set(ids)) != len(self.exercises):
             raise ValueError(f"IDs de exercícios duplicados em {self.module_id!r}.")
 
         orders = sorted(ex.order for ex in self.exercises)
-        if orders != list(range(1, 11)):
+        expected_orders = list(range(1, len(self.exercises) + 1))
+        if orders != expected_orders:
             raise ValueError(
-                f"Ordens dos exercícios em {self.module_id!r} devem ser 1..10, recebido {orders}."
+                f"Ordens dos exercícios em {self.module_id!r} devem ser 1..{len(self.exercises)}, recebido {orders}."
             )
 
         for ex in self.exercises:
@@ -275,24 +302,39 @@ class ExercisesFile(BaseModel):
                 )
 
         dist = Counter(ex.difficulty for ex in self.exercises)
-        expected_dist = {
-            "very_easy": 2,
-            "easy": 2,
-            "intermediate": 2,
-            "hard": 2,
-            "advanced": 2,
-        }
-        if dict(dist) != expected_dist:
-            raise ValueError(
-                f"Distribuição de dificuldades em {self.module_id!r} inválida: {dict(dist)} (esperado {expected_dist})."
-            )
+        if self.module_id.startswith("mod-00-"):
+            if len(self.exercises) < 35:
+                raise ValueError(
+                    f"Módulo 0 ({self.module_id!r}) requer >= 35 exercícios (encontrado {len(self.exercises)})."
+                )
+            expected_beginner_diffs = {"very_easy", "easy", "intermediate", "challenge"}
+            if set(dist.keys()) != expected_beginner_diffs:
+                raise ValueError(
+                    f"Dificuldades em {self.module_id!r} devem cobrir exatamente {sorted(expected_beginner_diffs)}, recebido {dict(dist)}."
+                )
+        else:
+            if len(self.exercises) != 10:
+                raise ValueError(
+                    f"Módulo {self.module_id!r} deve ter exatamente 10 exercícios (encontrado {len(self.exercises)})."
+                )
+            expected_dist = {
+                "very_easy": 2,
+                "easy": 2,
+                "intermediate": 2,
+                "hard": 2,
+                "advanced": 2,
+            }
+            if dict(dist) != expected_dist:
+                raise ValueError(
+                    f"Distribuição de dificuldades em {self.module_id!r} inválida: {dict(dist)} (esperado {expected_dist})."
+                )
 
         self.exercises = sorted(self.exercises, key=lambda ex: ex.order)
         return self
 
 
 class ModuleBundle(BaseModel):
-    """Agregado validado contendo módulo, 10 exercícios e 1 projeto."""
+    """Agregado validado contendo módulo, exercícios e 1 projeto."""
 
     module: ModuleMeta
     exercises: list[ExerciseDefinition]
@@ -300,10 +342,40 @@ class ModuleBundle(BaseModel):
 
     @model_validator(mode="after")
     def _validate_bundle(self) -> "ModuleBundle":
-        if len(self.exercises) != 10:
-            raise ValueError(
-                f"Módulo {self.module.id!r} deve ter exatamente 10 exercícios."
-            )
+        criteria = self.module.completion_criteria
+        if self.module.order == 0:
+            if len(self.exercises) < 35:
+                raise ValueError(
+                    f"Módulo {self.module.id!r} deve ter >= 35 exercícios (encontrado {len(self.exercises)})."
+                )
+            if self.project.order != len(self.exercises) + 1:
+                raise ValueError(
+                    f"Projeto {self.project.id!r} deve ter order={len(self.exercises) + 1}."
+                )
+            if criteria.unlock_next_min_exercises > len(self.exercises):
+                raise ValueError(
+                    f"unlock_next_min_exercises ({criteria.unlock_next_min_exercises}) excede total de exercícios ({len(self.exercises)})."
+                )
+            if (
+                criteria.mastery_min_exercises < criteria.unlock_next_min_exercises
+                or criteria.mastery_min_exercises > len(self.exercises)
+            ):
+                raise ValueError(
+                    f"mastery_min_exercises ({criteria.mastery_min_exercises}) inválido para {len(self.exercises)} exercícios."
+                )
+        else:
+            if len(self.exercises) != 10:
+                raise ValueError(
+                    f"Módulo {self.module.id!r} deve ter exatamente 10 exercícios."
+                )
+            if self.project.order != 11:
+                raise ValueError(
+                    f"Projeto {self.project.id!r} deve ter order=11."
+                )
+            if criteria.unlock_next_min_exercises != 7 or criteria.mastery_min_exercises != 8:
+                raise ValueError(
+                    f"Critérios de conclusão padrão inválidos em {self.module.id!r}."
+                )
 
         expected_prefix = f"m0{self.module.order}-"
         for ex in self.exercises:
@@ -404,9 +476,9 @@ class AchievementDefinition(BaseModel):
 
 
 class AchievementsFile(BaseModel):
-    """Schema validado de content/achievements.json (exatas 16 conquistas)."""
+    """Schema validado de content/achievements.json (conquistas oficiais)."""
 
-    achievements: list[AchievementDefinition] = Field(..., min_length=16, max_length=16)
+    achievements: list[AchievementDefinition] = Field(..., min_length=16)
 
     @model_validator(mode="before")
     @classmethod

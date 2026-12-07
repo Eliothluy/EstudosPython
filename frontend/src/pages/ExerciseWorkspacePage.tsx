@@ -466,6 +466,7 @@ export function ExerciseWorkspacePage() {
           <p className="page-eyebrow">
             {exercise?.difficulty === 'project' ? 'Projeto Prático' : 'Workspace Sandbox'} ·{' '}
             {exercise ? exercise.id : exerciseId || '—'}
+            {exercise?.unit ? ` · ${exercise.unit}` : ''}
           </p>
           <h1>{exercise ? exercise.title : 'Workspace de Exercício'}</h1>
           <p className="page-subtitle">
@@ -590,9 +591,20 @@ export function ExerciseWorkspacePage() {
               {activeTab === 'statement' ? (
                 <div className="workspace-panel-stack">
                   <div className="workspace-context-box">
-                    <p className="workspace-section-label">Contexto Científico</p>
+                    <p className="workspace-section-label">
+                      {exercise.module_id === 'mod-00-python-beginners'
+                        ? 'Contexto do Problema'
+                        : 'Contexto Científico'}
+                    </p>
                     <p className="text-secondary">{exercise.context}</p>
                   </div>
+
+                  {exercise.learning_objective ? (
+                    <div className="workspace-context-box">
+                      <p className="workspace-section-label">Objetivo de Aprendizagem</p>
+                      <MarkdownView content={exercise.learning_objective} />
+                    </div>
+                  ) : null}
 
                   <div>
                     <h2 className="workspace-panel-heading">Enunciado</h2>
@@ -620,7 +632,9 @@ export function ExerciseWorkspacePage() {
                       </h3>
                       <ul className="module-bullets">
                         {exercise.requirements.map((req, idx) => (
-                          <li key={`${idx}-${req.slice(0, 20)}`}>{req}</li>
+                          <li key={`${idx}-${req.slice(0, 20)}`}>
+                            <MarkdownView content={req} />
+                          </li>
                         ))}
                       </ul>
                     </div>
@@ -662,7 +676,9 @@ export function ExerciseWorkspacePage() {
                       <h3 className="workspace-panel-subheading">Critérios de Avaliação</h3>
                       <ul className="module-bullets">
                         {exercise.evaluation_criteria.map((crit, idx) => (
-                          <li key={`${idx}-${crit.slice(0, 20)}`}>{crit}</li>
+                          <li key={`${idx}-${crit.slice(0, 20)}`}>
+                            <MarkdownView content={crit} />
+                          </li>
                         ))}
                       </ul>
                     </div>
@@ -1138,6 +1154,7 @@ export function ExerciseWorkspacePage() {
               error={tutorError}
               response={tutorResponse}
               hasExecutionContext={Boolean(outcome?.data.error_type || outcome?.data.stderr)}
+              beginnerMode={exercise.module_id === 'mod-00-python-beginners'}
             />
           </section>
         </div>

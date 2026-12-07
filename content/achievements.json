@@ -50,6 +50,34 @@
       }
     },
     {
+      "id": "mod0-first-steps",
+      "title": "Primeiros Passos em Python",
+      "description": "Aprovar ao menos 10 exercícios introdutórios do Módulo 0 demonstrando domínio de variáveis, tipos e operações básicas.",
+      "category": "milestone",
+      "icon": "sparkles",
+      "xp_bonus": 20,
+      "criteria": {
+        "type": "module_exercises_passed",
+        "module_id": "mod-00-python-beginners",
+        "min_exercises": 10
+      }
+    },
+    {
+      "id": "mod0-complete",
+      "title": "Base Sólida para Pesquisa",
+      "description": "Alcançar maestria no Módulo 0 com ao menos 32 de 40 exercícios aprovados e o projeto m00-proj concluído.",
+      "category": "module_mastery",
+      "icon": "code",
+      "xp_bonus": 50,
+      "criteria": {
+        "type": "module_mastery",
+        "module_id": "mod-00-python-beginners",
+        "min_exercises": 32,
+        "require_project": true,
+        "project_id": "m00-proj"
+      }
+    },
+    {
       "id": "mod1-complete",
       "title": "Domínio em Programação Python",
       "description": "Alcançar maestria no Módulo 1 com ao menos 8 de 10 exercícios aprovados e o projeto m01-proj concluído.",
@@ -209,14 +237,14 @@
     {
       "id": "academy-fellow",
       "title": "Graduado Research Academy",
-      "description": "Aprovar integralmente todos os 80 exercícios regulares e os 8 projetos finais da trilha.",
+      "description": "Aprovar integralmente todos os 120 exercícios regulares e os 9 projetos finais dos 9 módulos da trilha.",
       "category": "milestone",
       "icon": "graduation-cap",
       "xp_bonus": 200,
       "criteria": {
         "type": "all_curriculum_completed",
-        "min_exercises": 80,
-        "min_projects": 8
+        "min_exercises": 120,
+        "min_projects": 9
       }
     }
   ]

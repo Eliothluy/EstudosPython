@@ -21,7 +21,7 @@ help:
 	@echo "  make dev-frontend    Inicia Vite Dev Server via pnpm em 127.0.0.1:5173"
 	@echo "  make build-frontend  Executa typecheck (pnpm exec tsc --noEmit) e pnpm build"
 	@echo "  make test            Executa suíte backend exceto E2E completo de soluções"
-	@echo "  make test-e2e        Executa backend/tests/test_all_solutions_e2e.py (88 soluções)"
+	@echo "  make test-e2e        Executa backend/tests/test_all_solutions_e2e.py (129 soluções)"
 	@echo "  make verify-all      Executa scripts/verify_all.sh (Docker, pnpm build, pytest completo)"
 
 setup:

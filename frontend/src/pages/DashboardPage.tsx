@@ -584,17 +584,17 @@ export function DashboardPage() {
             </section>
           )}
 
-          {/* Visão Resumida dos 8 Módulos */}
+          {/* Visão Resumida dos Módulos */}
           <section className="card">
             <div className="section-heading-row">
               <div>
                 <h2 id={`${baseId}-modules-heading`} className="card-title">
                   <Layers size={18} aria-hidden="true" className="text-cyan" />
-                  <span>Visão Geral dos 8 Módulos</span>
+                  <span>Visão Geral dos {orderedModules.length || 9} Módulos</span>
                 </h2>
                 <p className="text-secondary" style={{ fontSize: '0.88rem' }}>
-                  Desbloqueio progressivo por mérito (7/10 exercícios aprovados) e maestria (8/10 +
-                  projeto prático).
+                  Desbloqueio progressivo por mérito (ex.: 28/40 no Módulo 00 e 7/10 nos demais) e
+                  maestria completa com projeto prático.
                 </p>
               </div>
               <Link to="/roadmap" className="btn btn-secondary btn-sm">
@@ -692,8 +692,8 @@ export function DashboardPage() {
                   <span>Visualizações de Pesquisa</span>
                 </h2>
                 <p className="text-secondary" style={{ fontSize: '0.88rem' }}>
-                  Progresso percentual nos 8 módulos curriculares e trajetória real de pontuação nas
-                  últimas submissões.
+                  Progresso percentual nos {orderedModules.length || 9} módulos curriculares e
+                  trajetória real de pontuação nas últimas submissões.
                 </p>
               </div>
             </div>

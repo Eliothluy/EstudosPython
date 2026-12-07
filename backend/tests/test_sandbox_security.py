@@ -396,3 +396,77 @@ def try_write_workspace():
     assert unguarded_res.passed is False
     assert unguarded_res.error_type in ("PermissionError", "OSError")
     assert unguarded_res.sandbox_engine == "bwrap"
+
+
+def test_docker_script_mode_input_print_syntax_and_timeout_isolation() -> None:
+    """Valida execução segura no modo script (Módulo 0): input/print, erro de sintaxe e timeout."""
+    runner = DockerSandboxRunner()
+
+    # 1. Script com input() + print() + isolamento sem expor run_script ou vazamento de teste oculto
+    ok_res = runner.execute(
+        'nome = input("Nome: ")\nidade = int(input())\nprint(f"{nome}:{idade + 1}")\n',
+        public_tests=[
+            SandboxTestCase(
+                id="pub-script",
+                name="Entrada pública",
+                test_code=(
+                    'r = run_script("Ana\\n19\\n")\n'
+                    'assert r["lines"] == ["Ana:20"]\n'
+                    'assert "run_script" not in r["vars"]\n'
+                ),
+                is_hidden=False,
+            )
+        ],
+        hidden_tests=[
+            SandboxTestCase(
+                id="hid-script",
+                name="Entrada secreta",
+                test_code='r = run_script("SEGREDO\\n41\\n")\nassert r["lines"] == ["SEGREDO:42"]\n',
+                is_hidden=True,
+            )
+        ],
+        timeout_seconds=5,
+        memory_limit_mb=256,
+        execution_mode="script",
+    )
+    assert ok_res.passed is True
+    assert ok_res.sandbox_engine == "docker"
+    assert "Ana:20" in ok_res.stdout
+    assert "SEGREDO" not in ok_res.stdout
+
+    # 2. Erro de sintaxe é detectado antes dos testes (load_ok=False)
+    syn_res = runner.execute(
+        'if True\n    print("sem dois pontos")\n',
+        public_tests=[
+            SandboxTestCase(
+                id="pub-syn",
+                name="Sintaxe",
+                test_code='run_script("")',
+                is_hidden=False,
+            )
+        ],
+        timeout_seconds=5,
+        execution_mode="script",
+    )
+    assert syn_res.passed is False
+    assert syn_res.load_ok is False
+    assert syn_res.error_type == "SyntaxError"
+
+    # 3. Loop infinito em script sofre timeout e contêiner é removido
+    to_res = runner.execute(
+        "while True:\n    pass\n",
+        public_tests=[
+            SandboxTestCase(
+                id="pub-to",
+                name="Timeout loop",
+                test_code='run_script("")',
+                is_hidden=False,
+            )
+        ],
+        timeout_seconds=1,
+        execution_mode="script",
+    )
+    assert to_res.passed is False
+    assert to_res.timed_out is True
+    assert to_res.error_type == "TimeoutError"
+    assert _list_residual_pra_containers() == []

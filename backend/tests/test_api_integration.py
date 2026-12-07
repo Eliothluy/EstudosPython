@@ -35,7 +35,7 @@ def test_health_endpoint(client: TestClient) -> None:
     assert data["database"]["journal_mode"] == "wal"
     assert data["sandbox"]["active_engine"] == "docker"
     assert data["sandbox"]["docker_available"] is True
-    assert data["content"] == {"modules": 8, "exercises": 80, "projects": 8}
+    assert data["content"] == {"modules": 9, "exercises": 120, "projects": 9}
 
 
 def test_http_server_serving_compiled_frontend_and_spa_fallback(tmp_path: Path) -> None:
@@ -147,36 +147,46 @@ def test_modules_roadmap_and_lesson_read(client: TestClient) -> None:
     mods_resp = client.get("/api/modules")
     assert mods_resp.status_code == 200
     mods = mods_resp.json()
-    assert len(mods) == 8
-    assert [m["order"] for m in mods] == list(range(1, 9))
+    assert len(mods) == 9
+    assert [m["order"] for m in mods] == list(range(0, 9))
+    assert mods[0]["id"] == "mod-00-python-beginners"
     assert mods[0]["is_unlocked"] is True
     assert all(m["is_unlocked"] is False for m in mods[1:])
 
     roadmap_resp = client.get("/api/roadmap")
     assert roadmap_resp.status_code == 200
-    assert len(roadmap_resp.json()["modules"]) == 8
+    assert len(roadmap_resp.json()["modules"]) == 9
 
-    m1_resp = client.get("/api/modules/mod-01-python-fundamentals")
-    assert m1_resp.status_code == 200
-    m1_data = m1_resp.json()
-    assert len(m1_data["lessons"]) >= 4
-    assert len(m1_data["exercises"]) == 10
-    assert m1_data["project"]["id"] == "m01-proj"
+    m0_resp = client.get("/api/modules/mod-00-python-beginners")
+    assert m0_resp.status_code == 200
+    m0_data = m0_resp.json()
+    assert len(m0_data["lessons"]) == 10
+    assert len(m0_data["exercises"]) == 40
+    assert m0_data["project"]["id"] == "m00-proj"
 
-    first_lesson_id = m1_data["lessons"][0]["id"]
+    first_lesson_id = m0_data["lessons"][0]["id"]
     read_resp = client.post(
-        f"/api/modules/mod-01-python-fundamentals/lessons/{first_lesson_id}/read"
+        f"/api/modules/mod-00-python-beginners/lessons/{first_lesson_id}/read"
     )
     assert read_resp.status_code == 200
     assert read_resp.json() == {
-        "module_id": "mod-01-python-fundamentals",
+        "module_id": "mod-00-python-beginners",
         "lesson_id": first_lesson_id,
         "read": True,
         "xp_awarded": 0,
     }
 
-    m1_after = client.get("/api/modules/mod-01-python-fundamentals").json()
-    assert m1_after["lessons"][0]["read"] is True
+    m0_after = client.get("/api/modules/mod-00-python-beginners").json()
+    assert m0_after["lessons"][0]["read"] is True
+
+    m1_resp = client.get("/api/modules/mod-01-python-fundamentals")
+    assert m1_resp.status_code == 200
+    m1_data = m1_resp.json()
+    assert m1_data["is_unlocked"] is False
+    assert m1_data["unlock_requirement_min"] == 28
+    assert m1_data["unlock_requirement_total"] == 40
+    assert len(m1_data["exercises"]) == 10
+    assert m1_data["project"]["id"] == "m01-proj"
 
 
 def test_full_pedagogical_cycle_with_real_docker_and_submissions(
@@ -184,16 +194,18 @@ def test_full_pedagogical_cycle_with_real_docker_and_submissions(
 ) -> None:
     loader = ContentLoader(CONTENT_DIR)
     loader.reload(strict_concepts=True)
-    ex1 = loader.get_exercise("m01-ex01")
-    ex2 = loader.get_exercise("m01-ex02")
-    assert ex1 is not None and ex2 is not None
+    ex1 = loader.get_exercise("m00-ex01")
+    ex15 = loader.get_exercise("m00-ex15")
+    assert ex1 is not None and ex15 is not None
 
     # 1. Detalhe nunca expõe reference_solution nem hidden_tests
-    detail_resp = client.get("/api/exercises/m01-ex01")
+    detail_resp = client.get("/api/exercises/m00-ex01")
     assert detail_resp.status_code == 200
     detail = detail_resp.json()
     assert "reference_solution" not in detail
     assert "hidden_tests" not in detail
+    assert detail["execution_mode"] == "script"
+    assert detail["learning_objective"]
     assert detail["hidden_tests_count"] == len(ex1.hidden_tests)
     assert detail["solution_available"] is False
     assert detail["hints_unlocked"] == 0
@@ -201,19 +213,19 @@ def test_full_pedagogical_cycle_with_real_docker_and_submissions(
     assert detail["total_hints"] == 3
 
     # 2. Draft persiste código sem incrementar attempts_count
-    draft_code = "# rascunho em andamento\ndef dbm_to_mw(x): return 0.0\n"
-    draft_resp = client.put("/api/exercises/m01-ex01/draft", json={"code": draft_code})
+    draft_code = '# rascunho em andamento\nprint("Quase lá")\n'
+    draft_resp = client.put("/api/exercises/m00-ex01/draft", json={"code": draft_code})
     assert draft_resp.status_code == 200
     assert draft_resp.json()["last_code"] == draft_code
     assert draft_resp.json()["status"] == "in_progress"
 
-    after_draft = client.get("/api/exercises/m01-ex01").json()
+    after_draft = client.get("/api/exercises/m00-ex01").json()
     assert after_draft["last_code"] == draft_code
     assert after_draft["attempts_count"] == 0
 
     # 3. Run dry-run executa apenas public_tests no Docker sem gravar submissão nem dar XP
     run_fail = client.post(
-        "/api/exercises/m01-ex01/run", json={"code": ex1.starter_code}
+        "/api/exercises/m00-ex01/run", json={"code": ex1.starter_code}
     )
     assert run_fail.status_code == 200
     assert run_fail.json()["sandbox_engine"] == "docker"
@@ -221,52 +233,64 @@ def test_full_pedagogical_cycle_with_real_docker_and_submissions(
     assert run_fail.json()["public_total"] == len(ex1.public_tests)
 
     run_pass = client.post(
-        "/api/exercises/m01-ex01/run", json={"code": ex1.reference_solution}
+        "/api/exercises/m00-ex01/run", json={"code": ex1.reference_solution}
     )
     assert run_pass.status_code == 200
     assert run_pass.json()["sandbox_engine"] == "docker"
     assert run_pass.json()["passed"] is True
+    assert "Olá, Python!" in run_pass.json()["stdout"]
     assert run_pass.json()["public_passed"] == len(ex1.public_tests)
 
-    assert client.get("/api/exercises/m01-ex01").json()["attempts_count"] == 0
+    assert client.get("/api/exercises/m00-ex01").json()["attempts_count"] == 0
     assert client.get("/api/submissions").json()["total"] == 0
     assert client.get("/api/profile").json()["total_xp"] == 0
 
     # 4. Hints progressivas: 1, 2, 3
     for expected_level in (1, 2, 3):
-        hint_resp = client.post("/api/exercises/m01-ex01/hints/unlock")
+        hint_resp = client.post("/api/exercises/m00-ex01/hints/unlock")
         assert hint_resp.status_code == 200
         hdata = hint_resp.json()
         assert hdata["hints_unlocked"] == expected_level
         assert [h["level"] for h in hdata["hints"]] == list(range(1, expected_level + 1))
 
     # Não passa de 3
-    hint_cap = client.post("/api/exercises/m01-ex01/hints/unlock")
+    hint_cap = client.post("/api/exercises/m00-ex01/hints/unlock")
     assert hint_cap.status_code == 200
     assert hint_cap.json()["hints_unlocked"] == 3
 
-    # 5. Solução bloqueada com 0, 1 e 2 falhas; liberada na 3ª falha
-    assert client.get("/api/exercises/m01-ex01/solution").status_code == 403
+    # 5. Separação erro de sintaxe vs lógica e solução liberada na 3ª falha
+    assert client.get("/api/exercises/m00-ex01/solution").status_code == 403
 
-    sub1 = client.post("/api/exercises/m01-ex01/submit", json={"code": ex1.starter_code})
+    sub1 = client.post(
+        "/api/exercises/m00-ex01/submit",
+        json={"code": 'print("Olá, Python!"\n'},  # SyntaxError proposital
+    )
     assert sub1.status_code == 200
     assert sub1.json()["passed"] is False
+    assert sub1.json()["error_type"] == "SyntaxError"
+    assert sub1.json()["feedback"]["error_category"] == "syntax"
     assert sub1.json()["failed_attempts_count"] == 1
     assert sub1.json()["solution_available"] is False
-    assert client.get("/api/exercises/m01-ex01/solution").status_code == 403
+    assert client.get("/api/exercises/m00-ex01/solution").status_code == 403
 
-    sub2 = client.post("/api/exercises/m01-ex01/submit", json={"code": ex1.starter_code})
+    sub2 = client.post(
+        "/api/exercises/m00-ex01/submit",
+        json={"code": 'print("Errado")\n'},  # Erro de lógica (AssertionError)
+    )
     assert sub2.status_code == 200
+    assert sub2.json()["feedback"]["error_category"] == "logic"
+    assert sub2.json()["feedback"]["hold_advancement"] is True
+    assert len(sub2.json()["feedback"]["reinforcement_exercises"]) >= 1
     assert sub2.json()["failed_attempts_count"] == 2
     assert sub2.json()["solution_available"] is False
-    assert client.get("/api/exercises/m01-ex01/solution").status_code == 403
+    assert client.get("/api/exercises/m00-ex01/solution").status_code == 403
 
-    sub3 = client.post("/api/exercises/m01-ex01/submit", json={"code": ex1.starter_code})
+    sub3 = client.post("/api/exercises/m00-ex01/submit", json={"code": ex1.starter_code})
     assert sub3.status_code == 200
     assert sub3.json()["failed_attempts_count"] == 3
     assert sub3.json()["solution_available"] is True
 
-    sol_after_3_fails = client.get("/api/exercises/m01-ex01/solution")
+    sol_after_3_fails = client.get("/api/exercises/m00-ex01/solution")
     assert sol_after_3_fails.status_code == 200
     assert sol_after_3_fails.json()["reference_solution"] == ex1.reference_solution
     assert sol_after_3_fails.json()["solution_explanation"] == ex1.solution_explanation
@@ -285,32 +309,32 @@ def test_full_pedagogical_cycle_with_real_docker_and_submissions(
     for c_id in ex1.concepts:
         assert mastery_map[c_id]["failures"] == 3
 
-    # 7. Desbloqueio de solução por aprovação direta (ex2)
-    assert client.get("/api/exercises/m01-ex02/solution").status_code == 403
+    # 7. Aprovação com input() + float/int no Docker (m00-ex15)
+    assert client.get("/api/exercises/m00-ex15/solution").status_code == 403
     sub_pass = client.post(
-        "/api/exercises/m01-ex02/submit", json={"code": ex2.reference_solution}
+        "/api/exercises/m00-ex15/submit", json={"code": ex15.reference_solution}
     )
     assert sub_pass.status_code == 200
     pass_data = sub_pass.json()
     assert pass_data["passed"] is True
     assert pass_data["sandbox_engine"] == "docker"
-    assert pass_data["xp_awarded"] == ex2.xp
+    assert pass_data["xp_awarded"] == ex15.xp
     assert pass_data["solution_available"] is True
     assert any(a["id"] == "first-blood" for a in pass_data["newly_unlocked_achievements"])
-    assert pass_data["total_xp"] == ex2.xp + 15
+    assert pass_data["total_xp"] == ex15.xp + 15
 
-    sol_after_pass = client.get("/api/exercises/m01-ex02/solution")
+    sol_after_pass = client.get("/api/exercises/m00-ex15/solution")
     assert sol_after_pass.status_code == 200
-    assert sol_after_pass.json()["reference_solution"] == ex2.reference_solution
+    assert sol_after_pass.json()["reference_solution"] == ex15.reference_solution
 
     # 8. Histórico de submissões e detalhes sem vazamento de hidden test_code
-    subs_list = client.get("/api/submissions?module_id=mod-01-python-fundamentals").json()
+    subs_list = client.get("/api/submissions?module_id=mod-00-python-beginners").json()
     assert subs_list["total"] == 4
     assert len(subs_list["items"]) == 4
 
     sub_detail = client.get(f"/api/submissions/{pass_data['id']}").json()
     assert sub_detail["id"] == pass_data["id"]
-    assert sub_detail["code"] == ex2.reference_solution
+    assert sub_detail["code"] == ex15.reference_solution
     for tr in sub_detail["test_results"]:
         assert "test_code" not in tr
 
@@ -318,7 +342,7 @@ def test_full_pedagogical_cycle_with_real_docker_and_submissions(
 def test_backup_json_export_restore_and_checksum_tamper(client: TestClient) -> None:
     loader = ContentLoader(CONTENT_DIR)
     loader.reload(strict_concepts=True)
-    ex1 = loader.get_exercise("m01-ex01")
+    ex1 = loader.get_exercise("m00-ex01")
     assert ex1 is not None
 
     # Cria estado significativo antes do export
@@ -327,7 +351,7 @@ def test_backup_json_export_restore_and_checksum_tamper(client: TestClient) -> N
         json={"name": "Pesquisador Original", "research_track": "6G Slicing"},
     )
     sub = client.post(
-        "/api/exercises/m01-ex01/submit", json={"code": ex1.reference_solution}
+        "/api/exercises/m00-ex01/submit", json={"code": ex1.reference_solution}
     )
     assert sub.status_code == 200 and sub.json()["passed"] is True
     expected_xp = client.get("/api/profile").json()["total_xp"]

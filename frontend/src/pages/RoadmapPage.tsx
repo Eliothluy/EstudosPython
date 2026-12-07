@@ -119,12 +119,16 @@ export function RoadmapPage() {
     <>
       <header className="page-header">
         <div>
-          <p className="page-eyebrow">Trilha Oficial · 4 Tiers &amp; 8 Módulos Científicos</p>
+          <p className="page-eyebrow">
+            Trilha Oficial · {tierGroups.length || 5} Tiers &amp; {orderedModules.length || 9}{' '}
+            Módulos
+          </p>
           <h1>Roadmap Curricular</h1>
           <p className="page-subtitle">
-            Progressão estritamente baseada em mérito comprovado: aprove pelo menos 7/10
-            exercícios para desbloquear o módulo seguinte e 8/10 + projeto prático para conquistar a
-            maestria completa. Leituras teóricas não concedem XP nem desbloqueiam módulos.
+            Progressão estritamente baseada em mérito comprovado: conclua a cota mínima de
+            exercícios de cada módulo (ex.: 28/40 no Módulo 00 e 7/10 nos demais) para desbloquear
+            o seguinte e finalize os requisitos com o projeto prático para a maestria. Leituras
+            teóricas não concedem XP nem desbloqueiam módulos.
           </p>
         </div>
 
@@ -376,8 +380,11 @@ export function RoadmapPage() {
                           <div className="dialog-actions" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                             {!mod.is_unlocked ? (
                               <span className="text-muted" style={{ fontSize: '0.8rem' }}>
-                                Requer {requiredPrevExercises} exercícios aprovados no Módulo 0
-                                {Math.max(1, mod.order - 1)}
+                                Requer {requiredPrevExercises}/{prevModule?.exercises_total ?? 10}{' '}
+                                exercícios aprovados no{' '}
+                                {prevModule
+                                  ? `Módulo 0${prevModule.order}`
+                                  : `Módulo 0${Math.max(0, mod.order - 1)}`}
                               </span>
                             ) : (
                               <span className="text-muted mono" style={{ fontSize: '0.78rem' }}>
@@ -407,8 +414,8 @@ export function RoadmapPage() {
         <section className="card">
           <h2 className="card-title">Dados do roadmap aguardando API REST</h2>
           <p className="text-secondary prose-measure">
-            Esta página consome <code>GET /api/roadmap</code> e exibe os 8 módulos organizados nos 4
-            tiers acadêmicos assim que o backend estiver ativo.
+            Esta página consome <code>GET /api/roadmap</code> e exibe todos os módulos organizados
+            nos tiers acadêmicos assim que o backend estiver ativo.
           </p>
         </section>
       ) : null}

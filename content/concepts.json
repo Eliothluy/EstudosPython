@@ -471,6 +471,86 @@
       "description": "Integração de agentes RL em xApps com validação de restrições seguras (fallback heurístico) sobre telemetria E2SM-KPM.",
       "katex_formula": "a_t^{\\text{exec}} = \\Pi_{\\mathcal{A}_{\\text{seguro}}}\\big(\\pi_\\theta(s_t^{\\text{KPM}})\\big)",
       "module_ids": ["mod-07-reinforcement-learning", "mod-08-oran-5g-6g-ns3"]
+    },
+    {
+      "id": "py0_print_syntax",
+      "name": "Saída com print(), Comentários e Sintaxe Básica",
+      "domain": "python_beginners",
+      "description": "Exibição de textos e números na tela com print(), uso de comentários com # para anotar o código e leitura linha a linha pelo Python.",
+      "katex_formula": null,
+      "module_ids": ["mod-00-python-beginners"]
+    },
+    {
+      "id": "py0_variables_assignment",
+      "name": "Variáveis e Atribuição de Valores",
+      "domain": "python_beginners",
+      "description": "Armazenamento e atualização de valores na memória usando nomes claros de variáveis e o operador de atribuição =.",
+      "katex_formula": "\\text{variável} \\leftarrow \\text{valor}",
+      "module_ids": ["mod-00-python-beginners"]
+    },
+    {
+      "id": "py0_primitive_types",
+      "name": "Tipos de Dados Primitivos (int, float, str, bool)",
+      "domain": "python_beginners",
+      "description": "Diferença entre números inteiros (int), números decimais com ponto (float), textos entre aspas (str) e valores lógicos (bool).",
+      "katex_formula": null,
+      "module_ids": ["mod-00-python-beginners"]
+    },
+    {
+      "id": "py0_input_conversion",
+      "name": "Entrada com input() e Conversão com int() e float()",
+      "domain": "python_beginners",
+      "description": "Leitura de dados digitados via input() e transformação de texto (str) em número inteiro (int) ou decimal (float) para realizar cálculos.",
+      "katex_formula": null,
+      "module_ids": ["mod-00-python-beginners"]
+    },
+    {
+      "id": "py0_basic_arithmetic",
+      "name": "Operações Aritméticas (+, -, *, /)",
+      "domain": "python_beginners",
+      "description": "Uso dos quatro operadores aritméticos fundamentais em Python para soma, subtração, multiplicação e divisão decimal.",
+      "katex_formula": "a + b,\\quad a - b,\\quad a \\times b,\\quad \\frac{a}{b}",
+      "module_ids": ["mod-00-python-beginners"]
+    },
+    {
+      "id": "py0_floor_mod",
+      "name": "Divisão Inteira (//) e Resto da Divisão (%)",
+      "domain": "python_beginners",
+      "description": "Separação de quociente inteiro com // e resto com %, úteis para conversões de tempo, troco e verificação de paridade.",
+      "katex_formula": "a = (a // b) \\cdot b + (a \\bmod b)",
+      "module_ids": ["mod-00-python-beginners"]
+    },
+    {
+      "id": "py0_power_precedence",
+      "name": "Potenciação (**), Parênteses e Precedência",
+      "domain": "python_beginners",
+      "description": "Cálculo de potências e raízes com ** e controle da ordem correta de execução em expressões usando parênteses ().",
+      "katex_formula": "a^b \\iff \\texttt{a ** b}",
+      "module_ids": ["mod-00-python-beginners"]
+    },
+    {
+      "id": "py0_comparison_logic",
+      "name": "Operadores de Comparação e Lógicos (and, or, not)",
+      "domain": "python_beginners",
+      "description": "Construção de perguntas que resultam em True ou False com ==, !=, <, <=, >, >= e combinações lógicas com and, or e not.",
+      "katex_formula": "P \\land Q,\\quad P \\lor Q,\\quad \\neg P",
+      "module_ids": ["mod-00-python-beginners"]
+    },
+    {
+      "id": "py0_conditionals",
+      "name": "Estruturas Condicionais (if, elif, else)",
+      "domain": "python_beginners",
+      "description": "Tomada de decisões com blocos indentados em 4 espaços para executar caminhos diferentes conforme condições verdadeiras ou falsas.",
+      "katex_formula": null,
+      "module_ids": ["mod-00-python-beginners"]
+    },
+    {
+      "id": "py0_integrated_programs",
+      "name": "Programas Introdutórios Combinados",
+      "domain": "python_beginners",
+      "description": "Integração de leitura de dados, conversão de tipos, fórmulas aritméticas, decisões condicionais e saída formatada em pequenos programas completos.",
+      "katex_formula": null,
+      "module_ids": ["mod-00-python-beginners"]
     }
   ]
 }

@@ -43,9 +43,10 @@ def test_achievements_json_schema_and_unique_ids() -> None:
     raw = _load_json(CONTENT_DIR / "achievements.json")
     parsed = AchievementsFile.model_validate(raw)
 
-    assert len(parsed.achievements) == 16
+    assert len(parsed.achievements) == 18
     ids = [ach.id for ach in parsed.achievements]
-    assert len(set(ids)) == 16
+    assert len(set(ids)) == 18
+    assert {"mod0-first-steps", "mod0-complete", "academy-fellow"}.issubset(set(ids))
     for ach in parsed.achievements:
         assert ach.xp_bonus >= 0
         assert ach.criteria
@@ -69,11 +70,11 @@ def test_modules_curriculum_structure_and_totals() -> None:
     loader.reload(strict_concepts=True)
 
     bundles = loader.list_modules()
-    assert len(bundles) == 8
-    assert [b.order for b in bundles] == list(range(1, 9))
+    assert len(bundles) == 9
+    assert [b.order for b in bundles] == list(range(0, 9))
 
     counts = loader.get_content_counts()
-    assert counts == {"modules": 8, "exercises": 80, "projects": 8}
+    assert counts == {"modules": 9, "exercises": 120, "projects": 9}
 
     total_base_xp = 0
     all_item_ids: set[str] = set()
@@ -85,21 +86,43 @@ def test_modules_curriculum_structure_and_totals() -> None:
             assert lesson.content_markdown.strip()
             assert len(lesson.concepts) >= 1
 
-        assert mod.completion_criteria.unlock_next_min_exercises == 7
-        assert mod.completion_criteria.mastery_min_exercises == 8
-        assert mod.completion_criteria.require_project_for_mastery is True
+        if bundle.order == 0:
+            assert mod.id == "mod-00-python-beginners"
+            assert len(mod.lessons) == 10
+            assert mod.completion_criteria.unlock_next_min_exercises == 28
+            assert mod.completion_criteria.mastery_min_exercises == 32
+            assert mod.completion_criteria.require_project_for_mastery is True
 
-        assert len(bundle.exercises) == 10
-        assert [ex.order for ex in bundle.exercises] == list(range(1, 11))
+            assert len(bundle.exercises) == 40
+            assert [ex.order for ex in bundle.exercises] == list(range(1, 41))
+            assert {ex.unit_order for ex in bundle.exercises} == set(range(1, 11))
 
-        diff_counts = Counter(ex.difficulty for ex in bundle.exercises)
-        assert dict(diff_counts) == {
-            "very_easy": 2,
-            "easy": 2,
-            "intermediate": 2,
-            "hard": 2,
-            "advanced": 2,
-        }
+            diff_counts = Counter(ex.difficulty for ex in bundle.exercises)
+            assert dict(diff_counts) == {
+                "very_easy": 12,
+                "easy": 12,
+                "intermediate": 10,
+                "challenge": 6,
+            }
+            for ex in bundle.exercises:
+                assert ex.execution_mode == "script"
+                assert ex.learning_objective and ex.learning_objective.strip()
+        else:
+            assert mod.completion_criteria.unlock_next_min_exercises == 7
+            assert mod.completion_criteria.mastery_min_exercises == 8
+            assert mod.completion_criteria.require_project_for_mastery is True
+
+            assert len(bundle.exercises) == 10
+            assert [ex.order for ex in bundle.exercises] == list(range(1, 11))
+
+            diff_counts = Counter(ex.difficulty for ex in bundle.exercises)
+            assert dict(diff_counts) == {
+                "very_easy": 2,
+                "easy": 2,
+                "intermediate": 2,
+                "hard": 2,
+                "advanced": 2,
+            }
 
         for ex in bundle.exercises:
             assert ex.id not in all_item_ids
@@ -122,7 +145,8 @@ def test_modules_curriculum_structure_and_totals() -> None:
         all_item_ids.add(proj.id)
         assert proj.id == f"m0{bundle.order}-proj"
         assert proj.difficulty == "project"
-        assert proj.order == 11
+        expected_proj_order = 41 if bundle.order == 0 else 11
+        assert proj.order == expected_proj_order
         assert 150 <= proj.xp <= 300
         assert proj.xp == EXPECTED_PROJECT_XP[bundle.order]
         assert len(proj.public_tests) >= 3
@@ -139,5 +163,5 @@ def test_modules_curriculum_structure_and_totals() -> None:
 
         total_base_xp += bundle.total_xp
 
-    assert len(all_item_ids) == 88
-    assert total_base_xp == 4815
+    assert len(all_item_ids) == 129
+    assert total_base_xp == 5975

@@ -12,7 +12,9 @@
     "Projetar pipelines de telemetria com funções puras, closures corretas, decoradores tipados (ParamSpec/wraps) e geradores lazy de memória constante.",
     "Implementar ingestão defensiva, context managers para escrita atômica, serialização JSON/CSV estrita e experimentos reproduzíveis com PRNGs isolados e hashes SHA-256."
   ],
-  "prerequisites": [],
+  "prerequisites": [
+    "Módulo 0 — Python para Iniciantes (mod-00-python-beginners)"
+  ],
   "completion_criteria": {
     "unlock_next_min_exercises": 7,
     "mastery_min_exercises": 8,

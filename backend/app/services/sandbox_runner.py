@@ -244,6 +244,7 @@ class SandboxRunner(ABC):
         public_tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
         hidden_tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
         extra_ro_files: Mapping[str, bytes] | None = None,
+        execution_mode: str = "module",
     ) -> SandboxExecutionResult:
         """Execute student code against tests inside an isolated sandbox."""
 
@@ -679,6 +680,7 @@ class DockerSandboxRunner(SandboxRunner):
         public_tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
         hidden_tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
         extra_ro_files: Mapping[str, bytes] | None = None,
+        execution_mode: str = "module",
     ) -> SandboxExecutionResult:
         validated_files = validate_extra_ro_files(extra_ro_files)
         normalized_tests = _normalize_test_cases(
@@ -686,6 +688,7 @@ class DockerSandboxRunner(SandboxRunner):
         )
         timeout_val = max(1, int(timeout_seconds))
         memory_val = max(64, int(memory_limit_mb))
+        mode = execution_mode if execution_mode in ("module", "script") else "module"
 
         nonce = secrets.token_hex(32)
         container_name = f"pra-run-{uuid.uuid4().hex[:12]}"
@@ -694,6 +697,7 @@ class DockerSandboxRunner(SandboxRunner):
                 "nonce": nonce,
                 "tests": [t.to_dict() for t in normalized_tests],
                 "timeout_seconds": timeout_val,
+                "execution_mode": mode,
             }
         ).encode("utf-8")
 
@@ -957,6 +961,7 @@ class BwrapSandboxRunner(SandboxRunner):
         public_tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
         hidden_tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
         extra_ro_files: Mapping[str, bytes] | None = None,
+        execution_mode: str = "module",
     ) -> SandboxExecutionResult:
         validated_files = validate_extra_ro_files(extra_ro_files)
         normalized_tests = _normalize_test_cases(
@@ -964,6 +969,7 @@ class BwrapSandboxRunner(SandboxRunner):
         )
         timeout_val = max(1, int(timeout_seconds))
         memory_val = max(64, int(memory_limit_mb))
+        mode = execution_mode if execution_mode in ("module", "script") else "module"
 
         nonce = secrets.token_hex(32)
         payload_bytes = json.dumps(
@@ -971,6 +977,7 @@ class BwrapSandboxRunner(SandboxRunner):
                 "nonce": nonce,
                 "tests": [t.to_dict() for t in normalized_tests],
                 "timeout_seconds": timeout_val,
+                "execution_mode": mode,
             }
         ).encode("utf-8")
 

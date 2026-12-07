@@ -211,6 +211,13 @@ def _compute_states_from_maps(
     """Calcula estados por módulo a partir de mapas já carregados em memória."""
     ordered_bundles = sorted(bundles, key=lambda b: b.order)
     bundles_by_order: dict[int, ModuleBundle] = {b.order: b for b in ordered_bundles}
+    min_order = ordered_bundles[0].order if ordered_bundles else 0
+    has_legacy_post_m0_progress = any(
+        progress_map.get(item.id, {}).get("status") == "passed"
+        for b in ordered_bundles
+        if b.order >= 1
+        for item in b.all_items
+    )
     states: dict[str, dict[str, Any]] = {}
 
     for bundle in ordered_bundles:
@@ -221,7 +228,10 @@ def _compute_states_from_maps(
         )
         project_passed = progress_map.get(bundle.project.id, {}).get("status") == "passed"
 
-        if bundle.order == 1:
+        if bundle.order == min_order:
+            is_unlocked = True
+        elif bundle.order == 1 and min_order == 0 and has_legacy_post_m0_progress:
+            # Preserva desbloqueio retroativo de estudantes que já possuem avanço em M1..M8.
             is_unlocked = True
         else:
             prev_bundle = bundles_by_order.get(bundle.order - 1)
@@ -415,6 +425,14 @@ def _is_achievement_criteria_met(
         )
         return resilient_count >= min_count
 
+    if ctype in ("module_exercises_passed", "module_exercises"):
+        module_id = str(criteria.get("module_id", ""))
+        st = module_states.get(module_id)
+        if st is None:
+            return False
+        min_exercises = int(criteria.get("min_exercises", 10))
+        return int(st["exercises_passed"]) >= min_exercises
+
     if ctype in ("module_mastery", "module_mastered"):
         module_id = str(criteria.get("module_id", ""))
         st = module_states.get(module_id)
@@ -593,10 +611,20 @@ def _detect_newly_unlocked_modules(
         return []
 
     bundles_by_order = {b.order: b for b in bundles}
+    min_order = bundles[0].order
+    had_legacy_post_m0_before = any(
+        item2.id != item.id and progress_map.get(item2.id, {}).get("status") == "passed"
+        for b in bundles
+        if b.order >= 1
+        for item2 in b.all_items
+    )
     before_unlocked: set[str] = set()
 
     for bundle in bundles:
-        if bundle.order == 1:
+        if bundle.order == min_order:
+            before_unlocked.add(bundle.id)
+            continue
+        if bundle.order == 1 and min_order == 0 and had_legacy_post_m0_before:
             before_unlocked.add(bundle.id)
             continue
         prev_bundle = bundles_by_order.get(bundle.order - 1)
@@ -755,6 +783,46 @@ def _pick_next_recommended(
         if progress_map.get(ex.id, {}).get("status") != "passed"
     ]
 
+    # 1b. Não avança automaticamente quando há dificuldade recorrente (>= 2 falhas)
+    struggling_exercises = [
+        ex
+        for ex in unpassed_exercises
+        if int(progress_map.get(ex.id, {}).get("failed_attempts_count", 0)) >= 2
+    ]
+    if struggling_exercises:
+        focus_ex = struggling_exercises[0]
+        focus_concepts = set(focus_ex.concepts)
+        earlier_reinforcement = [
+            ex
+            for ex in unpassed_exercises
+            if ex.order < focus_ex.order and any(c in focus_concepts for c in ex.concepts)
+        ]
+        chosen_ex = earlier_reinforcement[0] if earlier_reinforcement else focus_ex
+        concept_label = chosen_ex.concepts[0]
+        if weak_rank:
+            match = _best_weak_match(chosen_ex)
+            if match is not None and match[1].name:
+                concept_label = match[1].name
+        failures_cnt = int(
+            progress_map.get(focus_ex.id, {}).get("failed_attempts_count", 0)
+        )
+        return RecommendedItem(
+            exercise_id=chosen_ex.id,
+            module_id=target_bundle.id,
+            module_title=target_bundle.module.title,
+            order=chosen_ex.order,
+            title=chosen_ex.title,
+            difficulty=chosen_ex.difficulty,
+            xp=chosen_ex.xp,
+            status=str(
+                progress_map.get(chosen_ex.id, {}).get("status", "not_started")
+            ),
+            reason=(
+                f"Reforço recomendado antes de avançar: '{focus_ex.title}' registrou "
+                f"{failures_cnt} tentativa(s) falha(s) em {concept_label}."
+            ),
+        )
+
     # 2. Prioriza reforço conceitual dentro do módulo desbloqueado mais avançado
     if unpassed_exercises and weak_rank:
         weak_candidates: list[tuple[int, int, ExerciseDefinition, WeakConceptItem]] = []
@@ -770,9 +838,14 @@ def _pick_next_recommended(
             return RecommendedItem(
                 exercise_id=chosen_ex.id,
                 module_id=target_bundle.id,
+                module_title=target_bundle.module.title,
+                order=chosen_ex.order,
                 title=chosen_ex.title,
                 difficulty=chosen_ex.difficulty,
                 xp=chosen_ex.xp,
+                status=str(
+                    progress_map.get(chosen_ex.id, {}).get("status", "not_started")
+                ),
                 reason=(
                     f"Reforço conceitual em {concept_label} "
                     f"({round(chosen_wc.accuracy * 100)}% de acerto) "
@@ -815,9 +888,14 @@ def _pick_next_recommended(
             return RecommendedItem(
                 exercise_id=chosen_ex.id,
                 module_id=chosen_bundle.id,
+                module_title=chosen_bundle.module.title,
+                order=chosen_ex.order,
                 title=chosen_ex.title,
                 difficulty=chosen_ex.difficulty,
                 xp=chosen_ex.xp,
+                status=str(
+                    progress_map.get(chosen_ex.id, {}).get("status", "not_started")
+                ),
                 reason=(
                     f"Reforço pedagógico em {concept_label} "
                     f"({chosen_wc.failures} falha(s) registradas) "
@@ -831,20 +909,28 @@ def _pick_next_recommended(
         return RecommendedItem(
             exercise_id=next_ex.id,
             module_id=target_bundle.id,
+            module_title=target_bundle.module.title,
+            order=next_ex.order,
             title=next_ex.title,
             difficulty=next_ex.difficulty,
             xp=next_ex.xp,
+            status=str(
+                progress_map.get(next_ex.id, {}).get("status", "not_started")
+            ),
             reason=f"Próximo exercício recomendado do módulo {target_bundle.module.title}.",
         )
 
-    # 5. Todos os 10 exercícios regulares foram aprovados: recomenda o projeto final
+    # 5. Todos os exercícios regulares foram aprovados: recomenda o projeto final
     project = target_bundle.project
     return RecommendedItem(
         exercise_id=project.id,
         module_id=target_bundle.id,
+        module_title=target_bundle.module.title,
+        order=project.order,
         title=project.title,
         difficulty=project.difficulty,
         xp=project.xp,
+        status=str(progress_map.get(project.id, {}).get("status", "not_started")),
         reason=(
             f"Conclua o projeto prático final para conquistar maestria em "
             f"{target_bundle.module.title}."

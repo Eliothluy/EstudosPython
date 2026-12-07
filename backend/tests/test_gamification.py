@@ -122,12 +122,14 @@ def test_sqlite_wal_mode_and_required_tables(isolated_db) -> None:
 
 def test_xp_by_difficulty_failure_zero_and_anti_duplication(isolated_db) -> None:
     loader = _loader()
+    bundle_m0 = loader.get_module("mod-00-python-beginners")
     bundle_m1 = loader.get_module("mod-01-python-fundamentals")
+    assert bundle_m0 is not None
     assert bundle_m1 is not None
 
-    # Seleciona um exercício de cada dificuldade + o projeto de M1
+    # Seleciona um exercício de cada dificuldade (M1 + M0 para cobrir `challenge`) e o projeto de M1
     by_diff = {}
-    for ex in bundle_m1.exercises:
+    for ex in [*bundle_m1.exercises, *bundle_m0.exercises]:
         by_diff.setdefault(ex.difficulty, ex)
 
     with transaction() as conn:
@@ -176,14 +178,14 @@ def test_xp_by_difficulty_failure_zero_and_anti_duplication(isolated_db) -> None
 
 
 def test_lesson_reads_give_zero_xp_and_do_not_unlock_next_module(client: TestClient) -> None:
-    m1_resp = client.get("/api/modules/mod-01-python-fundamentals")
-    assert m1_resp.status_code == 200
-    lessons = m1_resp.json()["lessons"]
-    assert len(lessons) >= 4
+    m0_resp = client.get("/api/modules/mod-00-python-beginners")
+    assert m0_resp.status_code == 200
+    lessons = m0_resp.json()["lessons"]
+    assert len(lessons) == 10
 
     for lesson in lessons:
         read_resp = client.post(
-            f"/api/modules/mod-01-python-fundamentals/lessons/{lesson['id']}/read"
+            f"/api/modules/mod-00-python-beginners/lessons/{lesson['id']}/read"
         )
         assert read_resp.status_code == 200
         data = read_resp.json()
@@ -194,36 +196,125 @@ def test_lesson_reads_give_zero_xp_and_do_not_unlock_next_module(client: TestCli
     assert profile["total_xp"] == 0
 
     modules = {m["id"]: m for m in client.get("/api/modules").json()}
-    assert modules["mod-01-python-fundamentals"]["lessons_read_count"] == len(lessons)
-    assert modules["mod-02-oop"]["is_unlocked"] is False
+    assert modules["mod-00-python-beginners"]["lessons_read_count"] == len(lessons)
+    assert modules["mod-01-python-fundamentals"]["is_unlocked"] is False
 
 
 def test_locked_module_403_on_all_endpoints(client: TestClient) -> None:
-    assert client.get("/api/exercises/m02-ex01").status_code == 403
+    for ex_id in ("m01-ex01", "m02-ex01"):
+        assert client.get(f"/api/exercises/{ex_id}").status_code == 403
+        assert (
+            client.put(f"/api/exercises/{ex_id}/draft", json={"code": "x = 1"}).status_code
+            == 403
+        )
+        assert (
+            client.post(f"/api/exercises/{ex_id}/run", json={"code": "x = 1"}).status_code
+            == 403
+        )
+        assert (
+            client.post(f"/api/exercises/{ex_id}/submit", json={"code": "x = 1"}).status_code
+            == 403
+        )
+        assert client.post(f"/api/exercises/{ex_id}/hints/unlock").status_code == 403
+        assert client.get(f"/api/exercises/{ex_id}/solution").status_code == 403
     assert (
-        client.put("/api/exercises/m02-ex01/draft", json={"code": "x = 1"}).status_code
+        client.post(
+            "/api/modules/mod-01-python-fundamentals/lessons/mod-01-lesson-01/read"
+        ).status_code
         == 403
     )
-    assert (
-        client.post("/api/exercises/m02-ex01/run", json={"code": "x = 1"}).status_code
-        == 403
-    )
-    assert (
-        client.post("/api/exercises/m02-ex01/submit", json={"code": "x = 1"}).status_code
-        == 403
-    )
-    assert client.post("/api/exercises/m02-ex01/hints/unlock").status_code == 403
-    assert client.get("/api/exercises/m02-ex01/solution").status_code == 403
     assert (
         client.post("/api/modules/mod-02-oop/lessons/mod-02-lesson-01/read").status_code
         == 403
     )
 
 
+def test_module0_unlocks_module1_at_28_exercises_and_mastery_at_32_plus_project(
+    client: TestClient,
+) -> None:
+    loader = _loader()
+
+    # 27 exercícios + projeto m00-proj não desbloqueiam Módulo 1
+    with transaction() as conn:
+        for i in range(1, 28):
+            res = _record_real_pass(conn, loader, f"m00-ex{i:02d}")
+            assert res["newly_unlocked_modules"] == []
+        proj_res = _record_real_pass(conn, loader, "m00-proj")
+        assert proj_res["newly_unlocked_modules"] == []
+
+    assert client.get("/api/exercises/m01-ex01").status_code == 403
+    mods_before = {m["id"]: m for m in client.get("/api/modules").json()}
+    assert mods_before["mod-00-python-beginners"]["is_unlocked"] is True
+    assert mods_before["mod-00-python-beginners"]["is_mastered"] is False
+    assert mods_before["mod-01-python-fundamentals"]["is_unlocked"] is False
+
+    # 28º exercício regular desbloqueia Módulo 1 exatamente
+    with transaction() as conn:
+        res28 = _record_real_pass(conn, loader, "m00-ex28")
+        assert res28["newly_unlocked_modules"] == ["mod-01-python-fundamentals"]
+
+    assert client.get("/api/exercises/m01-ex01").status_code == 200
+    mods_after28 = {m["id"]: m for m in client.get("/api/modules").json()}
+    assert mods_after28["mod-01-python-fundamentals"]["is_unlocked"] is True
+    assert mods_after28["mod-00-python-beginners"]["is_mastered"] is False
+
+    # Exercícios 29..32 atingem maestria do M0 (>=32 + m00-proj) e conquista mod0-complete
+    with transaction() as conn:
+        for i in range(29, 32):
+            _record_real_pass(conn, loader, f"m00-ex{i:02d}")
+        res32 = _record_real_pass(conn, loader, "m00-ex32")
+        ach_ids = {a.id for a in res32["newly_unlocked_achievements"]}
+        assert "mod0-complete" in ach_ids
+
+        unlocked_achs = {row["achievement_id"] for row in list_user_achievements(conn)}
+        assert {"mod0-first-steps", "mod0-complete"}.issubset(unlocked_achs)
+
+    mods_after32 = {m["id"]: m for m in client.get("/api/modules").json()}
+    assert mods_after32["mod-00-python-beginners"]["is_mastered"] is True
+
+
+def test_existing_student_progress_preserved_grandfathering(client: TestClient) -> None:
+    """Estudante pré-existente com progresso em M1..M8 mantém acesso e conquistas preservados."""
+    loader = _loader()
+
+    with transaction() as conn:
+        for i in range(1, 8):
+            _record_real_pass(conn, loader, f"m01-ex{i:02d}")
+
+    mods = {m["id"]: m for m in client.get("/api/modules").json()}
+    assert mods["mod-00-python-beginners"]["is_unlocked"] is True
+    assert mods["mod-01-python-fundamentals"]["is_unlocked"] is True
+    assert mods["mod-02-oop"]["is_unlocked"] is True
+    assert client.get("/api/exercises/m01-ex08").status_code == 200
+    assert client.get("/api/exercises/m02-ex01").status_code == 200
+
+
+def test_next_recommended_holds_advancement_on_recurring_failures(
+    client: TestClient,
+) -> None:
+    """Dificuldades recorrentes (>= 2 falhas) impedem avanço automático na recomendação."""
+    loader = _loader()
+    with transaction() as conn:
+        _record_real_pass(conn, loader, "m00-ex01")
+        _record_real_fail(conn, loader, "m00-ex02")
+        _record_real_fail(conn, loader, "m00-ex02")
+
+    dash = client.get("/api/dashboard").json()
+    rec = dash["next_recommended"]
+    assert rec is not None
+    assert rec["exercise_id"] == "m00-ex02"
+    assert "Reforço" in rec["reason"]
+
+
 def test_module_unlock_requires_7_regular_exercises_not_project(
     client: TestClient,
 ) -> None:
     loader = _loader()
+
+    # Primeiro desbloqueia M1 aprovando 28 exercícios do M0
+    with transaction() as conn:
+        for i in range(1, 29):
+            _record_real_pass(conn, loader, f"m00-ex{i:02d}")
 
     # Aprova 6 exercícios regulares de M1 + o projeto m01-proj: M2 deve continuar trancado
     with transaction() as conn:
@@ -309,7 +400,13 @@ def test_real_achievement_unlocks_and_full_curriculum_progression(isolated_db) -
         assert "first-try-precision" in unlocked_set
         assert "mod1-complete" in unlocked_set
 
-        # 3. Completa módulos 2..8 inteiros para validar project-builder, advanced-conqueror, halfway-scholar e academy-fellow
+        # 3. Completa módulos 0..8 inteiros para validar todas as 18 conquistas e total XP
+        for ex in bundles[0].exercises:
+            r = _record_real_pass(conn, loader, ex.id)
+            unlocked_order.extend(a.id for a in r["newly_unlocked_achievements"])
+        rp0 = _record_real_pass(conn, loader, bundles[0].project.id)
+        unlocked_order.extend(a.id for a in rp0["newly_unlocked_achievements"])
+
         for bundle in bundles[1:]:
             for ex in bundle.exercises:
                 r = _record_real_pass(conn, loader, ex.id)
@@ -319,11 +416,12 @@ def test_real_achievement_unlocks_and_full_curriculum_progression(isolated_db) -
 
         final_unlocked = {row["achievement_id"] for row in list_user_achievements(conn)}
         expected_all = {ach.id for ach in loader.get_achievements()}
+        assert len(expected_all) == 18
         assert final_unlocked == expected_all
 
-        # Verifica soma determinística: 4815 base XP + soma dos bônus das 16 conquistas
+        # Verifica soma determinística: 5975 base XP + soma dos bônus das 18 conquistas
         expected_bonus = sum(ach.xp_bonus for ach in loader.get_achievements())
-        assert get_total_xp(conn) == 4815 + expected_bonus
+        assert get_total_xp(conn) == 5975 + expected_bonus
 
         # Nível máximo 12 alcançado
         lv_res = gamification.compute_level_progress(get_total_xp(conn), loader.get_levels())

@@ -8,6 +8,14 @@ export interface AcademicTierMeta {
 
 export const ACADEMIC_TIERS: AcademicTierMeta[] = [
   {
+    key: 'onboarding',
+    order: 0,
+    badge: 'Tier 0 · Onboarding',
+    label: 'Primeiros Passos em Python',
+    description:
+      'Ponto de partida do absoluto zero: print(), variáveis, tipos int/float/str/bool, input(), aritmética e decisões com if/elif/else.',
+  },
+  {
     key: 'foundation',
     order: 1,
     badge: 'Tier I · Foundation',

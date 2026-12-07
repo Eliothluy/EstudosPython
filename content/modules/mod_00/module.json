@@ -1,0 +1,242 @@
+{
+  "id": "mod-00-python-beginners",
+  "order": 0,
+  "tier": "onboarding",
+  "title": "Python para Iniciantes",
+  "subtitle": "Primeiros passos do absoluto zero: variáveis, tipos básicos, entrada com input(), operações matemáticas e decisões com if/elif/else",
+  "description": "Módulo introdutório projetado para quem está escrevendo seus primeiros programas em Python. Sem pressupor conhecimento prévio de programação ou matemática avançada, constrói passo a passo o raciocínio computacional com saída na tela (print), variáveis, tipos primitivos (int, float, str, bool), leitura de dados (input), operadores aritméticos (+, -, *, /, //, %, **), comparações lógicas e estruturas condicionais (if, elif, else).",
+  "learning_objectives": [
+    "Escrever e executar comandos Python simples usando print(), respeitando aspas, parênteses, comentários com # e ordem de execução linha a linha.",
+    "Criar, atualizar e nomear variáveis com clareza diferenciando os quatro tipos básicos: int, float, str e bool.",
+    "Ler valores digitados pelo usuário com input() e convertê-los corretamente para números inteiros (int) ou decimais (float).",
+    "Resolver cálculos cotidianos usando operações aritméticas (+, -, *, /), divisão inteira (//), resto (%), potenciação (**) e parênteses para controlar precedência.",
+    "Construir expressões de comparação e lógica (and, or, not) e tomar decisões com if, elif e else em pequenos programas completos."
+  ],
+  "prerequisites": [],
+  "completion_criteria": {
+    "unlock_next_min_exercises": 28,
+    "mastery_min_exercises": 32,
+    "require_project_for_mastery": true
+  },
+  "sandbox_profile": {
+    "timeout_seconds": 5,
+    "memory_limit_mb": 256
+  },
+  "lessons": [
+    {
+      "id": "mod-00-lesson-01",
+      "order": 1,
+      "title": "Unidade 1 — Primeiro Contato: print(), Comentários e Sintaxe Básica",
+      "summary": "Como o computador lê um programa Python linha por linha, como mostrar textos e números com print() e como escrever comentários com #.",
+      "concepts": [
+        "py0_print_syntax"
+      ],
+      "content_markdown": "## 1. O que é um Programa Python?\n\nUm programa em Python é uma sequência de instruções escritas em texto que o computador executa **de cima para baixo, uma linha de cada vez**.\n\nPara mostrar qualquer resultado na tela usamos a função **`print()`** (do inglês, *imprimir*). Tudo o que vai dentro dos parênteses `(` e `)` é o que queremos exibir.\n\n### Regras Essenciais de Sintaxe\n\n1. **Textos sempre entre aspas**: quando queremos mostrar palavras ou frases, colocamos entre aspas duplas `\"...\"` ou aspas simples `'...'`.\n2. **Números sem aspas**: números como `2026` ou `7.5` podem ir direto dentro de `print(2026)`.\n3. **Vários itens separados por vírgula**: `print(\"Nota:\", 10)` imprime `Nota: 10`, colocando automaticamente um espaço entre os itens.\n4. **Letras minúsculas importam**: em Python, `print` (tudo minúsculo) funciona, mas `Print` ou `PRINT` gera erro de nome (`NameError`).\n\n---\n\n## 2. Comentários com `#`\n\nTudo o que estiver à direita do símbolo **`#`** em uma linha é um **comentário**: o Python ignora completamente na hora de rodar, servindo para humanos deixarem anotações sobre o que o código faz.\n\n> **Erros mais comuns no início (Erros de Sintaxe)**: esquecer de fechar as aspas, esquecer um parêntese `)` no final da linha, ou misturar uma aspa simples abrindo e uma dupla fechando.",
+      "code_examples": [
+        {
+          "title": "Exibindo mensagens e múltiplos valores com print()",
+          "code": "# Este texto é apenas um comentário e não aparece na tela\nprint(\"Bem-vindo ao Python!\")\nprint(\"Ano:\", 2026)\nprint(\"A\", \"B\", \"C\")\n",
+          "explanation": "Linha 1: começa com `#`, então é ignorada na execução. Linha 2: exibe exatamente a frase `Bem-vindo ao Python!`. Linha 3: exibe o texto seguido de um espaço e do número `2026`. Linha 4: separa vários textos por vírgula, mostrando `A B C`."
+        },
+        {
+          "title": "Ordem de execução de cima para baixo",
+          "code": "print(\"Passo 1: abrir o editor\")\nprint(\"Passo 2: escrever o comando\")\nprint(\"Passo 3: testar o resultado\")\n",
+          "explanation": "Cada comando `print()` cria uma nova linha na saída, exatamente na ordem em que foi escrito da linha 1 até a linha 3."
+        }
+      ]
+    },
+    {
+      "id": "mod-00-lesson-02",
+      "order": 2,
+      "title": "Unidade 2 — Variáveis e Atribuição de Valores",
+      "summary": "Como guardar dados na memória dando nomes claros e como o operador = cria e atualiza variáveis ao longo do programa.",
+      "concepts": [
+        "py0_variables_assignment"
+      ],
+      "content_markdown": "## 1. O que é uma Variável?\n\nImagine uma **etiqueta colada em uma caixa** na memória do computador: você dá um nome à etiqueta e guarda um valor lá dentro usando o sinal de atribuição **`=`**.\n\n$$\\text{nome\\_da\\_variavel} = \\text{valor}$$\n\nEm Python, **`=` não significa igualdade matemática** (como em uma equação), e sim **\"guarde o valor da direita dentro da variável da esquerda\"**.\n\n### Regras para Nomes de Variáveis\n\n- Podem usar letras, números e sublinhado (`_`), como `nota_prova`, `salario_base`, `dias_mes`.\n- **Não podem começar com número** (`1nota` dá erro) nem ter espaços (`nota final` dá erro; use `nota_final`).\n- Diferenciam maiúsculas de minúsculas: `idade` e `Idade` são variáveis diferentes.\n\n---\n\n## 2. Atualizando Valores passo a passo\n\nComo o Python lê de cima para baixo, se você fizer uma nova atribuição para a mesma variável, o valor antigo é substituído pelo novo. Podemos inclusive usar o valor anterior para calcular o novo, como `pontos = pontos + 10`.",
+      "code_examples": [
+        {
+          "title": "Criando variáveis e imprimindo seu conteúdo",
+          "code": "estudante = \"Marina\"\naulas_concluidas = 3\nprint(estudante)\nprint(\"Aulas:\", aulas_concluidas)\n",
+          "explanation": "Linha 1: cria a variável `estudante` guardando o texto `\"Marina\"`. Linha 2: cria `aulas_concluidas` com o valor `3`. Linha 3: exibe o conteúdo da variável `estudante` (sem aspas!). Linha 4: exibe o rótulo `Aulas:` seguido do valor `3`."
+        },
+        {
+          "title": "Reatribuindo e atualizando uma variável",
+          "code": "saldo = 100\nsaldo = saldo + 50\nsaldo = saldo - 20\nprint(\"Saldo atual:\", saldo)\n",
+          "explanation": "Linha 1: começa com `saldo` igual a `100`. Linha 2: lê o valor atual (`100`), soma `50` e guarda `150` de volta em `saldo`. Linha 3: subtrai `20` de `150`, resultando em `130`. Linha 4: imprime `Saldo atual: 130`."
+        }
+      ]
+    },
+    {
+      "id": "mod-00-lesson-03",
+      "order": 3,
+      "title": "Unidade 3 — Tipos de Dados: int, float, str e bool",
+      "summary": "Diferença entre números inteiros (int), números decimais (float), textos (str) e valores lógicos (bool), além da função type() e conversão básica.",
+      "concepts": [
+        "py0_primitive_types"
+      ],
+      "content_markdown": "## 1. Os Quatro Tipos Fundamentais\n\nNem todo dado serve para a mesma coisa: somar dois números é diferente de juntar duas palavras. Em Python, os quatro tipos básicos são:\n\n1. **`int`** (*integer* — inteiro): números sem parte decimal, positivos, negativos ou zero (`0`, `42`, `-7`).\n2. **`float`** (*floating point* — ponto flutuante): números com casas decimais, usando sempre **ponto** em vez de vírgula (`3.14`, `0.5`, `-2.0`).\n3. **`str`** (*string* — texto): qualquer sequência de caracteres entre aspas (`\"Python\"`, `'42'`). Atenção: `\"42\"` entre aspas é texto, não número!\n4. **`bool`** (*boolean* — booleano): representa apenas dois valores lógicos de verdadeiro ou falso — **`True`** ou **`False`** (sempre com a primeira letra maiúscula e sem aspas).\n\n---\n\n## 2. Descobrindo e Convertendo Tipos\n\n- `type(valor)` mostra qual é o tipo daquele dado.\n- `int(\"15\")` converte o texto `\"15\"` para o inteiro `15`; `float(\"7.5\")` converte para `7.5`; `str(100)` transforma o número `100` no texto `\"100\"`.\n- Com `f-strings` (`f\"Valor: {x}\"`), podemos inserir variáveis dentro de textos sem erro ao misturar texto e número.",
+      "code_examples": [
+        {
+          "title": "Identificando os 4 tipos com type()",
+          "code": "quantidade = 12\npeso = 2.5\nproduto = \"Caderno\"\nem_estoque = True\nprint(type(quantidade), type(peso), type(produto), type(em_estoque))\n",
+          "explanation": "Linha 1 cria um `int`; linha 2 cria um `float` (note o ponto); linha 3 cria uma `str` entre aspas; linha 4 cria um `bool` (`True`); linha 5 imprime `<class 'int'> <class 'float'> <class 'str'> <class 'bool'>`."
+        },
+        {
+          "title": "Cuidado com número vs. texto e f-string",
+          "code": "numero_texto = \"8\"\nnumero_real = int(numero_texto)\ndobro = numero_real * 2\nprint(f\"O dobro de {numero_real} é {dobro}\")\n",
+          "explanation": "Linha 1: `\"8\"` é texto (`str`). Linha 2: `int(\"8\")` transforma em inteiro `8`. Linha 3: multiplica o número por 2 (`16`). Linha 4: usa f-string (`f\"...\"`) colocando cada variável dentro de chaves `{}`."
+        }
+      ]
+    },
+    {
+      "id": "mod-00-lesson-04",
+      "order": 4,
+      "title": "Unidade 4 — Entrada de Dados com input() e Conversão com int() e float()",
+      "summary": "Como ler informações digitadas pelo usuário com input() e por que converter imediatamente texto para int ou float antes de calcular.",
+      "concepts": [
+        "py0_input_conversion"
+      ],
+      "content_markdown": "## 1. Lendo Dados com `input()`\n\nPara que o programa não use sempre os mesmos valores fixos, lemos dados externos com **`input()`**. Cada vez que `input()` é chamado, ele lê **uma linha inteira** digitada pelo usuário.\n\n### A Regra de Ouro do `input()`\n\n**O comando `input()` SEMPRE devolve um texto (`str`)**, mesmo quando a pessoa digita `25` ou `9.5`!\n\nSe você ler `a = input()` e `b = input()` digitando `\"2\"` e `\"3\"` e tentar fazer `a + b`, o Python juntará os textos formando `\"23\"` em vez de somar `5`.\n\n---\n\n## 2. Convertendo na Entrada: `int(input())` e `float(input())`\n\n- Quando esperar um número **inteiro** (idade, quantidade de itens, dias): use **`int(input())`**.\n- Quando esperar um número **decimal** (preço, peso, nota, temperatura): use **`float(input())`**.\n- Quando esperar **texto** (nome, cidade, código): use apenas **`input()`**.\n\n> **Atenção à ordem**: se o problema diz que o programa recebe primeiro o nome e depois a idade, a primeira chamada `input()` lê o nome e a segunda lê a idade.",
+      "code_examples": [
+        {
+          "title": "Lendo texto e inteiro na ordem correta",
+          "code": "nome = input()\nidade = int(input())\nprint(f\"{nome} terá {idade + 1} anos no próximo aniversário.\")\n",
+          "explanation": "Linha 1: `input()` guarda a primeira linha como texto (`str`) em `nome`. Linha 2: `int(input())` lê a segunda linha e converte para inteiro em `idade`. Linha 3: soma `idade + 1` e imprime a frase formatada."
+        },
+        {
+          "title": "Lendo valores decimais com float(input())",
+          "code": "preco_unitario = float(input())\nquantidade = int(input())\ntotal = preco_unitario * quantidade\nprint(f\"Total: {total:.2f}\")\n",
+          "explanation": "Linha 1: lê preço com casas decimais usando `float(input())`. Linha 2: lê quantidade inteira usando `int(input())`. Linha 3: multiplica os valores numéricos. Linha 4: `:.2f` exibe exatamente duas casas decimais."
+        }
+      ]
+    },
+    {
+      "id": "mod-00-lesson-05",
+      "order": 5,
+      "title": "Unidade 5 — Operações Aritméticas (+, -, *, /)",
+      "summary": "Soma, subtração, multiplicação e divisão decimal em Python, além de formatação de casas decimais na saída.",
+      "concepts": [
+        "py0_basic_arithmetic"
+      ],
+      "content_markdown": "## 1. Os Quatro Operadores Fundamentais\n\n| Operação | Símbolo em Python | Exemplo | Resultado |\n|---|---|---|---|\n| Adição | `+` | `7 + 3` | `10` |\n| Subtração | `-` | `10 - 4` | `6` |\n| Multiplicação | `*` | `6 * 2.5` | `15.0` |\n| Divisão comum | `/` | `8 / 2` | `4.0` |\n\n### Detalhes Importantes\n\n1. **A divisão `/` SEMPRE retorna `float`**, mesmo quando a divisão é exata (`10 / 2` resulta em `5.0`, não `5`).\n2. **Divisão por zero é proibida**: tentar dividir por `0` gera `ZeroDivisionError`.\n3. **Formatando resultados decimais**: para imprimir dinheiro ou médias com 2 casas decimais, use `f\"{valor:.2f}\"` (ou `round(valor, 2)` quando quiser arredondar o valor em si).",
+      "code_examples": [
+        {
+          "title": "Cálculo de média aritmética e conversão de moeda",
+          "code": "nota1 = float(input())\nnota2 = float(input())\nmedia = (nota1 + nota2) / 2\nprint(f\"Média: {media:.2f}\")\n",
+          "explanation": "Linha 1 e 2: leem as duas notas como `float`. Linha 3: soma as notas entre parênteses e divide por `2`. Linha 4: mostra a média com duas casas decimais usando `:.2f`."
+        },
+        {
+          "title": "Cálculo de lucro e variação percentual",
+          "code": "custo = 80.0\nvenda = 100.0\nlucro = venda - custo\nmargem = (lucro / custo) * 100\nprint(lucro, margem)\n",
+          "explanation": "Linha 1 e 2: guardam custo e preço de venda. Linha 3: subtrai custo da venda (`20.0`). Linha 4: calcula a porcentagem sobre o custo (`25.0`). Linha 5: exibe `20.0 25.0`."
+        }
+      ]
+    },
+    {
+      "id": "mod-00-lesson-06",
+      "order": 6,
+      "title": "Unidade 6 — Divisão Inteira (//) e Resto da Divisão (%)",
+      "summary": "Quando e como usar // (quociente inteiro) e % (módulo/resto) para repartir quantidades, converter minutos em horas e testar divisibilidade.",
+      "concepts": [
+        "py0_floor_mod"
+      ],
+      "content_markdown": "## 1. Diferença entre `/`, `//` e `%`\n\nQuando dividimos `17` balas igualmente entre `5` amigos, cada amigo ganha **3 balas inteiras** e **sobram 2 balas**. Em Python, essas duas informações vêm de operadores próprios:\n\n- **`/` (divisão comum)**: `17 / 5` dá `3.4` (número decimal).\n- **`//` (divisão inteira)**: `17 // 5` dá `3` (quantas vezes inteiras o 5 cabe dentro do 17, descartando o resto).\n- **`%` (resto da divisão ou módulo)**: `17 % 5` dá `2` (o que sobra depois da divisão inteira).\n\nPara quaisquer inteiros positivos $a$ e $b$:\n\n$$a = (a // b) \\cdot b + (a \\bmod b)$$\n\n---\n\n## 2. Aplicações Clássicas\n\n- **Converter segundos ou minutos**: `horas = total_minutos // 60` e `minutos_restantes = total_minutos % 60`.\n- **Separar dígitos**: em um número de dois dígitos como `47`, a dezena é `47 // 10` (`4`) e a unidade é `47 % 10` (`7`).\n- **Par ou ímpar**: se `n % 2 == 0`, o número é par; se `n % 2 == 1`, é ímpar.",
+      "code_examples": [
+        {
+          "title": "Conversor de minutos em horas e minutos restantes",
+          "code": "total_minutos = 145\nhoras = total_minutos // 60\nrestantes = total_minutos % 60\nprint(f\"{horas}h {restantes}min\")\n",
+          "explanation": "Linha 1: total de minutos. Linha 2: `145 // 60` vale `2` horas completas. Linha 3: `145 % 60` vale `25` minutos que sobraram. Linha 4: imprime `2h 25min`."
+        },
+        {
+          "title": "Distribuição em caixas completas e sobra",
+          "code": "itens = 53\ncapacidade_caixa = 12\ncaixas_cheias = itens // capacidade_caixa\nsobra = itens % capacidade_caixa\nprint(\"Caixas:\", caixas_cheias, \"Sobra:\", sobra)\n",
+          "explanation": "Linha 1 e 2: definem `53` itens e caixas de tamanho `12`. Linha 3: `53 // 12` resulta em `4` caixas completas. Linha 4: `53 % 12` resulta em `5` itens fora das caixas. Linha 5: mostra `Caixas: 4 Sobra: 5`."
+        }
+      ]
+    },
+    {
+      "id": "mod-00-lesson-07",
+      "order": 7,
+      "title": "Unidade 7 — Potenciação (**), Precedência e Expressões Matemáticas",
+      "summary": "Cálculo de potências e raízes com ** e a ordem exata em que Python resolve parênteses, potências, multiplicações/divisões e somas/subtrações.",
+      "concepts": [
+        "py0_power_precedence"
+      ],
+      "content_markdown": "## 1. Potenciação (`**`)\n\nEm Python, para elevar um número a uma potência usamos **dois asteriscos `**`** (e não o acento circunflexo `^`, que tem outro significado):\n\n- `2 ** 3` calcula $2^3 = 8$.\n- `5 ** 2` calcula $5^2 = 25$.\n- **Raiz quadrada sem importar nada**: elevar a `0.5` ($x^{1/2}$) calcula $\\sqrt{x}$, por exemplo `25 ** 0.5` é `5.0`.\n\n---\n\n## 2. Precedência de Operadores (Ordem de Execução)\n\nIgual à matemática escolar, Python segue uma ordem rígida do que calcula primeiro (regra **PEMDAS**):\n\n1. **`(...)`** — Parênteses (de dentro para fora).\n2. **`**`** — Potenciação (da direita para a esquerda, ex.: `2 ** 3 ** 2` equivale a `2 ** 9`).\n3. **`*`, `/`, `//`, `%`** — Multiplicação e divisões (mesma prioridade, da esquerda para a direita).\n4. **`+`, `-`** — Soma e subtração (mesma prioridade, da esquerda para a direita).\n\n> **Regra de ouro**: na dúvida, **use parênteses** para deixar sua intenção cristalina! Por exemplo, em $\\frac{a + b}{c + d}$, sem parênteses `a + b / c + d` faria só `b / c` primeiro — o correto é `(a + b) / (c + d)`.",
+      "code_examples": [
+        {
+          "title": "Diferença prática causada por parênteses na precedência",
+          "code": "n1 = 6.0\nn2 = 10.0\nerrado = n1 + n2 / 2\ncorreto = (n1 + n2) / 2\nprint(\"Sem parênteses:\", errado, \"| Com parênteses:\", correto)\n",
+          "explanation": "Linha 3: `/` tem precedência sobre `+`, então faz `10.0 / 2 = 5.0` e soma `6.0`, dando `11.0`. Linha 4: os parênteses forçam a soma `6.0 + 10.0 = 16.0` antes de dividir por `2`, dando `8.0` corretamente."
+        },
+        {
+          "title": "Área do círculo e hipotenusa usando **",
+          "code": "pi = 3.14159\nraio = 4.0\narea = pi * (raio ** 2)\ncateto_a = 3.0\ncateto_b = 4.0\nhipotenusa = (cateto_a ** 2 + cateto_b ** 2) ** 0.5\nprint(f\"Área={area:.2f} | Hipotenusa={hipotenusa:.1f}\")\n",
+          "explanation": "Linha 3 calcula $\\pi r^2$ com `raio ** 2`. Linha 6 usa o Teorema de Pitágoras $(a^2 + b^2)^{0.5}$ calculando a raiz quadrada sem nenhuma biblioteca extra."
+        }
+      ]
+    },
+    {
+      "id": "mod-00-lesson-08",
+      "order": 8,
+      "title": "Unidade 8 — Operadores de Comparação e Operadores Lógicos",
+      "summary": "Como comparar valores usando ==, !=, <, <=, >, >= e combinar condições com and, or e not para obter True ou False.",
+      "concepts": [
+        "py0_comparison_logic"
+      ],
+      "content_markdown": "## 1. Operadores de Comparação (Relacionais)\n\nComparações são perguntas que o programa faz e que sempre respondem com um valor lógico (**`True`** ou **`False`**):\n\n| Operador | Significado | Exemplo | Resultado |\n|---|---|---|---|\n| `==` | Igual a (dois iguais!) | `5 == 5` | `True` |\n| `!=` | Diferente de | `5 != 3` | `True` |\n| `>` | Maior que | `4 > 7` | `False` |\n| `<` | Menor que | `4 < 7` | `True` |\n| `>=` | Maior ou igual a | `7 >= 7` | `True` |\n| `<=` | Menor ou igual a | `6 <= 5` | `False` |\n\n> **Cuidado clássico**: `=` **atribui** valor a uma variável (`x = 5`), enquanto `==` **compara** dois valores (`x == 5`).\n\n---\n\n## 2. Operadores Lógicos (`and`, `or`, `not`)\n\nPermitem combinar duas ou mais perguntas em uma só:\n\n- **`and`** (*E*): só é `True` quando **TODAS** as condições são verdadeiras.\n- **`or`** (*OU*): é `True` quando **PELO MENOS UMA** condição é verdadeira.\n- **`not`** (*NÃO*): inverte o resultado (`not True` vira `False`, e `not False` vira `True`).\n\n### Armadilha Importante ao Escrever `or` / `and`\n\nNunca escreva `x == 1 or 2` achando que testa se `x` vale 1 ou 2! Em Python, isso significa `(x == 1) or (2)`, que é sempre verdadeiro. Escreva completo dos dois lados: `x == 1 or x == 2`.",
+      "code_examples": [
+        {
+          "title": "Verificando elegibilidade com comparação e operadores lógicos",
+          "code": "idade = 20\ntem_documento = True\npode_entrar = (idade >= 18) and tem_documento\nmeia_entrada = (idade < 18) or (idade >= 60)\nprint(\"Pode entrar:\", pode_entrar, \"| Meia-entrada:\", meia_entrada)\n",
+          "explanation": "Linha 3: exige as duas condições verdadeiras ao mesmo tempo com `and`. Linha 4: basta uma das faixas de idade ser verdadeira com `or`. Linha 5: exibe `Pode entrar: True | Meia-entrada: False`."
+        },
+        {
+          "title": "Verificando intervalo e usando not",
+          "code": "nota = 8.5\nestah_no_intervalo = (nota >= 0.0) and (nota <= 10.0)\ninvalida = not estah_no_intervalo\nprint(estah_no_intervalo, invalida)\n",
+          "explanation": "Linha 2: testa os dois limites do intervalo `[0.0, 10.0]`. Linha 3: `not` nega o booleano obtido. Linha 4: imprime `True False`."
+        }
+      ]
+    },
+    {
+      "id": "mod-00-lesson-09",
+      "order": 9,
+      "title": "Unidade 9 — Estruturas Condicionais: if, elif e else",
+      "summary": "Como fazer o programa escolher caminhos diferentes usando if, elif e else, dois pontos (:) e indentação com 4 espaços.",
+      "concepts": [
+        "py0_conditionals"
+      ],
+      "content_markdown": "## 1. Tomando Decisões no Código\n\nAté aqui, todas as linhas do programa sempre executavam. Com **`if`** (*se*), **`elif`** (*senão se*) e **`else`** (*senão*), decidimos qual bloco de código deve rodar:\n\n```python\nif condicao_1:\n    # roda só se condicao_1 for True\nelif condicao_2:\n    # roda se condicao_1 foi False e condicao_2 for True\nelse:\n    # roda se TODAS acima foram False\n```\n\n---\n\n## 2. Dois Detalhes Obrigatórios de Sintaxe\n\n1. **Dois pontos (`:`) no fim da linha**: todo cabeçalho de `if`, `elif` e `else` precisa terminar com `:`. Esquecer gera `SyntaxError`.\n2. **Indentação (4 espaços)**: o código que pertence ao bloco deve estar recuado exatamente **4 espaços** para a direita. Em um encadeamento `if / elif / else`, no máximo **um único bloco** é executado (o primeiro cuja condição for `True`), de cima para baixo.\n\n> **Armadilha de ordem no `if/elif`**: ao classificar faixas (ex.: nota `>= 9` é \"A\", `>= 7` é \"B\"), teste sempre da maior faixa para a menor (ou use intervalos fechados), caso contrário `nota = 9.5` cairia logo em `>= 7`!",
+      "code_examples": [
+        {
+          "title": "Classificador de conceito escolar com if / elif / else",
+          "code": "nota = float(input())\nif nota < 0 or nota > 10:\n    print(\"Nota inválida\")\nelif nota >= 7.0:\n    print(\"Aprovado\")\nelif nota >= 5.0:\n    print(\"Recuperação\")\nelse:\n    print(\"Reprovado\")\n",
+          "explanation": "Linha 2-3: valida primeiro se a entrada está fora de `[0, 10]`. Linha 4-5: se não for menor que 0 nem maior que 10, testa se `>= 7.0`. Linha 6-7: só chega aqui se for `< 7.0`, testando `>= 5.0`. Linha 8-9: qualquer caso restante (`< 5.0`). Note os `:` e os 4 espaços de recuo."
+        },
+        {
+          "title": "Condição simples com if e else",
+          "code": "numero = int(input())\nif numero % 2 == 0:\n    print(\"Par\")\nelse:\n    print(\"Ímpar\")\n",
+          "explanation": "Linha 2: combina `%` (resto da divisão por 2) com `==` para verificar paridade. Linha 3: executa se o resto for 0. Linha 4-5: executa caso contrário."
+        }
+      ]
+    },
+    {
+      "id": "mod-00-lesson-10",
+      "order": 10,
+      "title": "Unidade 10 — Revisão: Construindo Pequenos Programas Completos",
+      "summary": "Como juntar entrada com input(), validação condicional com if/elif/else, fórmulas matemáticas e saída clara em programas completos passo a passo.",
+      "concepts": [
+        "py0_integrated_programs"
+      ],
+      "content_markdown": "## 1. Receita Padrão de Todo Programa Introdutório (Entrada → Processamento → Saída)\n\nQuase todo programa pequeno segue quatro passos bem definidos:\n\n1. **Entrada (`input` + conversão)**: leia os valores na ordem combinada usando `input()`, `int(input())` ou `float(input())`.\n2. **Validação inicial (`if`)**: antes de dividir ou calcular descontos/tarifas, cheque se os valores fazem sentido (por exemplo, preço negativo, quantidade zero ou divisão por zero).\n3. **Processamento (fórmulas e regras)**: calcule com `+`, `-`, `*`, `/`, `//`, `%`, `**` e aplique decisões com `if/elif/else`.\n4. **Saída clara (`print`)**: mostre o resultado exatamente no formato pedido, usando `f\"...\"` com `:.2f` quando houver casas decimais.\n\n---\n\n## 2. Como Testar Seu Programa Sem Chutar\n\nAntes de submeter, escolha três testes mentais rápidos:\n- **Um caso normal** (ex.: compra de R$ 100,00 sem frete extra).\n- **Um caso de fronteira** (ex.: exatamente na linha de corte `== 100.0`).\n- **Um caso inválido** (ex.: valor `<= 0`).",
+      "code_examples": [
+        {
+          "title": "Calculadora de desconto e frete com validação de entrada",
+          "code": "subtotal = float(input())\ne_assinante = input()\n\nif subtotal <= 0:\n    print(\"Subtotal inválido\")\nelse:\n    desconto = 0.0\n    if e_assinante == \"sim\":\n        desconto = subtotal * 0.10\n    valor_com_desc = subtotal - desconto\n    if valor_com_desc >= 150.0:\n        frete = 0.0\n    else:\n        frete = 20.0\n    total = valor_com_desc + frete\n    print(f\"Total: {total:.2f}\")\n",
+          "explanation": "Linhas 1-2: lê subtotal decimal e resposta de texto. Linhas 4-5: impede valores não positivos logo no início. Linhas 6-16: dentro do `else`, calcula eventual desconto de 10%, decide se há frete grátis a partir de 150.0 e imprime o total formatado."
+        }
+      ]
+    }
+  ]
+}

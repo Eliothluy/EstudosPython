@@ -5,7 +5,12 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.db.database import get_db
-from app.db.repositories import get_exercise_progress, unlock_hint, upsert_draft
+from app.db.repositories import (
+    get_exercise_progress,
+    get_exercise_progress_map,
+    unlock_hint,
+    upsert_draft,
+)
 from app.models.api import (
     CodeSubmissionRequest,
     DraftSaveRequest,
@@ -218,7 +223,10 @@ def get_exercise_socratic_tutor(
         exercise_id,
         user_id,
     )
-    progress = get_exercise_progress(conn, exercise_id, user_id=user_id)
+    progress_map = get_exercise_progress_map(conn, user_id=user_id)
+    progress = progress_map.get(exercise_id) or get_exercise_progress(
+        conn, exercise_id, user_id=user_id
+    )
     hints_unlocked = int(progress["hints_unlocked"]) if progress else 0
     guidance = generate_socratic_guidance(
         item,
@@ -229,5 +237,6 @@ def get_exercise_socratic_tutor(
         stderr=payload.stderr,
         hints_unlocked=hints_unlocked,
         progress=progress,
+        progress_map=progress_map,
     )
     return TutorResponse.model_validate(guidance)

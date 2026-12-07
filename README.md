@@ -8,10 +8,11 @@ Toda submissão de código é executada em sandbox isolado não-root (**Docker e
 
 ## Visão Geral e Trilha Acadêmica
 
-A grade curricular é composta por **8 módulos sequenciais**, totalizando **40 lições teóricas** (5 por módulo), **80 exercícios práticos** (10 por módulo), **8 projetos finais** e **4.815 XP base** (além de **16 conquistas** distribuídas ao longo de **12 níveis**).
+A grade curricular é composta por **9 módulos sequenciais** (`Módulo 0 — Python para Iniciantes` + 8 módulos de especialização), totalizando **50 lições teóricas** (10 unidades em M0 + 5 por módulo em M1–M8), **120 exercícios práticos** (40 em M0 + 10 por módulo em M1–M8), **9 projetos finais** e **5.975 XP base** (além de **18 conquistas** com `1.025 XP` bônus distribuídas ao longo de **12 níveis**).
 
 | Módulo | ID Oficial | Título | Foco Técnico | Lições | Exercícios | Projeto (`m0X-proj`) |
 | :---: | :--- | :--- | :--- | :---: | :---: | :---: |
+| **M0** | `mod-00-python-beginners` | Python para Iniciantes | `print()`, comentários, variáveis, tipos (`int`/`float`/`str`/`bool`), `input()`, operadores, comparações, `if`/`elif`/`else` | 10 | 40 (`1.010 XP`) | `m00-proj` (`150 XP`) |
 | **M1** | `mod-01-python-fundamentals` | Programação Python | Tipos, coleções, funções, arquivos, exceções, tipagem estática e modularidade | 5 | 10 (`380 XP`) | `m01-proj` (`150 XP`) |
 | **M2** | `mod-02-oop` | Programação Orientada a Objetos | Classes, encapsulamento, MRO, composição, `ABC`/`Protocol`, dunder methods e dataclasses | 5 | 10 (`380 XP`) | `m02-proj` (`175 XP`) |
 | **M3** | `mod-03-scientific-computing` | Computação Científica | NumPy, SciPy, álgebra linear, broadcasting, integração e otimização numérica | 5 | 10 (`380 XP`) | `m03-proj` (`200 XP`) |
@@ -20,7 +21,7 @@ A grade curricular é composta por **8 módulos sequenciais**, totalizando **40 
 | **M6** | `mod-06-deep-learning` | Deep Learning | PyTorch, autograd, MLP, `Conv1d`, LSTM e mecanismos de Attention | 5 | 10 (`380 XP`) | `m06-proj` (`250 XP`) |
 | **M7** | `mod-07-reinforcement-learning` | Reinforcement Learning | MDP, equações de Bellman, UCB1, Q-Learning, SARSA, DQN e REINFORCE | 5 | 10 (`380 XP`) | `m07-proj` (`275 XP`) |
 | **M8** | `mod-08-oran-5g-6g-ns3` | Aplicações em 5G/6G, Open RAN e NS-3 | Near-RT/Non-RT RIC, xApps/rApps, E2SM-KPM, traces NS-3 5G-LENA e network slicing | 5 | 10 (`380 XP`) | `m08-proj` (`300 XP`) |
-| **Total** | **8 Módulos** | **Trilha Completa** | **88 desafios executáveis + 59 conceitos** | **40** | **80 (`3.040 XP`)** | **8 (`1.775 XP`)** |
+| **Total** | **9 Módulos** | **Trilha Completa** | **129 desafios executáveis + 69 conceitos** | **50** | **120 (`4.050 XP`)** | **9 (`1.925 XP`)** |
 
 ---
 
@@ -164,14 +165,14 @@ Cada execução (`run`, `submit` e `playground/run`) utiliza [backend/app/servic
 ## Regras Pedagógicas, Gamificação e Backup
 
 - **Pontuação por Dificuldade**:
-  - `very_easy`: `10 XP` | `easy`: `20 XP` | `intermediate`: `35 XP` | `hard`: `50 XP` | `advanced`: `75 XP` | `project`: `150–300 XP`.
-  - Cada módulo tem distribuição fixa de 10 exercícios (`2 × very_easy`, `2 × easy`, `2 × intermediate`, `2 × hard`, `2 × advanced`) + 1 projeto (`m0X-proj`).
+  - `very_easy`: `10 XP` | `easy`: `20 XP` | `intermediate`: `35 XP` | `challenge` (M0) / `hard` (M1–M8): `50 XP` | `advanced` (M1–M8): `75 XP` | `project`: `150–300 XP`.
+  - O **Módulo 0 (`mod_00`)** possui 40 exercícios (`12 × very_easy`, `12 × easy`, `10 × intermediate`, `6 × challenge` = `1.010 XP`) + `m00-proj` (`150 XP`) com execução em modo script (`print()`/`input()`). Os **Módulos 1–8 (`mod_01`–`mod_08`)** têm distribuição fixa de 10 exercícios (`2` por dificuldade) + 1 projeto (`m0X-proj`).
 - **0 XP por Navegação/Leitura de Lições**: Marcar uma lição como lida (`POST /api/modules/{module_id}/lessons/{lesson_id}/read`) grava apenas acompanhamento em `lesson_reads`, concede **`0 XP`** e não desbloqueia módulos.
 - **Anti-duplicação Contábil**: A tabela `xp_ledger` possui `UNIQUE (user_id, source_type, source_id)` aceitando somente `source_type IN ('exercise', 'project', 'achievement')`. Reenvios de exercícios já aprovados nunca multiplicam XP.
-- **Níveis e Conquistas**: **12 níveis** progressivos (`Lv.1 = 0 XP` até `Lv.12 = 4.700 XP`) definidos em [content/levels.json](content/levels.json) e **16 conquistas** definidas em [content/achievements.json](content/achievements.json).
+- **Níveis e Conquistas**: **12 níveis** progressivos (`Lv.1 = 0 XP` até `Lv.12 = 4.700 XP`) definidos em [content/levels.json](content/levels.json) e **18 conquistas** (`1.025 XP` bônus) definidas em [content/achievements.json](content/achievements.json).
 - **Desbloqueio e Maestria**:
-  - `mod_01` começa desbloqueado; `mod_02`..`mod_08` são liberados ao atingir **`>= 7/10`** exercícios regulares aprovados no módulo anterior.
-  - Maestria do módulo exige **`>= 8/10`** exercícios aprovados **e** aprovação do projeto prático.
+  - `mod_00` (Python para Iniciantes) começa desbloqueado e libera `mod_01` ao atingir **`>= 28/40`** exercícios aprovados (com regra de *grandfathering* preservando o acesso de estudantes que já tinham progresso aprovado em `mod_01`+); `mod_02`..`mod_08` são liberados ao atingir **`>= 7/10`** exercícios regulares aprovados no módulo anterior.
+  - Maestria do módulo exige **`>= 32/40`** (M0) ou **`>= 8/10`** (M1–M8) exercícios aprovados **e** aprovação do projeto prático.
 - **Dicas e Gabarito Condicional**: Cada desafio oferece até **3 níveis de dicas** (`POST /api/exercises/{id}/hints/unlock`). A solução de referência (`GET /api/exercises/{id}/solution`) só é liberada após aprovação (`status == "passed"`) ou após **`>= 3` tentativas falhas** (`403 Forbidden` antes disso).
 - **Backup, Snapshots e Restauração**:
   - Exportação/restauração SQLite binária consistente (`GET /api/backup/export`, `POST /api/backup/restore`).
@@ -184,9 +185,9 @@ Cada execução (`run`, `submit` e `playground/run`) utiliza [backend/app/servic
 
 | Comando | Escopo |
 | :--- | :--- |
-| `make test` | Executa em série a suíte não-E2E (`34` testes: schema, segurança sandbox, gamificação, integração API, melhorias). |
-| `make test-e2e` | Executa `backend/tests/test_all_solutions_e2e.py -n auto` (`pytest-xdist`), validando em paralelo as **88 soluções de referência** (`89` testes em ~29.5s vs ~194s sequencial). |
-| `./scripts/verify_all.sh` | Gate completo (`make verify-all`): valida `pra-python-sandbox:latest`, executa `pnpm exec tsc --noEmit && pnpm build`, roda os `34` testes não-E2E em série e `test_all_solutions_e2e.py -n auto` (`123` testes totais). |
+| `make test` | Executa em série a suíte não-E2E (`39` testes em `~24.2s`: schema, segurança sandbox, gamificação + grandfathering, integração API, Tutor M0/melhorias). |
+| `make test-e2e` | Executa `backend/tests/test_all_solutions_e2e.py -n auto` (`pytest-xdist`), validando em paralelo as **129 soluções de referência** (`130` testes em `31.90s`). |
+| `./scripts/verify_all.sh` | Gate completo (`make verify-all`): valida `pra-python-sandbox:latest`, executa `pnpm exec tsc --noEmit && pnpm build`, roda os `39` testes não-E2E em série e `test_all_solutions_e2e.py -n auto` (`169` testes totais). |
 
 ---
 
@@ -212,6 +213,6 @@ Todo o currículo é carregado e validado na inicialização por [backend/app/se
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Arquitetura, DDL das 8 tabelas SQLite WAL, schemas JSON, contratos REST e modelo de segurança do sandbox.
 - [DECISIONS.md](DECISIONS.md) — Registros de Decisão Arquitetural (`ADR-001` a `ADR-008`).
 - [TASKS.md](TASKS.md) — Plano de execução por fases e agentes.
-- [CONTENT_STATUS.md](CONTENT_STATUS.md) — Matriz de conteúdo dos 8 módulos.
+- [CONTENT_STATUS.md](CONTENT_STATUS.md) — Matriz de conteúdo dos 9 módulos (`mod_00`–`mod_08`).
 - [PROJECT_STATUS.md](PROJECT_STATUS.md) — Estado consolidado do projeto e ambiente verificado.
 - [TEST_REPORT.md](TEST_REPORT.md) — Evidências de testes e execução E2E.

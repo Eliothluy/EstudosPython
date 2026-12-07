@@ -10,7 +10,7 @@ A plataforma adota uma arquitetura desacoplada em quatro camadas locais de baixa
 
 | Camada | Stack Principal | Responsabilidades |
 | :--- | :--- | :--- |
-| **Frontend (SPA)** | React 19 + TypeScript + Vite + pnpm + CodeMirror 6 + KaTeX | Workspace interativo de estudos, roadmap dos 8 módulos, editor Python com CodeMirror 6, renderização Markdown + KaTeX, Laboratório Científico (`/playground`), gráficos SVG acessíveis (`ResearchCharts.tsx`), gerenciador multi-perfil `<dialog>` (`X-User-Id`), Orientador Socrático e gerenciamento de snapshots/backups. |
+| **Frontend (SPA)** | React 19 + TypeScript + Vite + pnpm + CodeMirror 6 + KaTeX | Workspace interativo de estudos, roadmap dos 9 módulos (`mod_00`–`mod_08`), editor Python com CodeMirror 6, renderização Markdown + KaTeX, Laboratório Científico (`/playground`), gráficos SVG acessíveis (`ResearchCharts.tsx`), gerenciador multi-perfil `<dialog>` (`X-User-Id`), Orientador Socrático (com modo iniciante linha a linha) e gerenciamento de snapshots/backups. |
 | **Backend (API & Engine)** | Python 3.12 + FastAPI + Uvicorn + Pydantic v2 + httpx | Orquestração REST multi-perfil (`routers/deps.py`), validação estrita dos arquivos JSON em `content/`, motor de gamificação idempotente, Orientador Socrático Híbrido (determinístico + Ollama opcional), Laboratório NS-3/5G-LENA (`playground_service.py`), persistência SQLite WAL, backup/restore e execução isolada via `sandbox_runner.py`. |
 | **Persistência Local** | SQLite 3 em modo WAL (`journal_mode=WAL`) | Armazenamento ACID isolado por `user_id` de perfis (`users`), progresso (`exercise_progress`), submissões (`submissions`), razão de XP (`xp_ledger`), conquistas (`user_achievements`), leituras (`lesson_reads`), proficiência conceitual (`concept_mastery`) e auditoria de backups (`backups_log`). |
 | **Sandbox de Execução** | Docker efêmero não-root (`pra-python-sandbox:latest`) + fallback `bwrap` | Execução isolada de código de exercícios e do playground sem acesso à rede, sistema de arquivos somente leitura, traces montados em `/workspace/traces:ro`, sem capabilities Linux, com payload de testes via `stdin`, isolamento supervisor–worker (`PR_SET_DUMPABLE=0`) e autenticação por `nonce` criptográfico. |
@@ -30,7 +30,7 @@ A plataforma adota uma arquitetura desacoplada em quatro camadas locais de baixa
 flowchart TD
     UI["Frontend SPA (React 19 + CodeMirror 6 + KaTeX + ResearchCharts SVG + Dialog Multi-Perfil)"]
     API["Backend FastAPI (Uvicorn + deps.py X-User-Id + serve frontend/dist em producao)"]
-    Content["Content Engine (levels.json, achievements.json, concepts.json, mod_01..mod_08)"]
+    Content["Content Engine (levels.json, achievements.json, concepts.json, mod_00..mod_08)"]
     DB["SQLite WAL Database (data/academy.db - 8 tabelas isoladas por user_id)"]
     BackupDir["Backups & Snapshots (data/backups/*.db + export/restore JSON + SHA-256)"]
     Tutor["Orientador Socratico Hibrido (pedagogy.py + filtro anti-vazamento)"]
@@ -43,7 +43,7 @@ flowchart TD
     Supervisor["Harness Supervisor (runner_harness.py: prctl PR_SET_DUMPABLE=0, retem nonce, os.pipe + selectors)"]
     Worker["Harness Worker (--worker write_fd: sem nonce, le /workspace/solution.py:ro, exec + SIGALRM)"]
     Verify["Validador de Nonce e Parser JSON (detecta spoofing ou timeout)"]
-    Gamify["Gamification Engine (xp_ledger UNIQUE, 12 niveis, 16 conquistas, concept_mastery, unlock >=7/10)"]
+    Gamify["Gamification Engine (xp_ledger UNIQUE, 12 niveis, 18 conquistas, concept_mastery, unlock M0>=28/40 e M1+>=7/10)"]
 
     UI -->|"REST JSON /api/* + Header X-User-Id"| API
     API -->|"Carrega e valida JSON"| Content
@@ -80,7 +80,7 @@ EstudosPython/
 ├── DECISIONS.md                    # Architectural Decision Records (ADR-001 .. ADR-008)
 ├── TASKS.md                        # Plano mestre das Fases 1..7 com os 9 agentes atribuídos
 ├── PROJECT_STATUS.md               # Estado do projeto, ambiente verificado e handoff de fase
-├── CONTENT_STATUS.md               # Matriz dos 8 módulos (80 exercícios + 8 projetos = 88 itens)
+├── CONTENT_STATUS.md               # Matriz dos 9 módulos (120 exercícios + 9 projetos = 129 itens)
 ├── TEST_REPORT.md                  # Relatório estruturado de evidências de QA e E2E
 ├── Makefile                        # Alvos: setup, sandbox-build, dev-*, build-frontend, test, test-e2e (-n auto), verify-all
 ├── .gitignore
@@ -92,9 +92,10 @@ EstudosPython/
 │   └── runner_harness.py           # Isolamento supervisor-worker (PR_SET_DUMPABLE=0, pipe + selectors, nonce)
 ├── content/
 │   ├── levels.json                 # 12 níveis progressivos (Lv.1=0 .. Lv.12=4700 XP)
-│   ├── achievements.json           # 16 conquistas oficiais
-│   ├── concepts.json               # Taxonomia de 59 conceitos científicos e fórmulas KaTeX
+│   ├── achievements.json           # 18 conquistas oficiais (1.025 XP bônus)
+│   ├── concepts.json               # Taxonomia de 69 conceitos (10 py0_* + 59 científicos/KaTeX)
 │   └── modules/
+│       ├── mod_00/                 # mod-00-python-beginners: Módulo 0 Introdutório (10 unidades, 40 ex.)
 │       ├── mod_01/                 # mod-01-python-fundamentals: Programação Python (5 lições)
 │       │   ├── module.json
 │       │   ├── exercises.json
@@ -124,7 +125,7 @@ EstudosPython/
 │   │       ├── playground_service.py # 4 templates NS-3/5G-LENA/PyTorch/OpenRAN e extrator __PRA_CHART_JSON__
 │   │       ├── submission_service.py # Orquestração de dry-run e submit no sandbox + persistência
 │   │       ├── pedagogy.py         # Feedback pedagógico + Orientador Socrático Híbrido (Ollama + fallback offline)
-│   │       ├── gamification.py     # xp_ledger UNIQUE, 12 níveis, 16 conquistas, concept_mastery, unlock >=7/10
+│   │       ├── gamification.py     # xp_ledger UNIQUE, 12 níveis, 18 conquistas, grandfathering, unlock M0>=28/40 e M1+>=7/10
 │   │       └── backup_service.py   # Export/restore DB e JSON, snapshots via sqlite3.Connection.backup() + SHA-256
 │   └── tests/
 │       ├── conftest.py
@@ -153,12 +154,13 @@ EstudosPython/
 
 ---
 
-## 4. Currículo Oficial dos 8 Módulos e Regras de XP/Progressão
+## 4. Currículo Oficial dos 9 Módulos e Regras de XP/Progressão
 
-### 4.1 Grade Curricular Oficial (80 Exercícios + 8 Projetos = 88 Soluções)
+### 4.1 Grade Curricular Oficial (120 Exercícios + 9 Projetos = 129 Soluções)
 
 | Pasta | `module.json` `id` | `order` | Título Oficial | Escopo Técnico | Exercícios | Projeto (`m0X-proj`) |
 | :--- | :--- | :---: | :--- | :--- | :---: | :---: |
+| `mod_00` | `mod-00-python-beginners` | 0 | **Módulo 0 — Python para Iniciantes** | `print()`, comentários, variáveis, `int`/`float`/`str`/`bool`, `input()`, operadores aritméticos, lógica booleana e `if`/`elif`/`else` (10 unidades) | 40 | `m00-proj` (`150 XP`) |
 | `mod_01` | `mod-01-python-fundamentals` | 1 | **Programação Python** | Sintaxe, tipos, coleções, funções, arquivos, exceções, tipagem e modularidade | 10 | `m01-proj` (`150 XP`) |
 | `mod_02` | `mod-02-oop` | 2 | **Programação Orientada a Objetos** | Classes, encapsulamento, herança, composição, protocolos/ABC, dunder methods, dataclasses | 10 | `m02-proj` (`175 XP`) |
 | `mod_03` | `mod-03-scientific-computing` | 3 | **Computação Científica** | NumPy, SciPy, álgebra linear, broadcasting, integração e otimização numérica | 10 | `m03-proj` (`200 XP`) |
@@ -170,22 +172,26 @@ EstudosPython/
 
 ### 4.2 Tabela de XP, Níveis e Conquistas
 
-- **Distribuição obrigatória por módulo** (`10` exercícios + `1` projeto):
-  - `2 × very_easy`: `10 XP` cada (`20 XP`)
-  - `2 × easy`: `20 XP` cada (`40 XP`)
-  - `2 × intermediate`: `35 XP` cada (`70 XP`)
-  - `2 × hard`: `50 XP` cada (`100 XP`)
-  - `2 × advanced`: `75 XP` cada (`150 XP`)
-  - `1 × project`: `150` a `300 XP` conforme módulo (`150, 175, 200, 200, 225, 250, 275, 300`)
-  - Total por exercícios: `380 XP/módulo × 8 = 3040 XP`. Total por projetos: `1775 XP`. Soma base: `4815 XP`.
+- **Distribuição de exercícios e XP**:
+  - **Módulo 0 (`mod_00`, tier `onboarding`, 40 exercícios + 1 projeto)**:
+    - `12 × very_easy`: `10 XP` cada (`120 XP`)
+    - `12 × easy`: `20 XP` cada (`240 XP`)
+    - `10 × intermediate`: `35 XP` cada (`350 XP`)
+    - `6 × challenge`: `50 XP` cada (`300 XP`)
+    - `1 × project` (`m00-proj`): `150 XP` (Total M0: `1.010 + 150 = 1.160 XP`).
+  - **Módulos 1–8 (`mod_01`–`mod_08`, 10 exercícios + 1 projeto por módulo)**:
+    - `2 × very_easy` (`10 XP`), `2 × easy` (`20 XP`), `2 × intermediate` (`35 XP`), `2 × hard` (`50 XP`), `2 × advanced` (`75 XP`) = `380 XP/módulo × 8 = 3.040 XP`.
+    - `8 × project`: `150` a `300 XP` conforme módulo (`150, 175, 200, 200, 225, 250, 275, 300`) = `1.775 XP`.
+  - **Totais globais**: `120` exercícios (`4.050 XP`) + `9` projetos (`1.925 XP`) = `5.975 XP` base (`+ 1.025 XP` bônus em conquistas).
 - **Leitura de lições (`lesson_reads`)**: concede **`0 XP`** e **NÃO** contribui para desbloqueio de módulo.
 - **12 Níveis Progressivos (`content/levels.json`)**:
   - `Lv.1 = 0 XP`, `Lv.2 = 100 XP`, `Lv.3 = 250 XP`, `Lv.4 = 450 XP`, `Lv.5 = 750 XP`, `Lv.6 = 1150 XP`, `Lv.7 = 1650 XP`, `Lv.8 = 2250 XP`, `Lv.9 = 2950 XP`, `Lv.10 = 3650 XP`, `Lv.11 = 4250 XP`, `Lv.12 = 4700 XP`.
-- **16 Conquistas (`content/achievements.json`)**: desbloqueadas por marcos práticos (exercícios concluídos, projetos, módulos dominados, conceitos, streaks de submissão e marcos de 5G/Open RAN).
-- **Regras de Progressão do Módulo**:
-  - `mod_01` inicia desbloqueado.
+- **18 Conquistas (`content/achievements.json`)**: desbloqueadas por marcos práticos (primeiros passos no M0, exercícios concluídos, projetos, módulos dominados, conceitos, streaks de submissão e marcos de 5G/Open RAN).
+- **Regras de Progressão e Preservação (*Grandfathering*)**:
+  - `mod_00` inicia desbloqueado.
+  - `mod_01` desbloqueia ao atingir **`>= 28` de `40`** exercícios regulares aprovados no `mod_00` (`unlock_next_min_exercises: 28`), ou automaticamente pela regra de *grandfathering* se o perfil já possuir qualquer exercício/projeto aprovado em `order >= 1`. Maestria do `mod_00`: **`>= 32/40`** exercícios + `m00-proj` (`mastery_min_exercises: 32`, `require_project_for_mastery: true`).
   - `mod_0k` (`k >= 2`) desbloqueia quando o aluno atinge **`>= 7` de `10`** exercícios regulares aprovados no `mod_0(k-1)` (`unlock_next_min_exercises: 7`).
-  - Maestria completa do módulo exige **`>= 8` de `10`** exercícios aprovados **e** aprovação do projeto prático (`mastery_min_exercises: 8`, `require_project_for_mastery: true`).
+  - Maestria completa de `mod_01`–`mod_08` exige **`>= 8` de `10`** exercícios aprovados **e** aprovação do projeto prático (`mastery_min_exercises: 8`, `require_project_for_mastery: true`).
 
 ---
 
@@ -317,7 +323,7 @@ CREATE INDEX IF NOT EXISTS idx_lesson_reads_user_module
 
 ## 6. Contratos de Schema JSON de Conteúdo
 
-### 6.1 `module.json` (`content/modules/mod_01..mod_08/module.json`)
+### 6.1 `module.json` (`content/modules/mod_00..mod_08/module.json`)
 
 ```json
 {
@@ -361,13 +367,13 @@ CREATE INDEX IF NOT EXISTS idx_lesson_reads_user_module
 ```
 
 **Regras**:
-- `id`: slug canônico (`mod-01-python-fundamentals` .. `mod-08-oran-5g-6g-ns3`), `order`: `1..8`.
-- `completion_criteria`: obrigatoriamente `unlock_next_min_exercises: 7`, `mastery_min_exercises: 8`, `require_project_for_mastery: true`.
-- `lessons`: mínimo **4 lições** por módulo (`len(lessons) >= 4`), cada uma com `id`, `order`, `title`, `summary`, `concepts[]`, `content_markdown`, `code_examples[]`.
+- `id`: slug canônico (`mod-00-python-beginners` .. `mod-08-oran-5g-6g-ns3`), `order`: `0..8`, `tier`: `"onboarding"` (M0) .. `"domain_research"` (M8).
+- `completion_criteria`: em `mod_00`, `unlock_next_min_exercises: 28`, `mastery_min_exercises: 32`, `require_project_for_mastery: true`; em `mod_01`–`mod_08`, `unlock_next_min_exercises: 7`, `mastery_min_exercises: 8`, `require_project_for_mastery: true`.
+- `lessons`: mínimo **4 lições** por módulo (`10` unidades em `mod_00`; `5` em `mod_01`–`mod_08`), cada uma com `id`, `order`, `title`, `summary`, `concepts[]`, `content_markdown`, `code_examples[]`.
 
-### 6.2 `exercises.json` (`content/modules/mod_01..mod_08/exercises.json`)
+### 6.2 `exercises.json` (`content/modules/mod_00..mod_08/exercises.json`)
 
-Pode ser estruturado como lista de 10 objetos (ou objeto com `exercises: [...]` — o `content_loader.py` e `test_content_schema.py` devem seguir o formato padronizado de lista/wrapper documentado; padroniza-se objeto raiz `{ "module_id": "mod-01-...", "exercises": [ ... ] }`):
+Estrutura raiz `{ "module_id": "mod-0X-...", "exercises": [ ... ] }` (`40` exercícios em `mod_00`; `10` por módulo em `mod_01`–`mod_08`):
 
 ```json
 {
@@ -448,18 +454,19 @@ Pode ser estruturado como lista de 10 objetos (ou objeto com `exercises: [...]` 
 ```
 
 **Regras**:
-- Exatamente `10` exercícios por módulo (`id` no formato `m0X-ex01` .. `m0X-ex10`, `order` `1..10`).
-- Distribuição obrigatória: `2` `very_easy` (`10 XP`), `2` `easy` (`20 XP`), `2` `intermediate` (`35 XP`), `2` `hard` (`50 XP`), `2` `advanced` (`75 XP`).
+- **Módulo 0 (`mod_00`)**: `>= 35` exercícios (`40` implementados: `m00-ex01`..`m00-ex40`), distribuição introdutória (`very_easy`, `easy`, `intermediate`, `challenge`), campos opcionais/didáticos (`learning_objective`, `unit`, `unit_order`) e `execution_mode: "script"` para execução sequencial com `print()`/`input()`.
+- **Módulos 1–8 (`mod_01`–`mod_08`)**: exatamente `10` exercícios por módulo (`id` no formato `m0X-ex01` .. `m0X-ex10`, `order` `1..10`) com distribuição fixa (`2 × very_easy`, `2 × easy`, `2 × intermediate`, `2 × hard`, `2 × advanced`) e `execution_mode: "module"`.
 - `public_tests`: mínimo **2** testes; `hidden_tests`: mínimo **3** testes.
 - `hints`: exatamente **3** níveis (`level: 1`, `level: 2`, `level: 3`).
 
-### 6.3 `project.json` (`content/modules/mod_01..mod_08/project.json`)
+### 6.3 `project.json` (`content/modules/mod_00..mod_08/project.json`)
 
 Mesmo conjunto de campos estruturais de um exercício, com:
-- `id`: `m0X-proj` (`m01-proj` .. `m08-proj`)
-- `order`: `11`
+- `id`: `m0X-proj` (`m00-proj` .. `m08-proj`)
+- `order`: `41` (`m00-proj`) ou `11` (`m01-proj` .. `m08-proj`)
 - `difficulty`: `"project"`
-- `xp`: valor exato do módulo (`150`, `175`, `200`, `200`, `225`, `250`, `275`, `300`)
+- `xp`: valor exato do módulo (`150` em M0; `150`, `175`, `200`, `200`, `225`, `250`, `275`, `300` em M1–M8)
+- `execution_mode`: `"script"` em `m00-proj` e `"module"` em `m01-proj`..`m08-proj`
 - `public_tests`: mínimo **3** testes
 - `hidden_tests`: mínimo **4** testes
 - `hints`: **3** níveis (`level: 1 | 2 | 3`)
@@ -468,8 +475,8 @@ Mesmo conjunto de campos estruturais de um exercício, com:
 ### 6.4 `content/levels.json`, `content/achievements.json` e `content/concepts.json`
 
 - **`content/levels.json`**: exatamente **12** níveis (`level: 1..12`, `title`, `min_xp`: `0, 100, 250, 450, 750, 1150, 1650, 2250, 2950, 3650, 4250, 4700`, `badge`).
-- **`content/achievements.json`**: exatamente **16** conquistas (`id`, `title`, `description`, `category`, `icon`, `xp_bonus`, `criteria`).
-- **`content/concepts.json`**: taxonomia mestre de conceitos (`id`, `name`, `domain`, `description`, `katex_formula?`). Todo conceito referenciado em `lessons[].concepts`, `exercises[].concepts` ou `project.concepts` deve existir em `concepts.json`.
+- **`content/achievements.json`**: **18** conquistas (`id`, `title`, `description`, `category`, `icon`, `xp_bonus`, `criteria`, totalizando `1025 XP` bônus).
+- **`content/concepts.json`**: taxonomia mestre com **69** conceitos (`10 py0_*` de fundamentos iniciais em M0 + `59` de Python avançado, computação científica, IA e 5G/Open RAN com `katex_formula?`). Todo conceito referenciado em `lessons[].concepts`, `exercises[].concepts` ou `project.concepts` deve existir em `concepts.json`.
 
 ---
 
@@ -481,7 +488,7 @@ Base URL: `http://127.0.0.1:8000` (ou porta configurada via `PRA_BACKEND_PORT`, 
 
 ### 7.1 Saúde, Multi-Perfil, Dashboard e Roadmap
 
-- **`GET /api/health`** → `200 OK`: `{ status, version, database: { status, journal_mode }, sandbox: { active_engine, docker_available, bwrap_available, image }, content: { modules: 8, exercises: 80, projects: 8 }, ollama: { enabled, available, model } }`.
+- **`GET /api/health`** → `200 OK`: `{ status, version, database: { status, journal_mode }, sandbox: { active_engine, docker_available, bwrap_available, image }, content: { modules: 9, exercises: 120, projects: 9 }, ollama: { enabled, available, model } }`.
 - **`GET /api/profiles`** → `200 OK`: `{ profiles: [ { id, name, research_track, created_at, total_xp, level, level_title } ] }`.
 - **`POST /api/profiles`** → Body: `{ id?, name, research_track? }` (`id` opcional ou slug autogerado) → `201 Created`: `ProfileListItem` (`409` se ID duplicado; `422` se inválido).
 - **`DELETE /api/profiles/{profile_id}`** → `200 OK`: `{ deleted: true, id }` removendo dados associados via `ON DELETE CASCADE` (`400` se tentar remover `'default'`; `404` se inexistente).
@@ -492,22 +499,22 @@ Base URL: `http://127.0.0.1:8000` (ou porta configurada via `PRA_BACKEND_PORT`, 
 
 ### 7.2 Módulos e Lições
 
-- **`GET /api/modules`** → `200 OK`: lista resumida dos 8 módulos ordenados por `order`.
-- **`GET /api/modules/{module_id}`** → `200 OK`: metadados do módulo, `is_unlocked`, `is_mastered`, `lessons` (com estado `read: bool`), lista resumida dos `10` exercícios (`id, order, title, difficulty, xp, status, attempts_count, failed_attempts_count, best_score`) e resumo do `project` (`m0X-proj`).
+- **`GET /api/modules`** → `200 OK`: lista resumida dos 9 módulos ordenados por `order` (`0..8`).
+- **`GET /api/modules/{module_id}`** → `200 OK`: metadados do módulo, `is_unlocked`, `is_mastered`, requisitos de desbloqueio (`unlock_requirement_min`, `unlock_requirement_total`, `unlock_requirement_module_title`, `unlock_requirement_module_order`), `lessons` (com estado `read: bool`), lista resumida dos exercícios (`id, order, title, difficulty, xp, unit, unit_order, status, attempts_count, failed_attempts_count, best_score`) e resumo do `project` (`m0X-proj`).
 - **`POST /api/modules/{module_id}/lessons/{lesson_id}/read`** → `200 OK`: registra leitura idempotente em `lesson_reads` (`INSERT OR IGNORE`), **concede `0 XP`** (`xp_awarded: 0`), retorna `{ module_id, lesson_id, read: true, xp_awarded: 0 }`. (`403` se módulo bloqueado, `404` se inexistente).
 
 ### 7.3 Exercícios, Projetos, Execução, Gabarito e Orientador Socrático
 
 *(Nota: projetos `m0X-proj` utilizam os mesmos endpoints abaixo via `exercise_id = "m0X-proj"`.)*
 
-- **`GET /api/exercises/{exercise_id}`** → `200 OK`: detalhes do exercício/projeto (`id, module_id, order, title, statement, context, difficulty, xp, concepts, requirements, starter_code, examples, public_tests, hidden_tests_count, evaluation_criteria, unlocked_hints, total_hints, status, attempts_count, failed_attempts_count, hints_unlocked, best_score, last_code, solution_available`). Nunca expõe `reference_solution` nem `hidden_tests[].test_code`. (`403` se módulo bloqueado; `404` se inexistente).
+- **`GET /api/exercises/{exercise_id}`** → `200 OK`: detalhes do exercício/projeto (`id, module_id, order, title, statement, context, learning_objective, unit, unit_order, execution_mode, difficulty, xp, concepts, requirements, starter_code, examples, public_tests, hidden_tests_count, evaluation_criteria, unlocked_hints, total_hints, status, attempts_count, failed_attempts_count, hints_unlocked, best_score, last_code, solution_available`). Nunca expõe `reference_solution` nem `hidden_tests[].test_code`. (`403` se módulo bloqueado; `404` se inexistente).
 - **`PUT /api/exercises/{exercise_id}/draft`** → Body: `{ code: string }` → `200 OK`: salva rascunho em `exercise_progress.last_code` sem contar tentativa.
-- **`POST /api/exercises/{exercise_id}/run`** → Body: `{ code: string }` → `200 OK`: executa no sandbox **apenas** contra `public_tests` (dry-run sem alterar `xp_ledger`, `attempts_count` ou `status`), retornando `{ passed, score, public_passed, public_total, stdout, stderr, error_type, execution_time_ms, timed_out, sandbox_engine, test_results }`.
-- **`POST /api/exercises/{exercise_id}/submit`** → Body: `{ code: string }` → `200 OK`: executa no sandbox contra `public_tests` + `hidden_tests`, grava linha em `submissions`, atualiza `exercise_progress` (`attempts_count`, `failed_attempts_count`, `best_score`, `status`, `first_passed_at`) e `concept_mastery`. Se `passed == true`, registra XP idempotentemente em `xp_ledger` (`source_type = 'exercise'` ou `'project'`), avalia as 16 conquistas, recalcula nível (1..12) e desbloqueio do próximo módulo (`>= 7/10`). Retorna `SubmissionResponse` completo (omitindo `test_code` dos testes ocultos).
+- **`POST /api/exercises/{exercise_id}/run`** → Body: `{ code: string }` → `200 OK`: executa no sandbox (`execution_mode`: `"module"` ou `"script"`) **apenas** contra `public_tests` (dry-run sem alterar `xp_ledger`, `attempts_count` ou `status`), retornando `{ passed, score, public_passed, public_total, stdout, stderr, error_type, execution_time_ms, timed_out, sandbox_engine, test_results }`.
+- **`POST /api/exercises/{exercise_id}/submit`** → Body: `{ code: string }` → `200 OK`: executa no sandbox (`execution_mode`: `"module"` ou `"script"`) contra `public_tests` + `hidden_tests`, grava linha em `submissions`, atualiza `exercise_progress` (`attempts_count`, `failed_attempts_count`, `best_score`, `status`, `first_passed_at`) e `concept_mastery`. Se `passed == true`, registra XP idempotentemente em `xp_ledger` (`source_type = 'exercise'` ou `'project'`), avalia as 18 conquistas, recalcula nível (1..12) e desbloqueio dinâmico do próximo módulo (`>= 28/40` para `mod_00->mod_01` e `>= 7/10` nos demais). Retorna `SubmissionResponse` completo (omitindo `test_code` dos testes ocultos).
 - **`POST /api/exercises/{exercise_id}/hints/unlock`** → `200 OK`: incrementa `hints_unlocked` (até nível 3) e retorna as dicas desbloqueadas `{ hints_unlocked, hints: [{ level, text }] }`.
 - **`GET /api/exercises/{exercise_id}/solution`** → `200 OK` ou `403 Forbidden`:
   - Regra estrita: retorna `{ exercise_id, reference_solution, solution_explanation }` **somente se** `exercise_progress.status == "passed"` **OR** `exercise_progress.failed_attempts_count >= 3`. Caso contrário retorna HTTP `403 Forbidden` com detalhe explicando quantas tentativas falhas restam para liberar.
-- **`POST /api/exercises/{exercise_id}/tutor`** → Body: `{ code?, question?, error_type?, stderr? }` → `200 OK`: retorna `{ exercise_id, source: "ollama" | "deterministic", model, socratic_questions: [...], conceptual_explanation, next_step, related_concepts, fallback_reason }` (`403` se módulo bloqueado). Nunca inclui `reference_solution`, `solution_explanation` nem `hidden_tests` no prompt ao Ollama; `_contains_sensitive_leak()` bloqueia vazamentos e aciona fallback automático para o motor socrático determinístico offline.
+- **`POST /api/exercises/{exercise_id}/tutor`** → Body: `{ code?, question?, error_type?, stderr? }` → `200 OK`: retorna `{ exercise_id, source: "ollama" | "deterministic", model, error_category, error_category_label, beginner_mode, socratic_questions: [...], conceptual_explanation, mini_example, next_step, related_concepts, reinforcement_exercises, hold_advancement, fallback_reason }` (`403` se módulo bloqueado). Nunca inclui `reference_solution`, `solution_explanation` nem `hidden_tests` no prompt ao Ollama; `_contains_sensitive_leak()` bloqueia vazamentos e aciona fallback automático para o motor socrático determinístico offline. No Módulo 0 (`beginner_mode: true`), separa `Erro de Sintaxe` vs `Erro de Lógica` vs `Erro de Execução`, fornece mini-exemplo linha a linha e sugere exercícios de reforço quando `failed_attempts_count >= 2` (`hold_advancement: true`).
 
 ### 7.4 Laboratório Científico (`Playground NS-3 / 5G-LENA`)
 
@@ -517,7 +524,7 @@ Base URL: `http://127.0.0.1:8000` (ou porta configurada via `PRA_BACKEND_PORT`, 
 
 ### 7.5 Gamificação, Submissões e Backup/Snapshots
 
-- **`GET /api/gamification/overview`** → `200 OK`: `{ total_xp, current_level, levels: [...12], achievements: [...16 com unlocked e unlocked_at], xp_ledger: [...], concept_mastery: [...], streak: { current, longest } }`.
+- **`GET /api/gamification/overview`** → `200 OK`: `{ total_xp, current_level, levels: [...12], achievements: [...18 com unlocked e unlocked_at], xp_ledger: [...], concept_mastery: [...], streak: { current, longest } }`.
 - **`GET /api/submissions`** → Query: `module_id?, exercise_id?, limit=20, offset=0` → `200 OK`: lista paginada.
 - **`GET /api/submissions/{submission_id}`** → `200 OK`: detalhes da submissão (`404` se inexistente).
 - **`GET /api/backup/export`** → `200 OK`: gera snapshot consistente via `sqlite3.Connection.backup()` e retorna o arquivo `.db` para download (`application/octet-stream`).

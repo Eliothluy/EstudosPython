@@ -1,6 +1,9 @@
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowRight,
   BookMarked,
+  BookOpen,
   Bot,
   CheckCircle2,
   Clock,
@@ -20,6 +23,7 @@ import type {
   PedagogicalHiddenSummary,
   PedagogicalHintRecommendation,
   PedagogicalSolutionNotice,
+  ReinforcementExerciseItem,
   TestCaseResult,
   TutorResponse,
 } from '../api/types';
@@ -215,6 +219,11 @@ export function PedagogicalFeedback({
   const fb = asRecord(feedback) as PedagogicalFeedbackData | null;
 
   const resolvedErrorType = pickString(fb?.error_type, errorType);
+  const errorCategoryLabel = pickString(fb?.error_category_label);
+  const holdAdvancement = Boolean(fb?.hold_advancement);
+  const reinforcementExercises = Array.isArray(fb?.reinforcement_exercises)
+    ? (fb.reinforcement_exercises as ReinforcementExerciseItem[])
+    : [];
   const headline =
     pickString(fb?.headline, fb?.diagnosis, fb?.title, fb?.summary, fb?.message) ??
     (passed
@@ -326,6 +335,9 @@ export function PedagogicalFeedback({
               {passed ? 'Aprovado' : 'Em revisão'} · {scorePct}%
             </span>
           </span>
+          {!passed && errorCategoryLabel ? (
+            <span className="badge difficulty-badge--hard">{errorCategoryLabel}</span>
+          ) : null}
           {!passed && resolvedErrorType ? (
             <span className="badge badge--rose mono">{resolvedErrorType}</span>
           ) : null}
@@ -476,6 +488,32 @@ export function PedagogicalFeedback({
         </div>
       ) : null}
 
+      {/* Reforço pedagógico sem avanço automático em caso de dificuldades recorrentes */}
+      {!isDryRun && !passed && (holdAdvancement || reinforcementExercises.length > 0) ? (
+        <div className="guidance-callout guidance-callout--solution">
+          <div className="guidance-callout__header">
+            <BookOpen size={16} aria-hidden="true" />
+            <strong>Consolide este conceito antes de avançar</strong>
+          </div>
+          <p className="text-secondary">
+            Identificamos tentativas falhas repetidas neste assunto. Revise o conceito e pratique os
+            exercícios de reforço abaixo antes de seguir para o próximo tópico:
+          </p>
+          {reinforcementExercises.length > 0 ? (
+            <ul className="pedagogical-steps">
+              {reinforcementExercises.map((rx) => (
+                <li key={rx.id}>
+                  <Link to={`/exercises/${encodeURIComponent(rx.id)}`} className="text-cyan">
+                    {rx.id} — {rx.title}
+                  </Link>
+                  {rx.reason ? <span className="text-muted"> · {rx.reason}</span> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* 5 & 6. Recomendação de Próxima Dica e Aviso de Solução Protegida (3 falhas) */}
       {!isDryRun && !passed ? (
         <div className="pedagogical-guidance-grid">
@@ -551,6 +589,7 @@ export interface SocraticTutorPanelProps {
   error: string | null;
   response: TutorResponse | null;
   hasExecutionContext: boolean;
+  beginnerMode?: boolean;
 }
 
 function formatFallbackNotice(reason: string): string {
@@ -568,6 +607,7 @@ export function SocraticTutorPanel({
   error,
   response,
   hasExecutionContext,
+  beginnerMode = false,
 }: SocraticTutorPanelProps) {
   const relatedConcepts = response ? normalizeConcepts(response.related_concepts) : [];
   const isOllama = response?.source === 'ollama';
@@ -576,31 +616,44 @@ export function SocraticTutorPanel({
     <section className="card socratic-tutor-card">
       <div className="card-header" style={{ marginBlockEnd: 0 }}>
         <div>
-          <p className="pedagogical-feedback__eyebrow">Tutor Pedagógico Socrático</p>
+          <p className="pedagogical-feedback__eyebrow">
+            {beginnerMode ? 'Professor de Python para Iniciantes' : 'Tutor Pedagógico Socrático'}
+          </p>
           <h2 className="card-title">
             <Bot size={18} aria-hidden="true" className="text-cyan" />
-            <span>Orientador Socrático (IA Híbrida / Offline)</span>
+            <span>
+              {beginnerMode
+                ? 'Orientador Passo a Passo (Sem Entregar Respostas)'
+                : 'Orientador Socrático (IA Híbrida / Offline)'}
+            </span>
           </h2>
         </div>
 
-        {response ? (
-          <span
-            className={`badge mono ${
-              isOllama ? 'difficulty-badge--easy' : 'difficulty-badge--intermediate'
-            }`}
-          >
-            <Bot size={13} aria-hidden="true" />
-            <span>
-              {isOllama ? `Ollama Local (${response.model})` : 'Motor Socrático Offline'}
+        <div className="header-hud">
+          {response?.error_category_label ? (
+            <span className="badge difficulty-badge--hard">{response.error_category_label}</span>
+          ) : null}
+          {response ? (
+            <span
+              className={`badge mono ${
+                isOllama ? 'difficulty-badge--easy' : 'difficulty-badge--intermediate'
+              }`}
+            >
+              <Bot size={13} aria-hidden="true" />
+              <span>
+                {isOllama ? `Ollama Local (${response.model})` : 'Motor Socrático Offline'}
+              </span>
             </span>
-          </span>
-        ) : null}
+          ) : null}
+        </div>
       </div>
 
       <p className="text-secondary" style={{ fontSize: '0.86rem' }}>
-        Receba perguntas orientadoras e explicação conceitual sem revelar o gabarito.
+        {beginnerMode
+          ? 'Receba explicação simples do conceito, exemplo curto linha por linha e perguntas orientadoras sem revelar o código pronto.'
+          : 'Receba perguntas orientadoras e explicação conceitual sem revelar o gabarito.'}
         {hasExecutionContext
-          ? ' O último error_type e stderr do console serão enviados automaticamente como contexto.'
+          ? ' O último erro e a saída do console serão analisados automaticamente como contexto.'
           : ' O código atual do editor será analisado junto com sua dúvida.'}
       </p>
 
@@ -616,7 +669,11 @@ export function SocraticTutorPanel({
           maxLength={4000}
           value={question}
           onChange={(e) => onQuestionChange(e.target.value)}
-          placeholder="Ex.: Por que minha normalização está gerando ZeroDivisionError quando os valores são constantes?"
+          placeholder={
+            beginnerMode
+              ? 'Ex.: Por que input() juntou os números como texto em vez de somar?'
+              : 'Ex.: Por que minha normalização está gerando ZeroDivisionError quando os valores são constantes?'
+          }
         />
       </div>
 
@@ -671,6 +728,27 @@ export function SocraticTutorPanel({
             </div>
           ) : null}
 
+          {response.mini_example ? (
+            <div className="pedagogical-section">
+              <h3 className="pedagogical-section__title">
+                <BookOpen size={15} aria-hidden="true" />
+                <span>{response.mini_example.title}</span>
+              </h3>
+              <pre className="code-example-card__pre" tabIndex={0}>
+                <code>{response.mini_example.code}</code>
+              </pre>
+              {response.mini_example.line_explanations.length > 0 ? (
+                <ul className="pedagogical-steps">
+                  {response.mini_example.line_explanations.map((lineText, idx) => (
+                    <li key={`mini-line-${idx}`}>
+                      <MarkdownView content={lineText} />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+
           {response.next_step ? (
             <div className="guidance-callout guidance-callout--hint">
               <div className="guidance-callout__header">
@@ -678,6 +756,32 @@ export function SocraticTutorPanel({
                 <strong>Próximo Passo Sugerido</strong>
               </div>
               <MarkdownView content={response.next_step} />
+            </div>
+          ) : null}
+
+          {response.hold_advancement ||
+          (response.reinforcement_exercises && response.reinforcement_exercises.length > 0) ? (
+            <div className="guidance-callout guidance-callout--solution">
+              <div className="guidance-callout__header">
+                <BookOpen size={16} aria-hidden="true" />
+                <strong>
+                  {response.hold_advancement
+                    ? 'Reforço Recomendado (Sem Avanço Automático)'
+                    : 'Exercícios Relacionados para Praticar'}
+                </strong>
+              </div>
+              {response.reinforcement_exercises && response.reinforcement_exercises.length > 0 ? (
+                <ul className="pedagogical-steps">
+                  {response.reinforcement_exercises.map((rx) => (
+                    <li key={`tutor-rx-${rx.id}`}>
+                      <Link to={`/exercises/${encodeURIComponent(rx.id)}`} className="text-cyan">
+                        <span>{rx.id} — {rx.title}</span>{' '}
+                        <ArrowRight size={13} aria-hidden="true" style={{ verticalAlign: 'middle' }} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
           ) : null}
 

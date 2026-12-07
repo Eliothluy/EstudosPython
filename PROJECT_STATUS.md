@@ -39,12 +39,13 @@ Resultados coletados diretamente no ambiente Linux em `2026-12-06`:
 | **Fase 6** | QA, Hardening (`runner_harness` pai/worker + `PR_SET_DUMPABLE=0` + `bwrap` RO), Suíte Pytest (`118` testes) e Smoke Test HTTP | `[x] Concluído` |
 | **Fase 7** | Documentação (`README.md`, `ARCHITECTURE.md`, `DECISIONS.md` ADR-007/008, `TEST_REPORT.md`) e Verificação Global (`verify_all.sh`) | `[x] Concluído` |
 | **Melhorias v1.1** | Laboratório NS-3/5G-LENA (`/playground` + `/workspace/traces:ro`), Multi-Perfil (`X-User-Id`), `pytest-xdist` (`-n auto`), Tutor Socrático Híbrido (Ollama opcional + offline) e Gráficos SVG Acessíveis (`ResearchCharts.tsx`) | `[x] Concluído` |
+| **Expansão Módulo 0** | **Módulo 0 — Python para Iniciantes** (`mod_00`: 10 unidades, 40 exercícios + `m00-proj`, `execution_mode="script"` com `print()`/`input()`, 10 conceitos `py0_*`, Tutor Iniciante linha a linha, UI `Desafio`/unidades e regra de *grandfathering*) | `[x] Concluído` |
 
 ---
 
 ## Métricas Finais Verificadas
 
-- **Módulos / Lições**: `8` módulos, `40` lições (5 por módulo), `120` exemplos executáveis, `59` conceitos em `content/concepts.json`, `4` templates científicos no Playground.
-- **Exercícios e Projetos**: `80` exercícios (`2 very_easy, 2 easy, 2 intermediate, 2 hard, 2 advanced` por módulo) + `8` projetos práticos finais = **`88` avaliações práticas** (`4.815 XP` base + `955 XP` bônus de conquistas).
-- **Gamificação**: `12` níveis progressivos, `16` conquistas, multi-perfil isolado via `X-User-Id`, anti-duplicação via `UNIQUE` em `xp_ledger`, `0 XP` por leitura de lição, desbloqueio por mérito (`>= 7/10`), solução protegida (`>= 3` falhas ou aprovação).
-- **Qualidade & Segurança**: `123/123` testes `pytest` aprovados (`34` suíte não-E2E + `89` E2E paralelos em `29.53s` via `pytest-xdist`), `tsc --noEmit` e `vite build` com `0` erros (`1834` módulos), `0` containers `pra-run-*` residuais.
+- **Módulos / Lições**: `9` módulos (`mod_00`–`mod_08`), `50` lições (`10` unidades em M0 + `5` por módulo em M1–M8), `139` exemplos executáveis (`19` em M0 + `120` em M1–M8), `69` conceitos em `content/concepts.json`, `4` templates científicos no Playground.
+- **Exercícios e Projetos**: `120` exercícios (`40` em M0 + `10/módulo` em M1–M8) + `9` projetos práticos finais = **`129` avaliações práticas** (`5.975 XP` base + `1.025 XP` bônus de conquistas).
+- **Gamificação**: `12` níveis progressivos, `18` conquistas, multi-perfil isolado via `X-User-Id`, anti-duplicação via `UNIQUE` em `xp_ledger`, `0 XP` por leitura de lição, desbloqueio por mérito (`>= 28/40` M0→M1 com *grandfathering* + `>= 7/10` M1→M8), solução protegida (`>= 3` falhas ou aprovação).
+- **Qualidade & Segurança**: `169/169` testes `pytest` aprovados (`39` suíte não-E2E em `24.17s` + `130` E2E paralelos em `31.90s` via `pytest-xdist`), `tsc --noEmit` e `vite build` com `0` erros (`1834` módulos em `2.32s`), `0` containers `pra-run-*` residuais.

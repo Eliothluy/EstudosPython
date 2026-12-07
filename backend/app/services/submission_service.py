@@ -13,6 +13,7 @@ from fastapi import HTTPException, status
 from app.config import settings
 from app.db.repositories import (
     get_exercise_progress,
+    get_exercise_progress_map,
     get_total_xp,
     record_submission_and_progress,
     update_concept_mastery,
@@ -90,11 +91,29 @@ def ensure_exercise_accessible(
         else bool(unlock_result)
     )
     if not is_unlocked:
+        owner_bundle = loader.get_module(item.module_id)
+        prev_bundle = (
+            next(
+                (b for b in loader.list_modules() if b.order == owner_bundle.order - 1),
+                None,
+            )
+            if owner_bundle is not None
+            else None
+        )
+        if prev_bundle is not None:
+            req_min = prev_bundle.module.completion_criteria.unlock_next_min_exercises
+            req_total = len(prev_bundle.exercises)
+            req_msg = (
+                f"Conclua pelo menos {req_min} de {req_total} exercícios em "
+                f"'{prev_bundle.module.title}' para desbloqueá-lo."
+            )
+        else:
+            req_msg = "Conclua os requisitos do módulo anterior para desbloqueá-lo."
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
                 f"Exercício {exercise_id!r} pertence a um módulo bloqueado ({item.module_id}). "
-                "Conclua pelo menos 7 de 10 exercícios no módulo anterior para desbloqueá-lo."
+                f"{req_msg}"
             ),
         )
     return item
@@ -220,6 +239,7 @@ def run_public_tests(
         hidden_tests=[],
         timeout_seconds=item.timeout_seconds,
         memory_limit_mb=item.memory_limit_mb,
+        execution_mode=item.execution_mode,
     )
 
     test_views = [
@@ -266,7 +286,10 @@ def submit_solution(
     """Avalia public+hidden tests no sandbox e persiste progresso, conceitos, XP e conquistas atomicamente."""
     item = ensure_exercise_accessible(conn, loader, exercise_id, user_id)
 
-    progress_before = get_exercise_progress(conn, exercise_id, user_id=user_id)
+    progress_map = get_exercise_progress_map(conn, user_id=user_id)
+    progress_before = progress_map.get(exercise_id) or get_exercise_progress(
+        conn, exercise_id, user_id=user_id
+    )
     hints_unlocked = int(progress_before["hints_unlocked"]) if progress_before else 0
 
     public_cases = _to_sandbox_cases(item.public_tests, is_hidden=False)
@@ -278,6 +301,7 @@ def submit_solution(
         hidden_tests=hidden_cases,
         timeout_seconds=item.timeout_seconds,
         memory_limit_mb=item.memory_limit_mb,
+        execution_mode=item.execution_mode,
     )
 
     test_views = sanitize_test_results(sandbox_result.test_results)
@@ -294,6 +318,7 @@ def submit_solution(
         loader,
         progress_before=progress_before,
         hints_unlocked=hints_unlocked,
+        progress_map=progress_map,
     )
 
     with atomic_transaction(conn):

@@ -441,6 +441,12 @@
     color: var(--accent-violet);
   }
 
+  .difficulty-badge--challenge {
+    background-color: var(--accent-amber-soft);
+    border-color: rgb(251 191 36 / 0.6);
+    color: #fde68a;
+  }
+
   .difficulty-badge--project {
     background: linear-gradient(135deg, rgb(56 189 248 / 0.16), rgb(167 139 250 / 0.18));
     border-color: var(--accent-violet);

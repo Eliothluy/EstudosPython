@@ -20,6 +20,7 @@ const DIFFICULTY_META: Record<Difficulty, DifficultyMeta> = {
   intermediate: { label: 'Intermediário', Icon: Compass },
   hard: { label: 'Difícil', Icon: Flame },
   advanced: { label: 'Avançado', Icon: Cpu },
+  challenge: { label: 'Desafio', Icon: Flame },
   project: { label: 'Projeto', Icon: Layers },
 };
 

@@ -27,10 +27,14 @@ import { useToast } from '../components/ToastHost';
 import { useDocumentTitle } from '../utils/useDocumentTitle';
 
 const TIER_LABELS: Record<string, string> = {
+  onboarding: 'Primeiros Passos',
   foundation: 'Fundamentos',
+  scientific: 'Computação Científica & Estatística',
   core: 'Núcleo Científico',
   intermediate: 'Modelagem & Dados',
+  ai_ml: 'Machine Learning & Deep Learning',
   advanced: 'Pesquisa Avançada',
+  rl_research: 'Reinforcement Learning & 5G/6G',
   specialization: 'Especialização 5G/6G & Open RAN',
 };
 
@@ -78,6 +82,7 @@ export function ModuleDetailPage() {
 
   const [moduleData, setModuleData] = useState<ModuleDetailResponse | null>(null);
   const [selectedLessonId, setSelectedLessonId] = useState<string>('');
+  const [selectedUnitFilter, setSelectedUnitFilter] = useState<number | 'all'>('all');
   const [loading, setLoading] = useState(Boolean(moduleId));
   const [markingLessonId, setMarkingLessonId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -120,10 +125,42 @@ export function ModuleDetailPage() {
 
   useEffect(() => {
     setSelectedLessonId('');
+    setSelectedUnitFilter('all');
     const controller = new AbortController();
     void loadModule(controller.signal);
     return () => controller.abort();
   }, [loadModule]);
+
+  const unitGroups = useMemo(() => {
+    if (!moduleData) return [];
+    const hasUnits = moduleData.exercises.some((ex) => Boolean(ex.unit));
+    if (!hasUnits) return [];
+    const byUnit = new Map<
+      number,
+      { unitOrder: number; title: string; items: ModuleExerciseSummary[] }
+    >();
+    for (const ex of moduleData.exercises) {
+      const uOrder = ex.unit_order ?? 1;
+      const uTitle = ex.unit ?? `Unidade ${uOrder}`;
+      const existing = byUnit.get(uOrder);
+      if (existing) {
+        existing.items.push(ex);
+      } else {
+        byUnit.set(uOrder, { unitOrder: uOrder, title: uTitle, items: [ex] });
+      }
+    }
+    return [...byUnit.values()].sort((a, b) => a.unitOrder - b.unitOrder);
+  }, [moduleData]);
+
+  const visibleExercises = useMemo(() => {
+    if (!moduleData) return [];
+    if (unitGroups.length === 0 || selectedUnitFilter === 'all') {
+      return moduleData.exercises;
+    }
+    return moduleData.exercises.filter(
+      (ex) => (ex.unit_order ?? 1) === selectedUnitFilter,
+    );
+  }, [moduleData, selectedUnitFilter, unitGroups.length]);
 
   const sortedLessons = useMemo(
     () => (moduleData ? [...moduleData.lessons].sort((a, b) => a.order - b.order) : []),
@@ -187,7 +224,7 @@ export function ModuleDetailPage() {
           <p className="page-subtitle">
             {moduleData
               ? moduleData.subtitle
-              : 'Lições com equações KaTeX (0 XP por leitura), 10 exercícios graduados e 1 projeto prático.'}
+              : 'Lições com exemplos comentados (0 XP por leitura), exercícios graduados e projeto prático.'}
           </p>
         </div>
 
@@ -251,11 +288,17 @@ export function ModuleDetailPage() {
                 <p className="text-secondary">
                   Para desbloquear este módulo, alcance pelo menos{' '}
                   <strong>
-                    {moduleData.completion_criteria.unlock_next_min_exercises} de 10 exercícios
-                    regulares aprovados
+                    {moduleData.unlock_requirement_min ?? 7} de{' '}
+                    {moduleData.unlock_requirement_total ?? 10} exercícios regulares aprovados
                   </strong>{' '}
-                  no Módulo 0{Math.max(1, moduleData.order - 1)}. Leituras teóricas não
-                  desbloqueiam módulos nem concedem XP.
+                  no{' '}
+                  {moduleData.unlock_requirement_module_title
+                    ? `Módulo 0${
+                        moduleData.unlock_requirement_module_order ??
+                        Math.max(0, moduleData.order - 1)
+                      } (${moduleData.unlock_requirement_module_title})`
+                    : `Módulo 0${Math.max(0, moduleData.order - 1)}`}
+                  . Leituras teóricas não desbloqueiam módulos nem concedem XP.
                 </p>
               </div>
             </div>
@@ -342,14 +385,20 @@ export function ModuleDetailPage() {
                   <li>
                     <Unlock size={15} aria-hidden="true" className="text-cyan" />
                     <span>
-                      <strong>{moduleData.completion_criteria.unlock_next_min_exercises}/10</strong>{' '}
+                      <strong>
+                        {moduleData.completion_criteria.unlock_next_min_exercises}/
+                        {moduleData.exercises_total}
+                      </strong>{' '}
                       exercícios aprovados desbloqueia o próximo módulo.
                     </span>
                   </li>
                   <li>
                     <Award size={15} aria-hidden="true" className="text-emerald" />
                     <span>
-                      <strong>{moduleData.completion_criteria.mastery_min_exercises}/10 + projeto</strong>{' '}
+                      <strong>
+                        {moduleData.completion_criteria.mastery_min_exercises}/
+                        {moduleData.exercises_total} + projeto
+                      </strong>{' '}
                       garante a maestria completa do módulo.
                     </span>
                   </li>
@@ -518,7 +567,7 @@ export function ModuleDetailPage() {
             )}
           </section>
 
-          {/* Seção: Laboratório de Exercícios (10) + Projeto Prático Final */}
+          {/* Seção: Laboratório de Exercícios + Projeto Prático Final */}
           <section className="card" aria-labelledby="lab-section-heading">
             <div className="card-header">
               <div>
@@ -530,15 +579,49 @@ export function ModuleDetailPage() {
                   </span>
                 </h2>
                 <p className="text-secondary">
-                  Complete ao menos {moduleData.completion_criteria.unlock_next_min_exercises}/10
-                  exercícios para desbloquear o próximo módulo e{' '}
-                  {moduleData.completion_criteria.mastery_min_exercises}/10 + projeto para maestria.
+                  Complete ao menos {moduleData.completion_criteria.unlock_next_min_exercises}/
+                  {moduleData.exercises_total} exercícios para desbloquear o próximo módulo e{' '}
+                  {moduleData.completion_criteria.mastery_min_exercises}/
+                  {moduleData.exercises_total} + projeto para maestria.
                 </p>
               </div>
               <span className="badge mono">
                 {moduleData.exercises_passed}/{moduleData.exercises_total} exercícios aprovados
               </span>
             </div>
+
+            {unitGroups.length > 0 ? (
+              <div
+                className="concept-pills-row"
+                role="group"
+                aria-label="Filtrar exercícios por unidade"
+                style={{ marginBlockEnd: 'var(--space-3)' }}
+              >
+                <button
+                  type="button"
+                  className={`btn btn-sm ${
+                    selectedUnitFilter === 'all' ? 'btn-primary' : 'btn-secondary'
+                  }`}
+                  onClick={() => setSelectedUnitFilter('all')}
+                >
+                  Todas as Unidades ({moduleData.exercises.length})
+                </button>
+                {unitGroups.map((group) => {
+                  const passedInUnit = group.items.filter((i) => i.status === 'passed').length;
+                  const active = selectedUnitFilter === group.unitOrder;
+                  return (
+                    <button
+                      key={group.unitOrder}
+                      type="button"
+                      className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
+                      onClick={() => setSelectedUnitFilter(group.unitOrder)}
+                    >
+                      Unidade {group.unitOrder} ({passedInUnit}/{group.items.length})
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
 
             <div
               tabIndex={0}
@@ -563,7 +646,7 @@ export function ModuleDetailPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {moduleData.exercises.map((item) => {
+                  {visibleExercises.map((item) => {
                     const statusMeta = getStatusMeta(item.status);
                     const StatusIcon = statusMeta.Icon;
                     return (
@@ -573,7 +656,7 @@ export function ModuleDetailPage() {
                           <div className="exercise-title-cell">
                             <span className="exercise-title-cell__name">{item.title}</span>
                             <span className="mono text-muted exercise-title-cell__id">
-                              {item.id}
+                              {item.unit ? `${item.id} · ${item.unit}` : item.id}
                             </span>
                           </div>
                         </td>

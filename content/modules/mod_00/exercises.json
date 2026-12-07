@@ -1,0 +1,3425 @@
+{
+  "module_id": "mod-00-python-beginners",
+  "exercises": [
+    {
+      "id": "m00-ex01",
+      "module_id": "mod-00-python-beginners",
+      "order": 1,
+      "unit": "Unidade 1 — Primeiro contato com print(), comentários e sintaxe",
+      "unit_order": 1,
+      "title": "Primeira Mensagem com print()",
+      "learning_objective": "Escrever e executar seu primeiro comando Python exibindo uma mensagem exata na tela.",
+      "statement": "Escreva um programa em Python que utilize o comando `print()` para exibir exatamente a frase:\n\n`Olá, Python!`",
+      "context": "Todo primeiro programa serve para confirmar que entendemos como escrever texto entre aspas e exibi-lo na saída padrão.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "py0_print_syntax"
+      ],
+      "requirements": [
+        "Chamar `print(...)` com a grafia exata `Olá, Python!` (respeitando maiúsculas, vírgula e ponto de exclamação).",
+        "Não imprimir linhas extras antes ou depois."
+      ],
+      "starter_code": "# Escreva abaixo o comando print() para exibir: Olá, Python!\n",
+      "examples": [
+        {
+          "input": "(sem entrada)",
+          "output": "Olá, Python!",
+          "explanation": "O comando print mostra na tela o texto que está entre aspas."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Exibe a saudação exata",
+          "test_code": "r = run_script()\nassert r[\"stdout\"].strip() == \"Olá, Python!\"",
+          "hint_on_fail": "Verifique se as letras maiúsculas, o acento em Olá, a vírgula e o ! estão idênticos."
+        },
+        {
+          "id": "pub-02",
+          "name": "Imprime exatamente 1 linha",
+          "test_code": "r = run_script()\nassert len(r[\"lines\"]) == 1",
+          "hint_on_fail": "O programa deve conter apenas um comando print()."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Uso real de print() no código",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\ncalls = [n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]\nassert \"print\" in calls",
+          "hint_on_fail": "Use a função print() no seu programa."
+        },
+        {
+          "id": "hid-02",
+          "name": "Sem espaços sobrando na linha",
+          "test_code": "r = run_script()\nassert r[\"lines\"] == [\"Olá, Python!\"]",
+          "hint_on_fail": "Evite espaços extras no início ou no fim do texto."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem erros em stderr",
+          "test_code": "r = run_script()\nassert r[\"stderr\"] == \"\"",
+          "hint_on_fail": "Confira aspas e parênteses."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso correto de print() com aspas duplas ou simples.",
+        "Saída exata sem caracteres extras."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Para mostrar um texto na tela em Python, usamos `print(...)` com o texto dentro de aspas."
+        },
+        {
+          "level": 2,
+          "text": "Coloque exatamente `Olá, Python!` dentro de aspas e passe entre parênteses para `print`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nprint(\"___\")\n```"
+        }
+      ],
+      "reference_solution": "print(\"Olá, Python!\")\n",
+      "solution_explanation": "Linha 1: `print(\"Olá, Python!\")` envia a sequência de caracteres entre aspas para a saída padrão do programa.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex02",
+      "module_id": "mod-00-python-beginners",
+      "order": 2,
+      "unit": "Unidade 1 — Primeiro contato com print(), comentários e sintaxe",
+      "unit_order": 1,
+      "title": "Comentários com # e Mensagens em Duas Linhas",
+      "learning_objective": "Diferenciar comentários ignorados pelo Python (#) de comandos print() executados em sequência.",
+      "statement": "Escreva um programa que contenha:\n1. Pelo menos uma linha de **comentário** começando com `#`.\n2. Dois comandos `print()` que exibam, em linhas separadas:\n   - `Iniciando estudos`\n   - `Base sólida`",
+      "context": "Comentários ajudam a documentar o raciocínio para você mesmo e para outros pesquisadores sem alterar o que aparece na tela.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "py0_print_syntax"
+      ],
+      "requirements": [
+        "Incluir ao menos um comentário iniciado por `#` no código.",
+        "Imprimir `Iniciando estudos` na primeira linha da saída e `Base sólida` na segunda linha."
+      ],
+      "starter_code": "# Adicione um comentário útil e exiba as duas frases pedidas\n",
+      "examples": [
+        {
+          "input": "(sem entrada)",
+          "output": "Iniciando estudos\nBase sólida",
+          "explanation": "O comentário não aparece na saída; cada print() produz uma nova linha."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Duas linhas na ordem correta",
+          "test_code": "r = run_script()\nassert r[\"lines\"] == [\"Iniciando estudos\", \"Base sólida\"]",
+          "hint_on_fail": "Cada comando print() gera uma linha separada na saída."
+        },
+        {
+          "id": "pub-02",
+          "name": "Presença de comentário com #",
+          "test_code": "assert any(ln.strip().startswith(\"#\") for ln in SOLUTION_SOURCE.splitlines())",
+          "hint_on_fail": "Escreva ao menos uma linha começando com # explicando o programa."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Comentário não é impresso",
+          "test_code": "r = run_script()\nassert all(\"#\" not in ln for ln in r[\"lines\"])",
+          "hint_on_fail": "Não coloque # dentro de print(), escreva como comentário fora das aspas."
+        },
+        {
+          "id": "hid-02",
+          "name": "Apenas duas linhas na saída",
+          "test_code": "r = run_script()\nassert len(r[\"lines\"]) == 2",
+          "hint_on_fail": "Imprima somente as duas linhas pedidas."
+        },
+        {
+          "id": "hid-03",
+          "name": "Dois print() no código",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nprints = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == \"print\"]\nassert len(prints) >= 2",
+          "hint_on_fail": "Utilize dois comandos print() separados."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso de comentário # não executável.",
+        "Execução sequencial de dois comandos print()."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Comentários em Python começam com `#` fora das aspas e não aparecem na tela."
+        },
+        {
+          "level": 2,
+          "text": "Escreva `# Meu primeiro script` na linha 1 e, nas linhas seguintes, dois `print()` separados."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\n# ___\nprint(\"Iniciando estudos\")\nprint(\"___\")\n```"
+        }
+      ],
+      "reference_solution": "# Meu primeiro programa organizado em Python\nprint(\"Iniciando estudos\")\nprint(\"Base sólida\")\n",
+      "solution_explanation": "Linha 1: começa com `#`, então é ignorada na execução.\nLinha 2: exibe `Iniciando estudos`.\nLinha 3: exibe `Base sólida` na linha abaixo.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex03",
+      "module_id": "mod-00-python-beginners",
+      "order": 3,
+      "unit": "Unidade 1 — Primeiro contato com print(), comentários e sintaxe",
+      "unit_order": 1,
+      "title": "Cartão de Apresentação em Três Linhas",
+      "learning_objective": "Executar múltiplas instruções print() de cima para baixo preservando acentuação e pontuação.",
+      "statement": "Crie um programa que exiba um cartão de apresentação com exatamente estas 3 linhas:\n\n```\nNome: Ana Silva\nCurso: Computação\nAno: 2026\n```",
+      "context": "Programas reais frequentemente exibem relatórios organizados linha por linha em ordem exata.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "py0_print_syntax"
+      ],
+      "requirements": [
+        "Imprimir exatamente 3 linhas com os textos `Nome: Ana Silva`, `Curso: Computação` e `Ano: 2026`.",
+        "Manter a ordem exata de cima para baixo."
+      ],
+      "starter_code": "# Exiba as 3 linhas do cartão abaixo\n",
+      "examples": [
+        {
+          "input": "(sem entrada)",
+          "output": "Nome: Ana Silva\nCurso: Computação\nAno: 2026",
+          "explanation": "Três chamadas de print() em sequência geram três linhas ordenadas."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Primeira e segunda linhas corretas",
+          "test_code": "r = run_script()\nassert len(r[\"lines\"]) >= 2 and r[\"lines\"][0] == \"Nome: Ana Silva\" and r[\"lines\"][1] == \"Curso: Computação\"",
+          "hint_on_fail": "Confira os dois pontos e espaços após Nome: e Curso:."
+        },
+        {
+          "id": "pub-02",
+          "name": "Terceira linha correta",
+          "test_code": "r = run_script()\nassert len(r[\"lines\"]) == 3 and r[\"lines\"][2] == \"Ano: 2026\"",
+          "hint_on_fail": "Confira a terceira linha: Ano: 2026."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Igualdade integral da saída",
+          "test_code": "r = run_script()\nassert r[\"lines\"] == [\"Nome: Ana Silva\", \"Curso: Computação\", \"Ano: 2026\"]",
+          "hint_on_fail": "Verifique acentos em Computação e maiúsculas em Ana Silva."
+        },
+        {
+          "id": "hid-02",
+          "name": "Sem linhas em branco adicionais",
+          "test_code": "r = run_script()\nassert len(r[\"lines\"]) == 3",
+          "hint_on_fail": "Evite print() vazio."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sintaxe válida",
+          "test_code": "import ast\nast.parse(SOLUTION_SOURCE)",
+          "hint_on_fail": "Verifique parênteses e aspas."
+        }
+      ],
+      "evaluation_criteria": [
+        "Sequência ordenada de 3 saídas.",
+        "Fidelidade na grafia de strings."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Cada `print()` escreve uma nova linha automaticamente ao final."
+        },
+        {
+          "level": 2,
+          "text": "Escreva três comandos `print(...)`, um abaixo do outro, começando pelo Nome, depois Curso e por fim Ano."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nprint(\"Nome: Ana Silva\")\nprint(\"___\")\nprint(\"___\")\n```"
+        }
+      ],
+      "reference_solution": "print(\"Nome: Ana Silva\")\nprint(\"Curso: Computação\")\nprint(\"Ano: 2026\")\n",
+      "solution_explanation": "Linha 1: imprime o nome.\nLinha 2: imprime o curso.\nLinha 3: imprime o ano com texto e número juntos na string (ou separados por vírgula).",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex04",
+      "module_id": "mod-00-python-beginners",
+      "order": 4,
+      "unit": "Unidade 1 — Primeiro contato com print(), comentários e sintaxe",
+      "unit_order": 1,
+      "title": "Combinando Textos e Números no print()",
+      "learning_objective": "Passar múltiplos argumentos separados por vírgula em print() e combinar rótulos e números.",
+      "statement": "Use `print()` com múltiplos argumentos separados por vírgula (ou formatação exata) para exibir as duas linhas a seguir:\n\n```\nItem: Caderno | Quantidade: 3\nTotal: 45 reais\n```",
+      "context": "Ao exibir resultados numéricos ao lado de descrições em texto, passar vários argumentos para `print()` evita precisar juntar tudo manualmente.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "py0_print_syntax"
+      ],
+      "requirements": [
+        "Primeira linha exata: `Item: Caderno | Quantidade: 3`.",
+        "Segunda linha exata: `Total: 45 reais`.",
+        "Utilizar números sem aspas (ex.: `3` e `45`) como argumentos de `print()`."
+      ],
+      "starter_code": "# Dica: print(\"Total:\", 45, \"reais\") coloca espaços automaticamente entre os itens\n",
+      "examples": [
+        {
+          "input": "(sem entrada)",
+          "output": "Item: Caderno | Quantidade: 3\nTotal: 45 reais",
+          "explanation": "A vírgula dentro do print() insere um espaço entre os argumentos."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Primeira linha com separador correto",
+          "test_code": "r = run_script()\nassert len(r[\"lines\"]) >= 1 and r[\"lines\"][0] == \"Item: Caderno | Quantidade: 3\"",
+          "hint_on_fail": "Confira os espaços antes e depois de |."
+        },
+        {
+          "id": "pub-02",
+          "name": "Segunda linha com número e texto",
+          "test_code": "r = run_script()\nassert len(r[\"lines\"]) == 2 and r[\"lines\"][1] == \"Total: 45 reais\"",
+          "hint_on_fail": "Passe \"Total:\", 45, \"reais\" para print()."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Saída completa correta",
+          "test_code": "r = run_script()\nassert r[\"lines\"] == [\"Item: Caderno | Quantidade: 3\", \"Total: 45 reais\"]",
+          "hint_on_fail": "Revise a grafia exata das duas linhas."
+        },
+        {
+          "id": "hid-02",
+          "name": "Usa literais numéricos no código",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nnums = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, int)]\nassert 3 in nums and 45 in nums",
+          "hint_on_fail": "Escreva 3 e 45 como números inteiros (sem aspas) dentro de print()."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem erros de execução",
+          "test_code": "r = run_script()\nassert r[\"stderr\"] == \"\"",
+          "hint_on_fail": "Verifique vírgulas e parênteses."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso de múltiplos argumentos em print().",
+        "Diferenciação entre texto entre aspas e números sem aspas."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Quando você passa vários itens separados por vírgula para `print(a, b, c)`, Python coloca um espaço entre eles."
+        },
+        {
+          "level": 2,
+          "text": "Combine os textos e os números `3` e `45` (sem aspas!) nos dois comandos `print()`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nprint(\"Item: Caderno | Quantidade:\", 3)\nprint(\"Total:\", ___, \"reais\")\n```"
+        }
+      ],
+      "reference_solution": "print(\"Item: Caderno | Quantidade:\", 3)\nprint(\"Total:\", 45, \"reais\")\n",
+      "solution_explanation": "Linha 1: passa o texto e o inteiro `3` separados por vírgula, gerando um espaço entre eles.\nLinha 2: passa `\"Total:\"`, `45` e `\"reais\"` separados por vírgula.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex05",
+      "module_id": "mod-00-python-beginners",
+      "order": 5,
+      "unit": "Unidade 2 — Variáveis e atribuição de valores",
+      "unit_order": 2,
+      "title": "Guardando Texto em uma Variável",
+      "learning_objective": "Criar uma variável com nome específico usando = e imprimir seu conteúdo sem aspas.",
+      "statement": "Crie uma variável chamada `linguagem` contendo o texto `\"Python\"` e depois use `print(linguagem)` para exibir o valor armazenado.",
+      "context": "Variáveis permitem dar nome a dados para reutilizá-los em todo o código sem repetir valores fixos.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "py0_variables_assignment"
+      ],
+      "requirements": [
+        "Definir a variável exatamente com o nome `linguagem` e valor `\"Python\"`.",
+        "Imprimir o valor da variável usando `print(linguagem)`."
+      ],
+      "starter_code": "# Crie a variável linguagem abaixo e imprima seu valor\n",
+      "examples": [
+        {
+          "input": "(sem entrada)",
+          "output": "Python",
+          "explanation": "print(linguagem) exibe o conteúdo guardado, não a palavra linguagem."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Variável linguagem criada com valor correto",
+          "test_code": "r = run_script()\nassert r[\"vars\"].get(\"linguagem\") == \"Python\"",
+          "hint_on_fail": "Use linguagem = \"Python\"."
+        },
+        {
+          "id": "pub-02",
+          "name": "Conteúdo exibido na tela",
+          "test_code": "r = run_script()\nassert r[\"lines\"] == [\"Python\"]",
+          "hint_on_fail": "Chame print(linguagem) sem aspas ao redor de linguagem."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Variável realmente utilizada no print",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nnames = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name)]\nassert names.count(\"linguagem\") >= 2",
+          "hint_on_fail": "Crie a variável e passe o nome dela para print()."
+        },
+        {
+          "id": "hid-02",
+          "name": "Tipo da variável é str",
+          "test_code": "r = run_script()\nassert isinstance(r[\"vars\"].get(\"linguagem\"), str)",
+          "hint_on_fail": "Textos precisam de aspas ao atribuir."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem erro em stderr",
+          "test_code": "r = run_script()\nassert r[\"stderr\"] == \"\"",
+          "hint_on_fail": "Revise a grafia de linguagem."
+        }
+      ],
+      "evaluation_criteria": [
+        "Atribuição simples com operador =.",
+        "Uso de variável em print() sem aspas."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Em Python, `nome = valor` cria uma variável na memória."
+        },
+        {
+          "level": 2,
+          "text": "Primeiro atribua `\"Python\"` a `linguagem`; na linha seguinte passe `linguagem` (sem aspas!) para `print()`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nlinguagem = \"___\"\nprint(linguagem)\n```"
+        }
+      ],
+      "reference_solution": "linguagem = \"Python\"\nprint(linguagem)\n",
+      "solution_explanation": "Linha 1: guarda a string `\"Python\"` dentro da variável `linguagem`.\nLinha 2: lê o valor de `linguagem` e o exibe na tela.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex06",
+      "module_id": "mod-00-python-beginners",
+      "order": 6,
+      "unit": "Unidade 2 — Variáveis e atribuição de valores",
+      "unit_order": 2,
+      "title": "Ficha de Estudos com Duas Variáveis",
+      "learning_objective": "Combinar uma variável de texto e uma variável numérica em uma única saída clara.",
+      "statement": "Crie duas variáveis:\n- `disciplina` com o valor `\"Matemática\"`\n- `horas_semana` com o valor `8`\n\nEm seguida, exiba exatamente a linha:\n`Matemática - 8 horas`",
+      "context": "Guardar cada informação em sua própria variável facilita atualizar números ou títulos sem reescrever todas as frases.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "py0_variables_assignment"
+      ],
+      "requirements": [
+        "Definir `disciplina = \"Matemática\"` e `horas_semana = 8`.",
+        "Imprimir `Matemática - 8 horas` utilizando as duas variáveis."
+      ],
+      "starter_code": "# Defina disciplina e horas_semana e exiba a linha formatada\n",
+      "examples": [
+        {
+          "input": "(sem entrada)",
+          "output": "Matemática - 8 horas",
+          "explanation": "As variáveis preenchem o texto exibido no print()."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Variáveis definidas corretamente",
+          "test_code": "r = run_script()\nassert r[\"vars\"].get(\"disciplina\") == \"Matemática\" and r[\"vars\"].get(\"horas_semana\") == 8",
+          "hint_on_fail": "Verifique acento em Matemática e o número inteiro 8 sem aspas."
+        },
+        {
+          "id": "pub-02",
+          "name": "Saída exata",
+          "test_code": "r = run_script()\nassert r[\"lines\"] == [\"Matemática - 8 horas\"]",
+          "hint_on_fail": "Confira os espaços antes e depois do hífen -."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Ambas as variáveis usadas na saída",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nnames = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name)]\nassert names.count(\"disciplina\") >= 2 and names.count(\"horas_semana\") >= 2",
+          "hint_on_fail": "Use as variáveis no print() em vez de escrever o texto todo fixo."
+        },
+        {
+          "id": "hid-02",
+          "name": "horas_semana é inteiro",
+          "test_code": "r = run_script()\nassert type(r[\"vars\"].get(\"horas_semana\")) is int",
+          "hint_on_fail": "Não coloque aspas no número 8."
+        },
+        {
+          "id": "hid-03",
+          "name": "Linha única na saída",
+          "test_code": "r = run_script()\nassert len(r[\"lines\"]) == 1",
+          "hint_on_fail": "Imprima tudo em uma só linha."
+        }
+      ],
+      "evaluation_criteria": [
+        "Criação de variáveis string e int.",
+        "Composição de saída usando variáveis."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Você pode passar variáveis e strings separadas por vírgula no `print()` ou usar `f\"{disciplina} - {horas_semana} horas\"`."
+        },
+        {
+          "level": 2,
+          "text": "Crie `disciplina` e `horas_semana` primeiro, depois combine-as no `print()`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\ndisciplina = \"Matemática\"\nhoras_semana = ___\nprint(disciplina, \"-\", horas_semana, \"horas\")\n```"
+        }
+      ],
+      "reference_solution": "disciplina = \"Matemática\"\nhoras_semana = 8\nprint(disciplina, \"-\", horas_semana, \"horas\")\n",
+      "solution_explanation": "Linha 1: guarda o nome da matéria em `disciplina`.\nLinha 2: guarda o inteiro `8` em `horas_semana`.\nLinha 3: exibe `disciplina`, `\"-\"`, `horas_semana` e `\"horas\"` separados por espaço.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex07",
+      "module_id": "mod-00-python-beginners",
+      "order": 7,
+      "unit": "Unidade 2 — Variáveis e atribuição de valores",
+      "unit_order": 2,
+      "title": "Atualização Passo a Passo de Pontuação",
+      "learning_objective": "Atualizar uma variável existente usando o valor anterior dela mesma (=).",
+      "statement": "Comece criando a variável `pontos = 50`. Em seguida, atualize essa mesma variável em passos sequenciais:\n1. Some `30` ao valor atual de `pontos`.\n2. Subtraia `15` do valor atual de `pontos`.\n3. Imprima exatamente `Pontos finais: 65` usando a variável `pontos`.",
+      "context": "Atualizar acumuladores (`saldo`, `pontos`, `tempo`) reutilizando o valor atual é um padrão essencial em programas.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "py0_variables_assignment"
+      ],
+      "requirements": [
+        "Iniciar `pontos = 50` e realizar as duas atualizações sobre a variável `pontos`.",
+        "Imprimir exatamente `Pontos finais: 65` a partir da variável `pontos`."
+      ],
+      "starter_code": "pontos = 50\n# Atualize a variável pontos passo a passo e imprima o resultado\n",
+      "examples": [
+        {
+          "input": "(sem entrada)",
+          "output": "Pontos finais: 65",
+          "explanation": "50 + 30 = 80; depois 80 - 15 = 65."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Valor final de pontos é 65",
+          "test_code": "r = run_script()\nassert r[\"vars\"].get(\"pontos\") == 65",
+          "hint_on_fail": "Faça pontos = pontos + 30 e depois pontos = pontos - 15."
+        },
+        {
+          "id": "pub-02",
+          "name": "Saída formatada correta",
+          "test_code": "r = run_script()\nassert r[\"lines\"] == [\"Pontos finais: 65\"]",
+          "hint_on_fail": "Imprima Pontos finais: seguido do valor de pontos."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Múltiplas atribuições em pontos",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nassigns = [n for n in ast.walk(tree) if isinstance(n, (ast.Assign, ast.AugAssign))]\nassert len(assigns) >= 3",
+          "hint_on_fail": "Atualize pontos em duas etapas após a inicialização."
+        },
+        {
+          "id": "hid-02",
+          "name": "Variável pontos usada no print",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nprint_calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == \"print\"]\nassert any(\"pontos\" in [m.id for m in ast.walk(c) if isinstance(m, ast.Name)] for c in print_calls)",
+          "hint_on_fail": "Exiba a variável pontos dentro de print()."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem erro em stderr",
+          "test_code": "r = run_script()\nassert r[\"stderr\"] == \"\"",
+          "hint_on_fail": "Verifique nomes e operadores."
+        }
+      ],
+      "evaluation_criteria": [
+        "Reatribuição sequencial de variável.",
+        "Uso de valor atualizado no print()."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Em Python, `pontos = pontos + 30` lê o valor que estava guardado em `pontos`, soma `30` e guarda o novo resultado no mesmo nome."
+        },
+        {
+          "level": 2,
+          "text": "Após somar `30`, faça outro comando semelhante subtraindo `15` e depois imprima."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\npontos = 50\npontos = pontos + 30\npontos = pontos - ___\nprint(\"Pontos finais:\", pontos)\n```"
+        }
+      ],
+      "reference_solution": "pontos = 50\npontos = pontos + 30\npontos = pontos - 15\nprint(\"Pontos finais:\", pontos)\n",
+      "solution_explanation": "Linha 1: define `pontos` valendo `50`.\nLinha 2: soma `30` ao valor anterior (`80`).\nLinha 3: subtrai `15` de `80` (`65`).\nLinha 4: imprime `Pontos finais: 65`.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex08",
+      "module_id": "mod-00-python-beginners",
+      "order": 8,
+      "unit": "Unidade 2 — Variáveis e atribuição de valores",
+      "unit_order": 2,
+      "title": "Troca de Valores Entre Duas Caixas",
+      "learning_objective": "Compreender por que uma atribuição direta sobrescreve um valor e como trocar duas variáveis corretamente.",
+      "statement": "Dadas as variáveis iniciais:\n```python\ncaixa_a = 12\ncaixa_b = 27\n```\nComplete o programa de forma que os valores sejam trocados entre si (`caixa_a` passe a valer `27` e `caixa_b` passe a valer `12`), e ao final imprima os dois valores separados por espaço (`27 12`).",
+      "context": "Se você fizer `caixa_a = caixa_b` diretamente, o `12` se perde! Aprender a preservar o valor em uma terceira variável (ou atribuição simultânea) evita bugs clássicos.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "py0_variables_assignment"
+      ],
+      "requirements": [
+        "Preservar as linhas iniciais `caixa_a = 12` e `caixa_b = 27`.",
+        "Após a troca, `caixa_a` deve ser `27` e `caixa_b` deve ser `12`.",
+        "Imprimir `27 12` usando `print(caixa_a, caixa_b)`."
+      ],
+      "starter_code": "caixa_a = 12\ncaixa_b = 27\n# Troque os valores de caixa_a e caixa_b sem escrever números fixos de novo\n",
+      "examples": [
+        {
+          "input": "(sem entrada)",
+          "output": "27 12",
+          "explanation": "caixa_a recebeu o valor original de caixa_b e vice-versa."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Valores trocados nas variáveis",
+          "test_code": "r = run_script()\nassert r[\"vars\"].get(\"caixa_a\") == 27 and r[\"vars\"].get(\"caixa_b\") == 12",
+          "hint_on_fail": "Use uma variável auxiliar `temp = caixa_a` antes de sobrescrever caixa_a."
+        },
+        {
+          "id": "pub-02",
+          "name": "Saída impressa correta",
+          "test_code": "r = run_script()\nassert r[\"lines\"] == [\"27 12\"]",
+          "hint_on_fail": "Imprima `print(caixa_a, caixa_b)` após trocar."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Não reatribuiu constantes 27 e 12 diretamente na troca",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nnums = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, int)]\nassert nums == [12, 27]",
+          "hint_on_fail": "Os números 12 e 27 devem aparecer apenas na inicialização inicial."
+        },
+        {
+          "id": "hid-02",
+          "name": "Tipos preservados como int",
+          "test_code": "r = run_script()\nassert type(r[\"vars\"][\"caixa_a\"]) is int and type(r[\"vars\"][\"caixa_b\"]) is int",
+          "hint_on_fail": "Mantenha os valores inteiros."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem erro em stderr",
+          "test_code": "r = run_script()\nassert r[\"stderr\"] == \"\"",
+          "hint_on_fail": "Confira se nenhuma variável foi usada antes de existir."
+        }
+      ],
+      "evaluation_criteria": [
+        "Preservação de valor durante troca.",
+        "Ausência de hardcoding na reatribuição."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Pense em trocar o conteúdo de dois copos cheios: você precisa de um terceiro copo vazio (`temp`)!"
+        },
+        {
+          "level": 2,
+          "text": "Guarde `caixa_a` em `temp`, copie `caixa_b` para `caixa_a` e coloque `temp` em `caixa_b`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\ncaixa_a = 12\ncaixa_b = 27\ntemp = ___\ncaixa_a = ___\ncaixa_b = ___\nprint(caixa_a, caixa_b)\n```"
+        }
+      ],
+      "reference_solution": "caixa_a = 12\ncaixa_b = 27\ntemp = caixa_a\ncaixa_a = caixa_b\ncaixa_b = temp\nprint(caixa_a, caixa_b)\n",
+      "solution_explanation": "Linha 1-2: definem os valores iniciais.\nLinha 3: `temp` guarda `12` antes que `caixa_a` seja sobrescrita.\nLinha 4: `caixa_a` recebe `27`.\nLinha 5: `caixa_b` recebe o `12` salvo em `temp`.\nLinha 6: imprime `27 12`.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex09",
+      "module_id": "mod-00-python-beginners",
+      "order": 9,
+      "unit": "Unidade 3 — Tipos de dados: int, float, str e bool",
+      "unit_order": 3,
+      "title": "Conhecendo os 4 Tipos: int, float, str e bool",
+      "learning_objective": "Identificar e declarar corretamente os quatro tipos primitivos do Python.",
+      "statement": "Crie exatamente quatro variáveis com os nomes e tipos abaixo:\n- `quantidade`: número inteiro `10` (`int`)\n- `altura`: número decimal `1.75` (`float`)\n- `cidade`: texto `\"Curitiba\"` (`str`)\n- `ativo`: valor lógico verdadeiro (`bool`)\n\nAo final, imprima os quatro valores em uma única linha separados por espaço usando `print(quantidade, altura, cidade, ativo)`.",
+      "context": "Diferenciar inteiro, decimal, texto e booleano evita erros clássicos de soma impossível ou ponto vs. vírgula.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "py0_primitive_types"
+      ],
+      "requirements": [
+        "Declarar `quantidade`, `altura`, `cidade` e `ativo` com os tipos exatos `int`, `float`, `str` e `bool`.",
+        "Usar ponto em `1.75` (não vírgula) e `True` com inicial maiúscula sem aspas.",
+        "Imprimir `10 1.75 Curitiba True`."
+      ],
+      "starter_code": "# Declare quantidade, altura, cidade e ativo com os tipos exatos\n",
+      "examples": [
+        {
+          "input": "(sem entrada)",
+          "output": "10 1.75 Curitiba True",
+          "explanation": "Cada variável carrega um dos quatro tipos básicos do Python."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Tipos exatos int, float, str e bool",
+          "test_code": "r = run_script()\nv = r[\"vars\"]\nassert type(v.get(\"quantidade\")) is int and type(v.get(\"altura\")) is float and type(v.get(\"cidade\")) is str and type(v.get(\"ativo\")) is bool",
+          "hint_on_fail": "Verifique aspas em Curitiba, ponto em 1.75 e True sem aspas."
+        },
+        {
+          "id": "pub-02",
+          "name": "Valores e saída corretos",
+          "test_code": "r = run_script()\nassert r[\"lines\"] == [\"10 1.75 Curitiba True\"]",
+          "hint_on_fail": "Imprima `print(quantidade, altura, cidade, ativo)`."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Valores exatos em vars",
+          "test_code": "r = run_script()\nv = r[\"vars\"]\nassert v[\"quantidade\"] == 10 and abs(v[\"altura\"] - 1.75) < 1e-9 and v[\"cidade\"] == \"Curitiba\" and v[\"ativo\"] is True",
+          "hint_on_fail": "Confira os valores solicitados no enunciado."
+        },
+        {
+          "id": "hid-02",
+          "name": "Não usou strings para números/bool",
+          "test_code": "r = run_script()\nassert type(r[\"vars\"][\"ativo\"]) is bool",
+          "hint_on_fail": "Escreva True sem aspas."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem erro em stderr",
+          "test_code": "r = run_script()\nassert r[\"stderr\"] == \"\"",
+          "hint_on_fail": "Revise nomes de variáveis."
+        }
+      ],
+      "evaluation_criteria": [
+        "Declaração dos quatro tipos fundamentais.",
+        "Uso de True booleano e separador decimal ponto."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Em Python: inteiros vão sem ponto e sem aspas, decimais usam `.` (ponto), textos usam aspas e booleanos são `True` ou `False` sem aspas."
+        },
+        {
+          "level": 2,
+          "text": "Atribua cada um dos quatro valores às variáveis pedidas e passe todas ao `print()`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nquantidade = 10\naltura = ___\ncidade = \"___\"\nativo = ___\nprint(quantidade, altura, cidade, ativo)\n```"
+        }
+      ],
+      "reference_solution": "quantidade = 10\naltura = 1.75\ncidade = \"Curitiba\"\nativo = True\nprint(quantidade, altura, cidade, ativo)\n",
+      "solution_explanation": "Linha 1: inteiro `10`.\nLinha 2: decimal `1.75` (`float`).\nLinha 3: texto `\"Curitiba\"` (`str`).\nLinha 4: booleano `True` (`bool`).\nLinha 5: exibe os quatro valores na mesma linha.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex10",
+      "module_id": "mod-00-python-beginners",
+      "order": 10,
+      "unit": "Unidade 3 — Tipos de dados: int, float, str e bool",
+      "unit_order": 3,
+      "title": "Convertendo Texto para Número (int e float)",
+      "learning_objective": "Converter strings numéricas em int e float antes de realizar multiplicação.",
+      "statement": "Considere as duas strings iniciais:\n```python\npeso_texto = \"2.5\"\nquantidade_texto = \"4\"\n```\nConverta `peso_texto` para `float` (guarde em `peso`), `quantidade_texto` para `int` (guarde em `quantidade`), calcule `peso_total = peso * quantidade` e imprima `Peso total: 10.0 kg`.",
+      "context": "Textos como `\"4\"` parecem números na tela, mas precisam ser convertidos com `int()` ou `float()` para permitir contas.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "py0_primitive_types"
+      ],
+      "requirements": [
+        "Converter `peso_texto` com `float(...)` e `quantidade_texto` com `int(...)`.",
+        "Calcular `peso_total = peso * quantidade` e imprimir `Peso total: 10.0 kg`."
+      ],
+      "starter_code": "peso_texto = \"2.5\"\nquantidade_texto = \"4\"\n# Converta para float e int, multiplique e imprima \"Peso total: 10.0 kg\"\n",
+      "examples": [
+        {
+          "input": "(sem entrada)",
+          "output": "Peso total: 10.0 kg",
+          "explanation": "2.5 * 4 resulta em 10.0 (float)."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Conversões têm os tipos corretos",
+          "test_code": "r = run_script()\nv = r[\"vars\"]\nassert type(v.get(\"peso\")) is float and type(v.get(\"quantidade\")) is int",
+          "hint_on_fail": "Use float(peso_texto) e int(quantidade_texto)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Cálculo e impressão corretos",
+          "test_code": "r = run_script()\nassert r[\"vars\"].get(\"peso_total\") == 10.0 and r[\"lines\"] == [\"Peso total: 10.0 kg\"]",
+          "hint_on_fail": "Imprima `print(f\"Peso total: {peso_total} kg\")`."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Usa chamadas float() e int() no código",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\ncalls = [n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]\nassert \"float\" in calls and \"int\" in calls",
+          "hint_on_fail": "Chame float() e int() explicitamente nas conversões."
+        },
+        {
+          "id": "hid-02",
+          "name": "Tipo do produto é float",
+          "test_code": "r = run_script()\nassert type(r[\"vars\"][\"peso_total\"]) is float",
+          "hint_on_fail": "float * int sempre gera float."
+        },
+        {
+          "id": "hid-03",
+          "name": "Saída de apenas 1 linha",
+          "test_code": "r = run_script()\nassert len(r[\"lines\"]) == 1",
+          "hint_on_fail": "Imprima apenas a linha pedida."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso de float() e int() para conversão.",
+        "Multiplicação numérica correta."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Se multiplicarmos um texto por 4 em Python (`\"2.5\" * 4`), o texto se repete (`\"2.52.52.52.5\"`) em vez de multiplicar o número!"
+        },
+        {
+          "level": 2,
+          "text": "Use `float(peso_texto)` para decimais e `int(quantidade_texto)` para inteiros antes de multiplicar."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\npeso_texto = \"2.5\"\nquantidade_texto = \"4\"\npeso = float(___)\nquantidade = int(___)\npeso_total = ___\nprint(f\"Peso total: {peso_total} kg\")\n```"
+        }
+      ],
+      "reference_solution": "peso_texto = \"2.5\"\nquantidade_texto = \"4\"\npeso = float(peso_texto)\nquantidade = int(quantidade_texto)\npeso_total = peso * quantidade\nprint(f\"Peso total: {peso_total} kg\")\n",
+      "solution_explanation": "Linha 1-2: strings originais.\nLinha 3: converte `\"2.5\"` para `2.5` (`float`).\nLinha 4: converte `\"4\"` para `4` (`int`).\nLinha 5: calcula `2.5 * 4 = 10.0`.\nLinha 6: imprime `Peso total: 10.0 kg`.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex11",
+      "module_id": "mod-00-python-beginners",
+      "order": 11,
+      "unit": "Unidade 3 — Tipos de dados: int, float, str e bool",
+      "unit_order": 3,
+      "title": "Formatando Ficha de Produto com f-string",
+      "learning_objective": "Formatar variáveis de tipos distintos (str, int, float, bool) em uma única frase com f-string e :.2f.",
+      "statement": "Com as variáveis iniciais:\n```python\nproduto = \"Caderno\"\nunidades = 4\npreco = 18.5\nem_estoque = True\n```\nUse uma `f-string` para imprimir exatamente:\n`Item: Caderno | Qtd: 4 | Preço: R$ 18.50 | Estoque: True`",
+      "context": "Em tabelas e notas fiscais, preços precisam aparecer com duas casas decimais (`18.50` em vez de `18.5`).",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "py0_primitive_types"
+      ],
+      "requirements": [
+        "Preservar as 4 variáveis iniciais.",
+        "Formatar `preco` com exatamente duas casas decimais (`{preco:.2f}`).",
+        "Imprimir exatamente `Item: Caderno | Qtd: 4 | Preço: R$ 18.50 | Estoque: True`."
+      ],
+      "starter_code": "produto = \"Caderno\"\nunidades = 4\npreco = 18.5\nem_estoque = True\n# Imprima a ficha formatada usando f-string e :.2f\n",
+      "examples": [
+        {
+          "input": "(sem entrada)",
+          "output": "Item: Caderno | Qtd: 4 | Preço: R$ 18.50 | Estoque: True",
+          "explanation": "{preco:.2f} força duas casas decimais em números float."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Formatação com duas casas decimais",
+          "test_code": "r = run_script()\nassert r[\"lines\"] == [\"Item: Caderno | Qtd: 4 | Preço: R$ 18.50 | Estoque: True\"]",
+          "hint_on_fail": "Use {preco:.2f} dentro de f\"...\"."
+        },
+        {
+          "id": "pub-02",
+          "name": "Variáveis originais preservadas",
+          "test_code": "r = run_script()\nv = r[\"vars\"]\nassert v[\"produto\"] == \"Caderno\" and v[\"unidades\"] == 4 and v[\"em_estoque\"] is True",
+          "hint_on_fail": "Mantenha os valores iniciais das variáveis."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Uso de JoinedStr (f-string) no código",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nassert any(isinstance(n, ast.JoinedStr) for n in ast.walk(tree))",
+          "hint_on_fail": "Utilize uma f-string f\"...\" para montar o texto."
+        },
+        {
+          "id": "hid-02",
+          "name": "Variáveis de todos os 4 tipos usadas",
+          "test_code": "r = run_script()\nv = r[\"vars\"]\nassert {type(v[k]) for k in (\"produto\", \"unidades\", \"preco\", \"em_estoque\")} == {str, int, float, bool}",
+          "hint_on_fail": "Mantenha os tipos originais de todas as 4 variáveis."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem erro em stderr",
+          "test_code": "r = run_script()\nassert r[\"stderr\"] == \"\"",
+          "hint_on_fail": "Confira as chaves {} na f-string."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso de f-string para combinar vários tipos.",
+        "Formatação decimal com :.2f."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Coloque a letra `f` imediatamente antes das aspas: `f\"...\"`, e ponha nomes de variáveis entre `{}`."
+        },
+        {
+          "level": 2,
+          "text": "Para `preco` mostrar `18.50` em vez de `18.5`, escreva `{preco:.2f}`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nproduto = \"Caderno\"\nunidades = 4\npreco = 18.5\nem_estoque = True\nprint(f\"Item: {produto} | Qtd: {unidades} | Preço: R$ {preco:.___} | Estoque: {___}\")\n```"
+        }
+      ],
+      "reference_solution": "produto = \"Caderno\"\nunidades = 4\npreco = 18.5\nem_estoque = True\nprint(f\"Item: {produto} | Qtd: {unidades} | Preço: R$ {preco:.2f} | Estoque: {em_estoque}\")\n",
+      "solution_explanation": "Linhas 1-4: guardam dados dos quatro tipos (`str`, `int`, `float`, `bool`).\nLinha 5: a `f-string` substitui cada `{variável}` pelo seu valor e `:.2f` garante duas casas decimais em `18.50`.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex12",
+      "module_id": "mod-00-python-beginners",
+      "order": 12,
+      "unit": "Unidade 3 — Tipos de dados: int, float, str e bool",
+      "unit_order": 3,
+      "title": "Verificando Tipos com type() e Construindo Código",
+      "learning_objective": "Combinar conversão explícita str() e bool() / type() em dados simples.",
+      "statement": "Dadas as variáveis:\n```python\nbloco = 3\nnota = 9.5\naprovado = True\n```\nConverta `bloco` e `nota` para formar uma nova string `codigo = \"B\" + str(bloco) + \"-\" + str(nota)` (ou com f-string), armazene `tipo_nota = type(nota).__name__`, e imprima duas linhas:\n1. o valor de `codigo` (`B3-9.5`)\n2. o valor de `tipo_nota` (`float`)",
+      "context": "Saber converter entre número e texto com `str()` é útil para gerar códigos identificadores e inspecionar tipos durante testes.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "py0_primitive_types"
+      ],
+      "requirements": [
+        "Criar `codigo` valendo `\"B3-9.5\"` e `tipo_nota` valendo `\"float\"` (usando `type(nota).__name__`).",
+        "Imprimir `codigo` na linha 1 e `tipo_nota` na linha 2."
+      ],
+      "starter_code": "bloco = 3\nnota = 9.5\naprovado = True\n# Monte codigo e tipo_nota e imprima ambos\n",
+      "examples": [
+        {
+          "input": "(sem entrada)",
+          "output": "B3-9.5\nfloat",
+          "explanation": "type(9.5).__name__ devolve o texto 'float'."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Variáveis codigo e tipo_nota corretas",
+          "test_code": "r = run_script()\nv = r[\"vars\"]\nassert v.get(\"codigo\") == \"B3-9.5\" and v.get(\"tipo_nota\") == \"float\"",
+          "hint_on_fail": "Use type(nota).__name__ para obter 'float'."
+        },
+        {
+          "id": "pub-02",
+          "name": "Saída em duas linhas exatas",
+          "test_code": "r = run_script()\nassert r[\"lines\"] == [\"B3-9.5\", \"float\"]",
+          "hint_on_fail": "Imprima codigo e depois tipo_nota."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Usa type() no código",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\ncalls = [n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]\nassert \"type\" in calls",
+          "hint_on_fail": "Descubra o tipo usando a função type()."
+        },
+        {
+          "id": "hid-02",
+          "name": "codigo e tipo_nota são strings",
+          "test_code": "r = run_script()\nassert type(r[\"vars\"][\"codigo\"]) is str and type(r[\"vars\"][\"tipo_nota\"]) is str",
+          "hint_on_fail": "Ambos os valores finais devem ser strings."
+        },
+        {
+          "id": "hid-03",
+          "name": "aprovado preservado como bool",
+          "test_code": "r = run_script()\nassert r[\"vars\"].get(\"aprovado\") is True",
+          "hint_on_fail": "Mantenha aprovado = True."
+        }
+      ],
+      "evaluation_criteria": [
+        "Conversão para str e inspeção com type().",
+        "Concatenação ou f-string correta."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Não podemos somar diretamente uma string `\"B\"` com o inteiro `3` usando `+` sem antes usar `str(3)` (ou usar f-string)."
+        },
+        {
+          "level": 2,
+          "text": "Use `str(bloco)` e `str(nota)` ou `f\"B{bloco}-{nota}\"`, e `type(nota).__name__` para obter o nome do tipo."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nbloco = 3\nnota = 9.5\naprovado = True\ncodigo = f\"B{bloco}-{___}\"\ntipo_nota = type(nota).___\nprint(codigo)\nprint(tipo_nota)\n```"
+        }
+      ],
+      "reference_solution": "bloco = 3\nnota = 9.5\naprovado = True\ncodigo = \"B\" + str(bloco) + \"-\" + str(nota)\ntipo_nota = type(nota).__name__\nprint(codigo)\nprint(tipo_nota)\n",
+      "solution_explanation": "Linha 1-3: valores iniciais.\nLinha 4: usa `str()` para transformar os números em texto e concatenar `B3-9.5`.\nLinha 5: pega o nome do tipo da variável `nota` (`\"float\"`).\nLinha 6-7: exibe os dois resultados.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex13",
+      "module_id": "mod-00-python-beginners",
+      "order": 13,
+      "unit": "Unidade 4 — Entrada com input() e conversão com int() e float()",
+      "unit_order": 4,
+      "title": "Boas-vindas com input()",
+      "learning_objective": "Ler um texto digitado pelo usuário usando input() e incluí-lo em uma saudação.",
+      "statement": "Escreva um programa que leia o nome de uma pessoa usando `input()` e imprima:\n`Bem-vindo(a), {nome}!`",
+      "context": "Quase todo software interativo começa lendo dados externos do usuário com `input()` em vez de deixar valores fixos no código.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "py0_input_conversion"
+      ],
+      "requirements": [
+        "Ler o nome com `input()` (sem tentar converter para número).",
+        "Imprimir exatamente `Bem-vindo(a), {nome}!` substituindo `{nome}` pelo texto lido."
+      ],
+      "starter_code": "# Leia o nome usando input() e imprima a saudação\n",
+      "examples": [
+        {
+          "input": "Lucas",
+          "output": "Bem-vindo(a), Lucas!",
+          "explanation": "input() lê 'Lucas' e o programa monta a frase."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Saudação para Lucas",
+          "test_code": "r = run_script(\"Lucas\\n\")\nassert r[\"lines\"] == [\"Bem-vindo(a), Lucas!\"]",
+          "hint_on_fail": "Confira pontuação: vírgula, parênteses em (a) e exclamação final."
+        },
+        {
+          "id": "pub-02",
+          "name": "Saudação para outro nome",
+          "test_code": "r = run_script(\"Marina\\n\")\nassert r[\"lines\"] == [\"Bem-vindo(a), Marina!\"]",
+          "hint_on_fail": "Não fixe o nome Lucas no código; leia com input()."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Nome composto",
+          "test_code": "r = run_script(\"João Pedro\\n\")\nassert r[\"lines\"] == [\"Bem-vindo(a), João Pedro!\"]",
+          "hint_on_fail": "input() já lê a linha inteira incluindo espaços."
+        },
+        {
+          "id": "hid-02",
+          "name": "Uso explícito de input()",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\ncalls = [n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]\nassert \"input\" in calls",
+          "hint_on_fail": "Chame input() para ler o nome."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem erro em stderr",
+          "test_code": "r = run_script(\"Ana\\n\")\nassert r[\"stderr\"] == \"\"",
+          "hint_on_fail": "Chame input() apenas uma vez."
+        }
+      ],
+      "evaluation_criteria": [
+        "Leitura de string com input().",
+        "Formatação correta de saída."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "`input()` lê uma linha de texto digitada pelo usuário e guarda em uma variável."
+        },
+        {
+          "level": 2,
+          "text": "Guarde o resultado de `input()` em `nome` e imprima usando f-string `f\"Bem-vindo(a), {nome}!\"`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nnome = input()\nprint(f\"Bem-vindo(a), {___}!\")\n```"
+        }
+      ],
+      "reference_solution": "nome = input()\nprint(f\"Bem-vindo(a), {nome}!\")\n",
+      "solution_explanation": "Linha 1: lê o nome digitado como `str` e armazena em `nome`.\nLinha 2: insere o valor de `nome` na frase esperada.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex14",
+      "module_id": "mod-00-python-beginners",
+      "order": 14,
+      "unit": "Unidade 4 — Entrada com input() e conversão com int() e float()",
+      "unit_order": 4,
+      "title": "Dobro de um Número Lido com int(input())",
+      "learning_objective": "Converter entrada lida por input() para int antes de multiplicar por 2.",
+      "statement": "Leia um número inteiro usando `int(input())`, calcule o dobro desse número e imprima exatamente:\n`Dobro: {resultado}`",
+      "context": "Se esquecermos `int()`, `\"5\" * 2` viraria `\"55\"` em vez de `10`. Converter na entrada previne esse erro clássico.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "py0_input_conversion"
+      ],
+      "requirements": [
+        "Ler a entrada convertendo para inteiro com `int(input())`.",
+        "Imprimir `Dobro: {resultado}` para inteiros positivos, zero ou negativos."
+      ],
+      "starter_code": "# Leia um número inteiro e exiba \"Dobro: <valor>\"\n",
+      "examples": [
+        {
+          "input": "7",
+          "output": "Dobro: 14",
+          "explanation": "7 convertido para int e multiplicado por 2 resulta em 14."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Dobro de inteiro positivo",
+          "test_code": "r = run_script(\"7\\n\")\nassert r[\"lines\"] == [\"Dobro: 14\"]",
+          "hint_on_fail": "Use int(input()) e multiplique por 2."
+        },
+        {
+          "id": "pub-02",
+          "name": "Dobro de 25",
+          "test_code": "r = run_script(\"25\\n\")\nassert r[\"lines\"] == [\"Dobro: 50\"]",
+          "hint_on_fail": "Confira o formato 'Dobro: X'."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Caso de borda zero",
+          "test_code": "r = run_script(\"0\\n\")\nassert r[\"lines\"] == [\"Dobro: 0\"]",
+          "hint_on_fail": "O dobro de 0 é 0."
+        },
+        {
+          "id": "hid-02",
+          "name": "Número negativo",
+          "test_code": "r = run_script(\"-8\\n\")\nassert r[\"lines\"] == [\"Dobro: -16\"]",
+          "hint_on_fail": "int(\"-8\") funciona normalmente para negativos."
+        },
+        {
+          "id": "hid-03",
+          "name": "Converte usando int()",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\ncalls = [n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]\nassert \"int\" in calls and \"input\" in calls",
+          "hint_on_fail": "Converta a saída de input() com int()."
+        }
+      ],
+      "evaluation_criteria": [
+        "Conversão de input() com int().",
+        "Funcionamento correto com zero e negativos."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Lembre-se: `input()` devolve texto; envolva com `int(input())` para obter um número inteiro."
+        },
+        {
+          "level": 2,
+          "text": "Leia `n = int(input())`, calcule `dobro = n * 2` e imprima com `print(\"Dobro:\", dobro)`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nn = int(input())\ndobro = ___\nprint(\"Dobro:\", ___)\n```"
+        }
+      ],
+      "reference_solution": "n = int(input())\ndobro = n * 2\nprint(\"Dobro:\", dobro)\n",
+      "solution_explanation": "Linha 1: lê uma linha e converte para inteiro (`int`).\nLinha 2: calcula o dobro multiplicando por `2`.\nLinha 3: imprime `\"Dobro:\"` seguido do resultado.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex15",
+      "module_id": "mod-00-python-beginners",
+      "order": 15,
+      "unit": "Unidade 4 — Entrada com input() e conversão com int() e float()",
+      "unit_order": 4,
+      "title": "Total de Compra com Preço Decimal e Quantidade",
+      "learning_objective": "Combinar leitura de float(input()) e int(input()) em uma ordem específica de entrada.",
+      "statement": "Escreva um programa que leia **duas linhas** da entrada:\n1. Primeira linha: preço unitário de um produto (número decimal com `float(input())`).\n2. Segunda linha: quantidade comprada (número inteiro com `int(input())`).\n\nCalcule `total = preco * quantidade` e imprima exatamente:\n`Total: R$ {total:.2f}`",
+      "context": "Em sistemas de vendas e orçamento, preços têm centavos (`float`) e quantidades de itens são inteiras (`int`).",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "py0_input_conversion"
+      ],
+      "requirements": [
+        "Ler primeiro o preço (`float(input())`) e depois a quantidade (`int(input())`).",
+        "Exibir exatamente 2 casas decimais após `R$ `."
+      ],
+      "starter_code": "# Linha 1: float(input()) para preço\n# Linha 2: int(input()) para quantidade\n",
+      "examples": [
+        {
+          "input": "12.50\n3",
+          "output": "Total: R$ 37.50",
+          "explanation": "12.50 * 3 = 37.50 formatado com duas casas decimais."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Compra padrão com decimal",
+          "test_code": "r = run_script(\"12.50\\n3\\n\")\nassert r[\"lines\"] == [\"Total: R$ 37.50\"]",
+          "hint_on_fail": "Use :.2f para garantir duas casas decimais."
+        },
+        {
+          "id": "pub-02",
+          "name": "Preço inteiro convertido em float",
+          "test_code": "r = run_script(\"20\\n2\\n\")\nassert r[\"lines\"] == [\"Total: R$ 40.00\"]",
+          "hint_on_fail": "float(\"20\") funciona tanto para inteiros quanto decimais."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Quantidade zero",
+          "test_code": "r = run_script(\"19.99\\n0\\n\")\nassert r[\"lines\"] == [\"Total: R$ 0.00\"]",
+          "hint_on_fail": "Quando quantidade é 0, total deve ser 0.00."
+        },
+        {
+          "id": "hid-02",
+          "name": "Centavos fracionados",
+          "test_code": "r = run_script(\"3.333\\n3\\n\")\nassert r[\"lines\"] == [\"Total: R$ 10.00\"]",
+          "hint_on_fail": "Formate apenas na exibição final com :.2f."
+        },
+        {
+          "id": "hid-03",
+          "name": "Leitura com float e int",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\ncalls = [n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]\nassert \"float\" in calls and \"int\" in calls",
+          "hint_on_fail": "Converta preço com float() e quantidade com int()."
+        }
+      ],
+      "evaluation_criteria": [
+        "Ordem correta das leituras.",
+        "Uso combinado de float(), int() e :.2f."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Cada chamada a `input()` consome uma linha da entrada."
+        },
+        {
+          "level": 2,
+          "text": "Chame `float(input())` primeiro para o preço e `int(input())` em seguida para a quantidade."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\npreco = float(input())\nquantidade = int(input())\ntotal = ___\nprint(f\"Total: R$ {total:.___}\")\n```"
+        }
+      ],
+      "reference_solution": "preco = float(input())\nquantidade = int(input())\ntotal = preco * quantidade\nprint(f\"Total: R$ {total:.2f}\")\n",
+      "solution_explanation": "Linha 1: lê o preço decimal com `float(input())`.\nLinha 2: lê a quantidade inteira com `int(input())`.\nLinha 3: multiplica preço pela quantidade.\nLinha 4: imprime `Total: R$` com 2 casas decimais.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex16",
+      "module_id": "mod-00-python-beginners",
+      "order": 16,
+      "unit": "Unidade 4 — Entrada com input() e conversão com int() e float()",
+      "unit_order": 4,
+      "title": "Conversor de Idade para Dias e Horas",
+      "learning_objective": "Ler string e int em sequência, executar duas conversões aritméticas derivadas e formatar a frase final.",
+      "statement": "Leia:\n1. O nome da pessoa (`str`, primeira linha).\n2. A idade em anos completos (`int`, segunda linha).\n\nConsidere `1 ano = 365 dias` e `1 dia = 24 horas`. Calcule a quantidade equivalente de dias e horas e imprima:\n`{nome}: {dias} dias ({horas} horas)`",
+      "context": "Combinar texto lido diretamente com números convertidos e cálculos encadeados consolida o fluxo Entrada → Cálculo → Saída.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "py0_input_conversion"
+      ],
+      "requirements": [
+        "Ler o nome com `input()` e a idade com `int(input())`.",
+        "Calcular `dias = idade * 365` e `horas = dias * 24`.",
+        "Imprimir exatamente no formato `{nome}: {dias} dias ({horas} horas)`."
+      ],
+      "starter_code": "# Leia nome (texto) e idade (inteiro) e calcule dias e horas\n",
+      "examples": [
+        {
+          "input": "Beatriz\n2",
+          "output": "Beatriz: 730 dias (17520 horas)",
+          "explanation": "2 * 365 = 730 dias e 730 * 24 = 17520 horas."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Conversão para 2 anos",
+          "test_code": "r = run_script(\"Beatriz\\n2\\n\")\nassert r[\"lines\"] == [\"Beatriz: 730 dias (17520 horas)\"]",
+          "hint_on_fail": "Use dias = idade * 365 e horas = dias * 24."
+        },
+        {
+          "id": "pub-02",
+          "name": "Conversão para 20 anos",
+          "test_code": "r = run_script(\"Rafael\\n20\\n\")\nassert r[\"lines\"] == [\"Rafael: 7300 dias (175200 horas)\"]",
+          "hint_on_fail": "Confira parênteses e espaços na saída."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Caso limite 0 anos",
+          "test_code": "r = run_script(\"Bebê\\n0\\n\")\nassert r[\"lines\"] == [\"Bebê: 0 dias (0 horas)\"]",
+          "hint_on_fail": "Com idade 0, dias e horas devem ser 0."
+        },
+        {
+          "id": "hid-02",
+          "name": "Caso 1 ano",
+          "test_code": "r = run_script(\"Ana\\n1\\n\")\nassert r[\"lines\"] == [\"Ana: 365 dias (8760 horas)\"]",
+          "hint_on_fail": "1 ano equivale a 365 dias e 8760 horas."
+        },
+        {
+          "id": "hid-03",
+          "name": "Usa exatamente 2 chamadas input()",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\ncalls = [n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]\nassert calls.count(\"input\") == 2",
+          "hint_on_fail": "Chame input() duas vezes: nome e idade."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso adequado de str e int na entrada.",
+        "Cálculos encadeados sem erros de concatenação."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Leia o nome sem conversão e a idade convertendo para `int`."
+        },
+        {
+          "level": 2,
+          "text": "Depois que tiver `dias`, basta multiplicar `dias` por `24` para obter `horas`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nnome = input()\nidade = int(input())\ndias = ___\nhoras = ___\nprint(f\"{nome}: {dias} dias ({horas} horas)\")\n```"
+        }
+      ],
+      "reference_solution": "nome = input()\nidade = int(input())\ndias = idade * 365\nhoras = dias * 24\nprint(f\"{nome}: {dias} dias ({horas} horas)\")\n",
+      "solution_explanation": "Linha 1: lê o nome como texto.\nLinha 2: lê a idade convertida para inteiro.\nLinha 3: calcula total de dias (`idade * 365`).\nLinha 4: calcula total de horas (`dias * 24`).\nLinha 5: exibe a frase completa formatada.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex17",
+      "module_id": "mod-00-python-beginners",
+      "order": 17,
+      "unit": "Unidade 5 — Operações aritméticas (+, -, *, /)",
+      "unit_order": 5,
+      "title": "Quatro Operações Básicas (+, -, *, /)",
+      "learning_objective": "Aplicar soma, subtração, multiplicação e divisão decimal sobre dois inteiros lidos.",
+      "statement": "Leia dois números inteiros `a` e `b` (com `b` diferente de zero). Imprima quatro linhas com os resultados:\n1. `Soma: {a + b}`\n2. `Diferença: {a - b}`\n3. `Produto: {a * b}`\n4. `Divisão: {(a / b):.2f}`",
+      "context": "Dominar os quatro operadores e perceber que `/` gera resultado decimal é a base de todo cálculo numérico.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "py0_basic_arithmetic"
+      ],
+      "requirements": [
+        "Ler `a` e `b` como inteiros usando `int(input())`.",
+        "Imprimir as 4 linhas com os rótulos exatos e a divisão formatada com 2 casas decimais (`:.2f`)."
+      ],
+      "starter_code": "# Leia dois inteiros a e b e imprima Soma, Diferença, Produto e Divisão\n",
+      "examples": [
+        {
+          "input": "10\n4",
+          "output": "Soma: 14\nDiferença: 6\nProduto: 40\nDivisão: 2.50",
+          "explanation": "10 + 4 = 14, 10 - 4 = 6, 10 * 4 = 40 e 10 / 4 = 2.50."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Operações para 10 e 4",
+          "test_code": "r = run_script(\"10\\n4\\n\")\nassert r[\"lines\"] == [\"Soma: 14\", \"Diferença: 6\", \"Produto: 40\", \"Divisão: 2.50\"]",
+          "hint_on_fail": "Confira os acentos em Diferença e Divisão e o :.2f na divisão."
+        },
+        {
+          "id": "pub-02",
+          "name": "Divisão exata ainda mostra .00",
+          "test_code": "r = run_script(\"9\\n3\\n\")\nassert r[\"lines\"] == [\"Soma: 12\", \"Diferença: 6\", \"Produto: 27\", \"Divisão: 3.00\"]",
+          "hint_on_fail": "Formate a divisão sempre com :.2f."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Entradas negativas",
+          "test_code": "r = run_script(\"-6\\n3\\n\")\nassert r[\"lines\"] == [\"Soma: -3\", \"Diferença: -9\", \"Produto: -18\", \"Divisão: -2.00\"]",
+          "hint_on_fail": "Sinais negativos funcionam diretamente nos operadores."
+        },
+        {
+          "id": "hid-02",
+          "name": "Dízima formatada em 2 casas",
+          "test_code": "r = run_script(\"7\\n3\\n\")\nassert r[\"lines\"] == [\"Soma: 10\", \"Diferença: 4\", \"Produto: 21\", \"Divisão: 2.33\"]",
+          "hint_on_fail": "7 / 3 formatado com :.2f resulta em 2.33."
+        },
+        {
+          "id": "hid-03",
+          "name": "Numerador zero",
+          "test_code": "r = run_script(\"0\\n5\\n\")\nassert r[\"lines\"] == [\"Soma: 5\", \"Diferença: -5\", \"Produto: 0\", \"Divisão: 0.00\"]",
+          "hint_on_fail": "0 dividido por 5 deve dar 0.00."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso correto de +, -, *, /.",
+        "Formatação decimal consistente na divisão."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Use `int(input())` duas vezes para ler `a` e `b`."
+        },
+        {
+          "level": 2,
+          "text": "Calcule cada operação e use `:.2f` apenas na quarta linha (`Divisão`)."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\na = int(input())\nb = int(input())\nprint(f\"Soma: {a + b}\")\nprint(f\"Diferença: {___}\")\nprint(f\"Produto: {___}\")\nprint(f\"Divisão: {(a / b):.2f}\")\n```"
+        }
+      ],
+      "reference_solution": "a = int(input())\nb = int(input())\nprint(f\"Soma: {a + b}\")\nprint(f\"Diferença: {a - b}\")\nprint(f\"Produto: {a * b}\")\nprint(f\"Divisão: {(a / b):.2f}\")\n",
+      "solution_explanation": "Linha 1-2: leem os dois números inteiros.\nLinhas 3-5: exibem soma, subtração e multiplicação.\nLinha 6: calcula a divisão decimal `/` e formata com 2 casas.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex18",
+      "module_id": "mod-00-python-beginners",
+      "order": 18,
+      "unit": "Unidade 5 — Operações aritméticas (+, -, *, /)",
+      "unit_order": 5,
+      "title": "Média Ponderada de Duas Provas",
+      "learning_objective": "Calcular média ponderada respeitando os pesos antes da divisão pela soma dos pesos.",
+      "statement": "Um curso avalia duas provas: a Prova 1 tem **peso 2** e a Prova 2 tem **peso 3**.\n\nLeia as duas notas (`float(input())`) e calcule:\n$$\\text{media} = \\frac{p_1 \\cdot 2 + p_2 \\cdot 3}{5}$$\n\nImprima exatamente:\n`Média: {media:.2f}`",
+      "context": "Médias ponderadas aparecem em notas acadêmicas, séries financeiras e avaliações com pesos diferentes.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "py0_basic_arithmetic"
+      ],
+      "requirements": [
+        "Ler `p1` e `p2` com `float(input())`.",
+        "Multiplicar pelos pesos `2` e `3` e dividir a soma inteira por `5`.",
+        "Imprimir `Média: {media:.2f}`."
+      ],
+      "starter_code": "# Leia p1 e p2 (float) e calcule (p1 * 2 + p2 * 3) / 5\n",
+      "examples": [
+        {
+          "input": "7.0\n8.5",
+          "output": "Média: 7.90",
+          "explanation": "(7.0*2 + 8.5*3) / 5 = (14 + 25.5) / 5 = 7.90."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Notas diferentes",
+          "test_code": "r = run_script(\"7.0\\n8.5\\n\")\nassert r[\"lines\"] == [\"Média: 7.90\"]",
+          "hint_on_fail": "Não se esqueça dos parênteses ao redor do numerador (p1 * 2 + p2 * 3)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Notas iguais resultam na própria nota",
+          "test_code": "r = run_script(\"6.0\\n6.0\\n\")\nassert r[\"lines\"] == [\"Média: 6.00\"]",
+          "hint_on_fail": "Divida por 5 (soma dos pesos 2 + 3), não por 2."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Peso maior na Prova 2",
+          "test_code": "r = run_script(\"0.0\\n10.0\\n\")\nassert r[\"lines\"] == [\"Média: 6.00\"]",
+          "hint_on_fail": "p1 tem peso 2 e p2 tem peso 3."
+        },
+        {
+          "id": "hid-02",
+          "name": "Notas máximas",
+          "test_code": "r = run_script(\"10\\n10\\n\")\nassert r[\"lines\"] == [\"Média: 10.00\"]",
+          "hint_on_fail": "Formate com :.2f."
+        },
+        {
+          "id": "hid-03",
+          "name": "Notas nulas",
+          "test_code": "r = run_script(\"0\\n0\\n\")\nassert r[\"lines\"] == [\"Média: 0.00\"]",
+          "hint_on_fail": "Deve imprimir Média: 0.00."
+        }
+      ],
+      "evaluation_criteria": [
+        "Multiplicação por pesos e soma antes da divisão.",
+        "Formatação decimal exata."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Multiplique cada nota pelo seu peso e só depois divida pela soma dos pesos (`2 + 3 = 5`)."
+        },
+        {
+          "level": 2,
+          "text": "Coloque toda a soma ponderada entre parênteses antes de `/ 5`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\np1 = float(input())\np2 = float(input())\nmedia = (p1 * ___ + p2 * ___) / ___\nprint(f\"Média: {media:.2f}\")\n```"
+        }
+      ],
+      "reference_solution": "p1 = float(input())\np2 = float(input())\nmedia = (p1 * 2 + p2 * 3) / 5\nprint(f\"Média: {media:.2f}\")\n",
+      "solution_explanation": "Linha 1-2: leem as notas em ponto flutuante.\nLinha 3: multiplica cada nota por seu peso, soma tudo entre parênteses e divide por `5`.\nLinha 4: imprime `Média:` com 2 casas decimais.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex19",
+      "module_id": "mod-00-python-beginners",
+      "order": 19,
+      "unit": "Unidade 5 — Operações aritméticas (+, -, *, /)",
+      "unit_order": 5,
+      "title": "Fatura de Energia Elétrica",
+      "learning_objective": "Combinar multiplicação de consumo por tarifa com soma de taxa fixa.",
+      "statement": "Leia dois números decimais (`float(input())`):\n1. `consumo_kwh`: consumo de energia em kWh.\n2. `tarifa`: preço de cada kWh em reais.\n\nAlém do consumo (`consumo_kwh * tarifa`), toda fatura possui uma **taxa fixa de R$ 15.00**. Calcule o valor final e imprima:\n`Fatura: R$ {total:.2f}`",
+      "context": "Contas de serviços (energia, água, internet) combinam uma parcela proporcional ao uso e uma assinatura fixa.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "py0_basic_arithmetic"
+      ],
+      "requirements": [
+        "Ler `consumo_kwh` e `tarifa` como `float`.",
+        "Somar `consumo_kwh * tarifa + 15.0`.",
+        "Imprimir `Fatura: R$ {total:.2f}`."
+      ],
+      "starter_code": "# Leia consumo_kwh e tarifa (float), some a taxa fixa de 15.00 e exiba a fatura\n",
+      "examples": [
+        {
+          "input": "120\n0.85",
+          "output": "Fatura: R$ 117.00",
+          "explanation": "120 * 0.85 = 102.00; + 15.00 = 117.00."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Consumo residencial padrão",
+          "test_code": "r = run_script(\"120\\n0.85\\n\")\nassert r[\"lines\"] == [\"Fatura: R$ 117.00\"]",
+          "hint_on_fail": "Multiplique consumo por tarifa e depois some 15.00."
+        },
+        {
+          "id": "pub-02",
+          "name": "Consumo zero ainda paga taxa fixa",
+          "test_code": "r = run_script(\"0\\n0.90\\n\")\nassert r[\"lines\"] == [\"Fatura: R$ 15.00\"]",
+          "hint_on_fail": "Mesmo com consumo 0, a taxa fixa de 15.00 é cobrada."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Consumo fracionado",
+          "test_code": "r = run_script(\"55.5\\n0.80\\n\")\nassert r[\"lines\"] == [\"Fatura: R$ 59.40\"]",
+          "hint_on_fail": "55.5 * 0.80 + 15.0 = 59.40."
+        },
+        {
+          "id": "hid-02",
+          "name": "Tarifa alta",
+          "test_code": "r = run_script(\"200\\n1.125\\n\")\nassert r[\"lines\"] == [\"Fatura: R$ 240.00\"]",
+          "hint_on_fail": "Confira a multiplicação e o formato :.2f."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem erro em stderr",
+          "test_code": "r = run_script(\"10\\n1.0\\n\")\nassert r[\"stderr\"] == \"\"",
+          "hint_on_fail": "Verifique nomes das variáveis."
+        }
+      ],
+      "evaluation_criteria": [
+        "Multiplicação e adição de parcela fixa.",
+        "Formatação monetária com :.2f."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "O custo variável vem da multiplicação; a taxa fixa de `15.0` soma ao resultado."
+        },
+        {
+          "level": 2,
+          "text": "Leia ambos com `float(input())`, calcule `total = consumo_kwh * tarifa + 15.0` e imprima."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nconsumo_kwh = float(input())\ntarifa = float(input())\ntotal = ___ * ___ + 15.0\nprint(f\"Fatura: R$ {total:.2f}\")\n```"
+        }
+      ],
+      "reference_solution": "consumo_kwh = float(input())\ntarifa = float(input())\ntotal = consumo_kwh * tarifa + 15.0\nprint(f\"Fatura: R$ {total:.2f}\")\n",
+      "solution_explanation": "Linha 1-2: leem consumo e tarifa em `float`.\nLinha 3: multiplica consumo pela tarifa e soma a taxa fixa de `15.0`.\nLinha 4: formata o resultado com duas casas decimais.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex20",
+      "module_id": "mod-00-python-beginners",
+      "order": 20,
+      "unit": "Unidade 5 — Operações aritméticas (+, -, *, /)",
+      "unit_order": 5,
+      "title": "Planejador de Viagem: Tempo e Combustível",
+      "learning_objective": "Calcular duas razões físicas independentes a partir de três entradas float.",
+      "statement": "Leia três números decimais (`float(input())`), nesta ordem:\n1. `distancia_km`: distância da viagem em km.\n2. `velocidade_kmh`: velocidade média em km/h (maior que 0).\n3. `km_por_litro`: rendimento do veículo em km/L (maior que 0).\n\nCalcule `tempo_h = distancia_km / velocidade_kmh` e `litros = distancia_km / km_por_litro`, e imprima exatamente:\n`Tempo: {tempo_h:.2f} h | Litros: {litros:.2f} L`",
+      "context": "Combinar múltiplas divisões reais a partir de dados de entrada exige atenção à ordem de leitura e às unidades.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "py0_basic_arithmetic"
+      ],
+      "requirements": [
+        "Ler as três variáveis como `float` exatamente na ordem dada.",
+        "Calcular `tempo_h` e `litros` usando `/`.",
+        "Imprimir no formato `Tempo: X.XX h | Litros: Y.YY L`."
+      ],
+      "starter_code": "# Leia distancia_km, velocidade_kmh e km_por_litro e calcule tempo e litros\n",
+      "examples": [
+        {
+          "input": "300\n100\n12.5",
+          "output": "Tempo: 3.00 h | Litros: 24.00 L",
+          "explanation": "300 / 100 = 3.00 h e 300 / 12.5 = 24.00 L."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Viagem de 300 km",
+          "test_code": "r = run_script(\"300\\n100\\n12.5\\n\")\nassert r[\"lines\"] == [\"Tempo: 3.00 h | Litros: 24.00 L\"]",
+          "hint_on_fail": "Confira as unidades h e L e a barra vertical |."
+        },
+        {
+          "id": "pub-02",
+          "name": "Valores com dízima",
+          "test_code": "r = run_script(\"150\\n80\\n11\\n\")\nassert r[\"lines\"] == [\"Tempo: 1.88 h | Litros: 13.64 L\"]",
+          "hint_on_fail": "150/80=1.875 (-> 1.88) e 150/11=13.636... (-> 13.64)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Distância zero",
+          "test_code": "r = run_script(\"0\\n90\\n10\\n\")\nassert r[\"lines\"] == [\"Tempo: 0.00 h | Litros: 0.00 L\"]",
+          "hint_on_fail": "Com distância 0, tempo e litros valem 0.00."
+        },
+        {
+          "id": "hid-02",
+          "name": "Consumo e velocidade decimais",
+          "test_code": "r = run_script(\"45.5\\n65.0\\n13.0\\n\")\nassert r[\"lines\"] == [\"Tempo: 0.70 h | Litros: 3.50 L\"]",
+          "hint_on_fail": "Use float(input()) para todos os 3 valores."
+        },
+        {
+          "id": "hid-03",
+          "name": "3 chamadas input() e 3 float()",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\ncalls = [n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]\nassert calls.count(\"input\") == 3 and calls.count(\"float\") == 3",
+          "hint_on_fail": "Converta as 3 entradas para float."
+        }
+      ],
+      "evaluation_criteria": [
+        "Leitura ordenada de 3 valores float.",
+        "Cálculo correto de duas divisões reais e formatação."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Tempo = distância dividido pela velocidade; Litros = distância dividido pelo consumo (km/L)."
+        },
+        {
+          "level": 2,
+          "text": "Leia as três linhas na sequência com `float(input())`, calcule os dois quocientes e monte a f-string."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\ndistancia_km = float(input())\nvelocidade_kmh = float(input())\nkm_por_litro = float(input())\ntempo_h = ___\nlitros = ___\nprint(f\"Tempo: {tempo_h:.2f} h | Litros: {litros:.2f} L\")\n```"
+        }
+      ],
+      "reference_solution": "distancia_km = float(input())\nvelocidade_kmh = float(input())\nkm_por_litro = float(input())\ntempo_h = distancia_km / velocidade_kmh\nlitros = distancia_km / km_por_litro\nprint(f\"Tempo: {tempo_h:.2f} h | Litros: {litros:.2f} L\")\n",
+      "solution_explanation": "Linhas 1-3: leem os três dados decimais.\nLinha 4: divide distância pela velocidade média.\nLinha 5: divide distância pelo rendimento do veículo.\nLinha 6: imprime os dois resultados com duas casas decimais.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex21",
+      "module_id": "mod-00-python-beginners",
+      "order": 21,
+      "unit": "Unidade 6 — Divisão inteira (//) e resto (%)",
+      "unit_order": 6,
+      "title": "Empacotamento em Caixas: Quociente (//) e Resto (%)",
+      "learning_objective": "Aplicar // e % para obter número inteiro de grupos completos e a sobra restante.",
+      "statement": "Leia dois números inteiros:\n1. `itens`: total de peças produzidas.\n2. `capacidade`: quantas peças cabem em cada caixa (maior que 0).\n\nUse `//` e `%` para imprimir duas linhas:\n1. `Caixas cheias: {caixas}`\n2. `Sobram: {sobra}`",
+      "context": "Empacotamento, paginação e distribuição em lotes usam divisão inteira e resto para não cortar itens ao meio.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "py0_floor_mod"
+      ],
+      "requirements": [
+        "Utilizar os operadores `//` e `%` no código.",
+        "Imprimir exatamente `Caixas cheias: X` e `Sobram: Y`."
+      ],
+      "starter_code": "# Leia itens e capacidade (int) e use // e %\n",
+      "examples": [
+        {
+          "input": "29\n6",
+          "output": "Caixas cheias: 4\nSobram: 5",
+          "explanation": "4 caixas de 6 comportam 24 peças, restando 5 peças soltas."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Divisão não exata 29 por 6",
+          "test_code": "r = run_script(\"29\\n6\\n\")\nassert r[\"lines\"] == [\"Caixas cheias: 4\", \"Sobram: 5\"]",
+          "hint_on_fail": "29 // 6 = 4 e 29 % 6 = 5."
+        },
+        {
+          "id": "pub-02",
+          "name": "Divisão exata 24 por 6",
+          "test_code": "r = run_script(\"24\\n6\\n\")\nassert r[\"lines\"] == [\"Caixas cheias: 4\", \"Sobram: 0\"]",
+          "hint_on_fail": "Quando é múltiplo exato, o resto % é 0."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Menos itens que uma caixa",
+          "test_code": "r = run_script(\"3\\n10\\n\")\nassert r[\"lines\"] == [\"Caixas cheias: 0\", \"Sobram: 3\"]",
+          "hint_on_fail": "3 // 10 = 0 e 3 % 10 = 3."
+        },
+        {
+          "id": "hid-02",
+          "name": "Zero itens",
+          "test_code": "r = run_script(\"0\\n5\\n\")\nassert r[\"lines\"] == [\"Caixas cheias: 0\", \"Sobram: 0\"]",
+          "hint_on_fail": "Com 0 itens, caixas e sobra são 0."
+        },
+        {
+          "id": "hid-03",
+          "name": "Uso obrigatório de // e %",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nops = {type(n.op) for n in ast.walk(tree) if isinstance(n, ast.BinOp)}\nassert ast.FloorDiv in ops and ast.Mod in ops",
+          "hint_on_fail": "Utilize os operadores // e %."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso de // para caixas inteiras.",
+        "Uso de % para resto."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Lembre-se: `//` dá apenas a parte inteira da divisão; `%` dá o que sobrou fora da divisão inteira."
+        },
+        {
+          "level": 2,
+          "text": "Leia `itens` e `capacidade` como `int`, calcule `itens // capacidade` e `itens % capacidade`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nitens = int(input())\ncapacidade = int(input())\ncaixas = itens // ___\nsobra = itens % ___\nprint(f\"Caixas cheias: {caixas}\")\nprint(f\"Sobram: {sobra}\")\n```"
+        }
+      ],
+      "reference_solution": "itens = int(input())\ncapacidade = int(input())\ncaixas = itens // capacidade\nsobra = itens % capacidade\nprint(f\"Caixas cheias: {caixas}\")\nprint(f\"Sobram: {sobra}\")\n",
+      "solution_explanation": "Linha 1-2: leem inteiros `itens` e `capacidade`.\nLinha 3: `//` calcula quantas caixas ficam completas.\nLinha 4: `%` calcula quantos itens sobram.\nLinha 5-6: exibem as duas respostas.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex22",
+      "module_id": "mod-00-python-beginners",
+      "order": 22,
+      "unit": "Unidade 6 — Divisão inteira (//) e resto (%)",
+      "unit_order": 6,
+      "title": "Separando Centena, Dezena e Unidade",
+      "learning_objective": "Extrair dígitos individuais de um número inteiro usando apenas // e %.",
+      "statement": "Leia um número inteiro de 3 dígitos (`100` a `999`) com `int(input())`. Usando `//` e `%` (sem converter para texto!), separe os dígitos `centena`, `dezena` e `unidade`, calcule `soma = centena + dezena + unidade`, e imprima duas linhas:\n1. `Dígitos: {centena} {dezena} {unidade}`\n2. `Soma: {soma}`",
+      "context": "Extrair dígitos com matemática inteira mostra como sistemas numéricos de base 10 funcionam na prática usando `// 10` e `% 10`.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "py0_floor_mod"
+      ],
+      "requirements": [
+        "Não converter o número para `str` para fatiar dígitos; usar `//` e `%`.",
+        "Imprimir exatamente `Dígitos: C D U` e `Soma: S`."
+      ],
+      "starter_code": "# Leia n (100 a 999) e extraia centena, dezena e unidade com // e %\n",
+      "examples": [
+        {
+          "input": "472",
+          "output": "Dígitos: 4 7 2\nSoma: 13",
+          "explanation": "472 // 100 = 4, (472 // 10) % 10 = 7, 472 % 10 = 2; 4 + 7 + 2 = 13."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Número 472",
+          "test_code": "r = run_script(\"472\\n\")\nassert r[\"lines\"] == [\"Dígitos: 4 7 2\", \"Soma: 13\"]",
+          "hint_on_fail": "Unidade é n % 10; centena é n // 100; dezena é (n // 10) % 10."
+        },
+        {
+          "id": "pub-02",
+          "name": "Número com zeros internos 509",
+          "test_code": "r = run_script(\"509\\n\")\nassert r[\"lines\"] == [\"Dígitos: 5 0 9\", \"Soma: 14\"]",
+          "hint_on_fail": "Confira o dígito do meio quando vale 0."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Limite inferior 100",
+          "test_code": "r = run_script(\"100\\n\")\nassert r[\"lines\"] == [\"Dígitos: 1 0 0\", \"Soma: 1\"]",
+          "hint_on_fail": "Para 100, os dígitos são 1, 0 e 0."
+        },
+        {
+          "id": "hid-02",
+          "name": "Limite superior 999",
+          "test_code": "r = run_script(\"999\\n\")\nassert r[\"lines\"] == [\"Dígitos: 9 9 9\", \"Soma: 27\"]",
+          "hint_on_fail": "Para 999, soma deve ser 27."
+        },
+        {
+          "id": "hid-03",
+          "name": "Usa // e % sem fatiamento de string",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nops = {type(n.op) for n in ast.walk(tree) if isinstance(n, ast.BinOp)}\nhas_sub = any(isinstance(n, ast.Subscript) for n in ast.walk(tree))\nassert ast.FloorDiv in ops and ast.Mod in ops and not has_sub",
+          "hint_on_fail": "Extraia os dígitos usando // e % sem usar [índice]."
+        }
+      ],
+      "evaluation_criteria": [
+        "Extração matemática de dígitos.",
+        "Ausência de slicing de string."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Dividir por `100` (`n // 100`) elimina os dois últimos dígitos, revelando a centena."
+        },
+        {
+          "level": 2,
+          "text": "Para a unidade faça `n % 10`. Para a dezena, remova a unidade com `n // 10` e pegue o último dígito com `% 10`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nn = int(input())\ncentena = n // 100\ndezena = (n // 10) % ___\nunidade = n % ___\nsoma = centena + dezena + unidade\nprint(f\"Dígitos: {centena} {dezena} {unidade}\")\nprint(f\"Soma: {soma}\")\n```"
+        }
+      ],
+      "reference_solution": "n = int(input())\ncentena = n // 100\ndezena = (n // 10) % 10\nunidade = n % 10\nsoma = centena + dezena + unidade\nprint(f\"Dígitos: {centena} {dezena} {unidade}\")\nprint(f\"Soma: {soma}\")\n",
+      "solution_explanation": "Linha 1: lê o inteiro de 3 dígitos.\nLinha 2: obtém a centena com `// 100`.\nLinha 3: elimina a unidade (`// 10`) e extrai a dezena (`% 10`).\nLinha 4: extrai a unidade com `% 10`.\nLinha 5-7: soma os dígitos e imprime as duas linhas.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex23",
+      "module_id": "mod-00-python-beginners",
+      "order": 23,
+      "unit": "Unidade 6 — Divisão inteira (//) e resto (%)",
+      "unit_order": 6,
+      "title": "Conversor de Segundos em Horas, Minutos e Segundos",
+      "learning_objective": "Encadear divisões inteiras (//) e restos (%) para decompor segundos em H:M:S.",
+      "statement": "Leia uma quantidade inteira não negativa de segundos (`total_seg = int(input())`) e converta para horas, minutos e segundos restantes (`1 hora = 3600 segundos`, `1 minuto = 60 segundos`).\n\nImprima exatamente no formato:\n`{horas}h {minutos}m {segundos}s`",
+      "context": "Timers, logs de execução e cronômetros frequentemente registram tempos em segundos totais e os convertem para formato legível.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "py0_floor_mod"
+      ],
+      "requirements": [
+        "Calcular horas com `total_seg // 3600` e guardar o que sobrou em `resto = total_seg % 3600`.",
+        "Calcular minutos e segundos restantes a partir de `resto` usando `// 60` e `% 60`.",
+        "Imprimir `{horas}h {minutos}m {segundos}s`."
+      ],
+      "starter_code": "# Leia total_seg (int) e converta usando 3600 e 60 com // e %\n",
+      "examples": [
+        {
+          "input": "3665",
+          "output": "1h 1m 5s",
+          "explanation": "3665 = 1*3600 + 1*60 + 5."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Tempo 3665 segundos",
+          "test_code": "r = run_script(\"3665\\n\")\nassert r[\"lines\"] == [\"1h 1m 5s\"]",
+          "hint_on_fail": "Depois de tirar as horas com %, divida o resto por 60."
+        },
+        {
+          "id": "pub-02",
+          "name": "Menos de 1 hora (125s)",
+          "test_code": "r = run_script(\"125\\n\")\nassert r[\"lines\"] == [\"0h 2m 5s\"]",
+          "hint_on_fail": "Com 125s, horas deve valer 0."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Zero segundos",
+          "test_code": "r = run_script(\"0\\n\")\nassert r[\"lines\"] == [\"0h 0m 0s\"]",
+          "hint_on_fail": "0 segundos -> 0h 0m 0s."
+        },
+        {
+          "id": "hid-02",
+          "name": "Várias horas exatas",
+          "test_code": "r = run_script(\"7200\\n\")\nassert r[\"lines\"] == [\"2h 0m 0s\"]",
+          "hint_on_fail": "7200 segundos equivalem exatamente a 2 horas."
+        },
+        {
+          "id": "hid-03",
+          "name": "Tempo longo (86399s)",
+          "test_code": "r = run_script(\"86399\\n\")\nassert r[\"lines\"] == [\"23h 59m 59s\"]",
+          "hint_on_fail": "Confira se resto = total_seg % 3600 foi usado antes de 60."
+        }
+      ],
+      "evaluation_criteria": [
+        "Decomposição sequencial em cascata com // e %.",
+        "Casos extremos (0s e 23h 59m 59s)."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Uma hora tem `3600` segundos. Primeiro tire as horas inteiras e guarde o resto que sobrou!"
+        },
+        {
+          "level": 2,
+          "text": "Sobre o resto das horas (`total_seg % 3600`), aplique `// 60` para achar os minutos e `% 60` para achar os segundos finais."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\ntotal_seg = int(input())\nhoras = total_seg // 3600\nresto = total_seg % 3600\nminutos = resto // ___\nsegundos = resto % ___\nprint(f\"{horas}h {minutos}m {segundos}s\")\n```"
+        }
+      ],
+      "reference_solution": "total_seg = int(input())\nhoras = total_seg // 3600\nresto = total_seg % 3600\nminutos = resto // 60\nsegundos = resto % 60\nprint(f\"{horas}h {minutos}m {segundos}s\")\n",
+      "solution_explanation": "Linha 1: lê segundos totais.\nLinha 2-3: calcula horas completas (`// 3600`) e guarda o que sobrou (`% 3600`).\nLinha 4-5: calcula minutos (`// 60`) e segundos finais (`% 60`) sobre o resto.\nLinha 6: imprime no formato pedido.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex24",
+      "module_id": "mod-00-python-beginners",
+      "order": 24,
+      "unit": "Unidade 6 — Divisão inteira (//) e resto (%)",
+      "unit_order": 6,
+      "title": "Distribuição de Cédulas (R$ 50, R$ 10 e R$ 1)",
+      "learning_objective": "Aplicar // e % sequencialmente para calcular a quantidade mínima de cédulas e moedas.",
+      "statement": "Leia um valor inteiro não negativo em reais (`valor = int(input())`) e calcule a menor quantidade de cédulas de **50**, cédulas de **10** e moedas de **1** que somam exatamente esse valor.\n\nImprima exatamente:\n`50: {n50} | 10: {n10} | 1: {n1}`",
+      "context": "Caixas eletrônicos usam exatamente essa decomposição em cascata da maior nota para a menor com `//` e `%`.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "py0_floor_mod"
+      ],
+      "requirements": [
+        "Começar dividindo pela maior cédula (`50`), atualizar o restante com `% 50`, depois dividir por `10`, e o que restar são moedas de `1`.",
+        "Imprimir exatamente `50: {n50} | 10: {n10} | 1: {n1}`."
+      ],
+      "starter_code": "# Leia valor (int) e decomponha em notas de 50, 10 e 1\n",
+      "examples": [
+        {
+          "input": "137",
+          "output": "50: 2 | 10: 3 | 1: 7",
+          "explanation": "2*50 + 3*10 + 7*1 = 137."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Valor 137",
+          "test_code": "r = run_script(\"137\\n\")\nassert r[\"lines\"] == [\"50: 2 | 10: 3 | 1: 7\"]",
+          "hint_on_fail": "137 // 50 = 2, resto 37; 37 // 10 = 3, resto 7."
+        },
+        {
+          "id": "pub-02",
+          "name": "Valor menor que 50 (38)",
+          "test_code": "r = run_script(\"38\\n\")\nassert r[\"lines\"] == [\"50: 0 | 10: 3 | 1: 8\"]",
+          "hint_on_fail": "Quando valor < 50, n50 vale 0 e o restante vai para 10 e 1."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Valor zero",
+          "test_code": "r = run_script(\"0\\n\")\nassert r[\"lines\"] == [\"50: 0 | 10: 0 | 1: 0\"]",
+          "hint_on_fail": "Para 0, todas as quantidades são 0."
+        },
+        {
+          "id": "hid-02",
+          "name": "Múltiplo de 50",
+          "test_code": "r = run_script(\"250\\n\")\nassert r[\"lines\"] == [\"50: 5 | 10: 0 | 1: 0\"]",
+          "hint_on_fail": "250 usa exatamente 5 notas de 50."
+        },
+        {
+          "id": "hid-03",
+          "name": "Apenas moedas de 1",
+          "test_code": "r = run_script(\"9\\n\")\nassert r[\"lines\"] == [\"50: 0 | 10: 0 | 1: 9\"]",
+          "hint_on_fail": "9 reais requerem 9 moedas de 1."
+        }
+      ],
+      "evaluation_criteria": [
+        "Algoritmo guloso em cascata com // e %.",
+        "Casos limites 0, 9 e 250."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Se pegarmos primeiro o máximo de notas de 50 (`valor // 50`), o que sobrar para pagar é `valor % 50`."
+        },
+        {
+          "level": 2,
+          "text": "Repita a mesma ideia para 10 sobre o resto da etapa anterior; o novo resto já é a quantidade de moedas de 1."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nvalor = int(input())\nn50 = valor // 50\nresto = valor % 50\nn10 = resto // ___\nn1 = resto % ___\nprint(f\"50: {n50} | 10: {n10} | 1: {n1}\")\n```"
+        }
+      ],
+      "reference_solution": "valor = int(input())\nn50 = valor // 50\nresto = valor % 50\nn10 = resto // 10\nn1 = resto % 10\nprint(f\"50: {n50} | 10: {n10} | 1: {n1}\")\n",
+      "solution_explanation": "Linha 1: lê o valor total inteiro.\nLinha 2-3: calcula notas de 50 e atualiza o valor restante.\nLinha 4-5: calcula notas de 10 e o resto final em moedas de 1.\nLinha 6: imprime as três quantidades.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex25",
+      "module_id": "mod-00-python-beginners",
+      "order": 25,
+      "unit": "Unidade 7 — Potenciação (**), precedência e expressões",
+      "unit_order": 7,
+      "title": "Quadrado e Cubo com Potenciação (**)",
+      "learning_objective": "Usar o operador ** para elevar um número inteiro à segunda e à terceira potência.",
+      "statement": "Leia um número inteiro `n = int(input())` e utilize o operador **`**`** para calcular seu quadrado ($n^2$) e seu cubo ($n^3$).\n\nImprima exatamente duas linhas:\n1. `Quadrado: {quadrado}`\n2. `Cubo: {cubo}`",
+      "context": "Em Python, `^` não calcula potência! Aprender a usar `**` evita um dos enganos mais frequentes entre iniciantes.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "py0_power_precedence"
+      ],
+      "requirements": [
+        "Calcular utilizando `**` (ex.: `n ** 2` e `n ** 3`).",
+        "Imprimir `Quadrado: ...` e `Cubo: ...` inclusive para 0 e negativos."
+      ],
+      "starter_code": "# Leia n (int) e use ** para calcular quadrado e cubo\n",
+      "examples": [
+        {
+          "input": "3",
+          "output": "Quadrado: 9\nCubo: 27",
+          "explanation": "3**2 = 9 e 3**3 = 27."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Potências de 3",
+          "test_code": "r = run_script(\"3\\n\")\nassert r[\"lines\"] == [\"Quadrado: 9\", \"Cubo: 27\"]",
+          "hint_on_fail": "Use n ** 2 e n ** 3."
+        },
+        {
+          "id": "pub-02",
+          "name": "Potências de 5",
+          "test_code": "r = run_script(\"5\\n\")\nassert r[\"lines\"] == [\"Quadrado: 25\", \"Cubo: 125\"]",
+          "hint_on_fail": "Lembre-se que em Python a potência usa dois asteriscos **."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Base zero",
+          "test_code": "r = run_script(\"0\\n\")\nassert r[\"lines\"] == [\"Quadrado: 0\", \"Cubo: 0\"]",
+          "hint_on_fail": "0 elevado a 2 ou 3 é 0."
+        },
+        {
+          "id": "hid-02",
+          "name": "Base negativa (-2)",
+          "test_code": "r = run_script(\"-2\\n\")\nassert r[\"lines\"] == [\"Quadrado: 4\", \"Cubo: -8\"]",
+          "hint_on_fail": "n ** 2 funciona para n negativo: (-2)**2 = 4 e (-2)**3 = -8."
+        },
+        {
+          "id": "hid-03",
+          "name": "Uso obrigatório do operador **",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nops = {type(n.op) for n in ast.walk(tree) if isinstance(n, ast.BinOp)}\nassert ast.Pow in ops",
+          "hint_on_fail": "Use o operador ** explicitamente."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso do operador de potenciação **.",
+        "Tratamento natural de negativos e zero."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Em Python, elevar a uma potência usa dois asteriscos seguidos: `base ** expoente`."
+        },
+        {
+          "level": 2,
+          "text": "Calcule `n ** 2` e `n ** 3` depois de converter a entrada com `int(input())`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nn = int(input())\nquadrado = n ** ___\ncubo = n ** ___\nprint(f\"Quadrado: {quadrado}\")\nprint(f\"Cubo: {cubo}\")\n```"
+        }
+      ],
+      "reference_solution": "n = int(input())\nquadrado = n ** 2\ncubo = n ** 3\nprint(f\"Quadrado: {quadrado}\")\nprint(f\"Cubo: {cubo}\")\n",
+      "solution_explanation": "Linha 1: lê `n` como inteiro.\nLinha 2-3: calcula quadrado e cubo usando `**`.\nLinha 4-5: exibe os resultados nas duas linhas.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex26",
+      "module_id": "mod-00-python-beginners",
+      "order": 26,
+      "unit": "Unidade 7 — Potenciação (**), precedência e expressões",
+      "unit_order": 7,
+      "title": "Juros Compostos com Precedência Correta",
+      "learning_objective": "Traduzir uma fórmula matemática com fração e expoente para Python usando parênteses corretamente.",
+      "statement": "Leia três entradas:\n1. `capital`: valor inicial investido (`float(input())`).\n2. `taxa_pct`: taxa mensal em porcentagem, por exemplo `2.0` para 2% ao mês (`float(input())`).\n3. `meses`: quantidade de meses (`int(input())`).\n\nAplique a fórmula dos juros compostos:\n$$M = C \\cdot \\left(1 + \\frac{\\text{taxa\\_pct}}{100}\\right)^{\\text{meses}}$$\n\nImprima exatamente:\n`Montante: R$ {montante:.2f}`",
+      "context": "Sem parênteses ao redor de `1 + taxa_pct / 100`, a potenciação `**` executaria antes da soma e destruiria o cálculo financeiro.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "py0_power_precedence"
+      ],
+      "requirements": [
+        "Converter `taxa_pct` para decimal dividindo por `100`.",
+        "Usar parênteses na base antes de elevar a `meses` com `**`.",
+        "Imprimir `Montante: R$ {montante:.2f}`."
+      ],
+      "starter_code": "# Leia capital (float), taxa_pct (float) e meses (int)\n",
+      "examples": [
+        {
+          "input": "1000\n10\n2",
+          "output": "Montante: R$ 1210.00",
+          "explanation": "1000 * (1 + 10/100)**2 = 1000 * 1.21 = 1210.00."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "10% ao mês em 2 meses",
+          "test_code": "r = run_script(\"1000\\n10\\n2\\n\")\nassert r[\"lines\"] == [\"Montante: R$ 1210.00\"]",
+          "hint_on_fail": "Confira a precedência: (1 + taxa_pct / 100) ** meses."
+        },
+        {
+          "id": "pub-02",
+          "name": "Zero meses mantém o capital",
+          "test_code": "r = run_script(\"500\\n5\\n0\\n\")\nassert r[\"lines\"] == [\"Montante: R$ 500.00\"]",
+          "hint_on_fail": "Qualquer número diferente de 0 elevado a 0 vale 1."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Taxa zero",
+          "test_code": "r = run_script(\"750.50\\n0\\n12\\n\")\nassert r[\"lines\"] == [\"Montante: R$ 750.50\"]",
+          "hint_on_fail": "Com taxa 0%, o montante permanece igual ao capital."
+        },
+        {
+          "id": "hid-02",
+          "name": "Taxa pequena com 12 meses",
+          "test_code": "r = run_script(\"2000\\n1.5\\n12\\n\")\nassert r[\"lines\"] == [\"Montante: R$ 2391.24\"]",
+          "hint_on_fail": "2000 * (1.015 ** 12) = 2391.236..."
+        },
+        {
+          "id": "hid-03",
+          "name": "Usa potenciação **",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nops = {type(n.op) for n in ast.walk(tree) if isinstance(n, ast.BinOp)}\nassert ast.Pow in ops",
+          "hint_on_fail": "Utilize ** para o expoente."
+        }
+      ],
+      "evaluation_criteria": [
+        "Ordem correta de precedência com parênteses.",
+        "Conversão de taxa percentual e potenciação."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "`**` tem precedência maior que `+` e `*`, então `(1 + taxa_pct / 100)` precisa ficar inteiro entre parênteses antes de `** meses`."
+        },
+        {
+          "level": 2,
+          "text": "Escreva `montante = capital * ((1.0 + taxa_pct / 100.0) ** meses)`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\ncapital = float(input())\ntaxa_pct = float(input())\nmeses = int(input())\nmontante = capital * ((1 + ___) ** ___)\nprint(f\"Montante: R$ {montante:.2f}\")\n```"
+        }
+      ],
+      "reference_solution": "capital = float(input())\ntaxa_pct = float(input())\nmeses = int(input())\nmontante = capital * ((1.0 + taxa_pct / 100.0) ** meses)\nprint(f\"Montante: R$ {montante:.2f}\")\n",
+      "solution_explanation": "Linha 1-3: leem capital, taxa em % e meses.\nLinha 4: soma `1.0 + taxa_pct / 100.0` dentro de parênteses, eleva a `meses` com `**` e multiplica por `capital`.\nLinha 5: exibe o valor formatado com 2 casas decimais.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex27",
+      "module_id": "mod-00-python-beginners",
+      "order": 27,
+      "unit": "Unidade 7 — Potenciação (**), precedência e expressões",
+      "unit_order": 7,
+      "title": "Distância Euclidiana Sem Bibliotecas (Raiz via ** 0.5)",
+      "learning_objective": "Combinar subtração, potência quadrada, soma e expoente 0.5 com parênteses.",
+      "statement": "Leia 4 coordenadas decimais (`float(input())`), na ordem `x1`, `y1`, `x2`, `y2`, e calcule a distância entre os pontos $(x_1, y_1)$ e $(x_2, y_2)$ usando apenas operadores básicos:\n$$d = \\left((x_2 - x_1)^2 + (y_2 - y_1)^2\\right)^{0.5}$$\n\nImprima exatamente:\n`Distância: {dist:.4f}`",
+      "context": "Na escola e na pesquisa científica, calcular distâncias entre pontos no plano aparece desde mapas até algoritmos de busca.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "py0_power_precedence"
+      ],
+      "requirements": [
+        "Ler `x1`, `y1`, `x2`, `y2` como `float`.",
+        "Calcular a raiz quadrada elevando a soma dos quadrados a `0.5` (`** 0.5`).",
+        "Imprimir `Distância: {dist:.4f}`."
+      ],
+      "starter_code": "# Leia x1, y1, x2, y2 (float) e use ** 2 e ** 0.5\n",
+      "examples": [
+        {
+          "input": "0\n0\n3\n4",
+          "output": "Distância: 5.0000",
+          "explanation": "((3-0)**2 + (4-0)**2)**0.5 = (9 + 16)**0.5 = 25**0.5 = 5.0000."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Triângulo 3-4-5",
+          "test_code": "r = run_script(\"0\\n0\\n3\\n4\\n\")\nassert r[\"lines\"] == [\"Distância: 5.0000\"]",
+          "hint_on_fail": "Confira se (x2 - x1) e (y2 - y1) estão entre parênteses antes de ** 2."
+        },
+        {
+          "id": "pub-02",
+          "name": "Mesmo ponto (distância zero)",
+          "test_code": "r = run_script(\"2.5\\n-1.0\\n2.5\\n-1.0\\n\")\nassert r[\"lines\"] == [\"Distância: 0.0000\"]",
+          "hint_on_fail": "A distância de um ponto até ele mesmo é 0.0000."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Coordenadas negativas",
+          "test_code": "r = run_script(\"-1\\n-2\\n2\\n2\\n\")\nassert r[\"lines\"] == [\"Distância: 5.0000\"]",
+          "hint_on_fail": "Diferenças negativas ao quadrado viram positivas."
+        },
+        {
+          "id": "hid-02",
+          "name": "Raiz não inteira",
+          "test_code": "r = run_script(\"1\\n1\\n2\\n2\\n\")\nassert r[\"lines\"] == [\"Distância: 1.4142\"]",
+          "hint_on_fail": "Raiz de 2 formatada em 4 casas dá 1.4142."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem import math (usa ** 0.5)",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nops = {type(n.op) for n in ast.walk(tree) if isinstance(n, ast.BinOp)}\nhas_imp = any(isinstance(n, (ast.Import, ast.ImportFrom)) for n in ast.walk(tree))\nassert ast.Pow in ops and not has_imp",
+          "hint_on_fail": "Calcule a raiz usando ** 0.5 em vez de importar math."
+        }
+      ],
+      "evaluation_criteria": [
+        "Precedência correta dos quadrados e da raiz via ** 0.5.",
+        "Formatação com 4 casas decimais."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Lembre-se de que `x ** 0.5` equivale à raiz quadrada $\\sqrt{x}$!"
+        },
+        {
+          "level": 2,
+          "text": "Primeiro calcule `dx = x2 - x1` e `dy = y2 - y1`, depois faça `(dx ** 2 + dy ** 2) ** 0.5`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nx1 = float(input())\ny1 = float(input())\nx2 = float(input())\ny2 = float(input())\ndist = ((x2 - x1) ** 2 + (___) ** 2) ** ___\nprint(f\"Distância: {dist:.4f}\")\n```"
+        }
+      ],
+      "reference_solution": "x1 = float(input())\ny1 = float(input())\nx2 = float(input())\ny2 = float(input())\ndist = ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5\nprint(f\"Distância: {dist:.4f}\")\n",
+      "solution_explanation": "Linhas 1-4: leem as quatro coordenadas decimais.\nLinha 5: eleva cada diferença ao quadrado, soma e tira a raiz quadrada com `** 0.5`.\nLinha 6: imprime com 4 casas decimais.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex28",
+      "module_id": "mod-00-python-beginners",
+      "order": 28,
+      "unit": "Unidade 7 — Potenciação (**), precedência e expressões",
+      "unit_order": 7,
+      "title": "Média Harmônica e Geométrica (Precedência Crítica)",
+      "learning_objective": "Evitar erros clássicos de precedência ao traduzir frações compostas com numerador e denominador somados.",
+      "statement": "Leia dois números decimais positivos `a = float(input())` e `b = float(input())` e calcule:\n- **Média Harmônica**: $H = \\frac{2 \\cdot a \\cdot b}{a + b}$\n- **Média Geométrica**: $G = (a \\cdot b)^{0.5}$\n\nImprima exatamente:\n`Harmônica: {h:.3f} | Geométrica: {g:.3f}`",
+      "context": "Na tradução de fórmulas científicas como $\\frac{2ab}{a+b}$, esquecer parênteses em `(a + b)` divide apenas por `a` e soma `b` no fim, gerando um número completamente errado.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "py0_power_precedence"
+      ],
+      "requirements": [
+        "Ler `a` e `b` com `float(input())`.",
+        "Garantir parênteses em `(2 * a * b) / (a + b)` e `(a * b) ** 0.5`.",
+        "Imprimir ambos os resultados com 3 casas decimais (`:.3f`)."
+      ],
+      "starter_code": "# Leia a e b positivos (float) e atenção aos parênteses nas duas médias\n",
+      "examples": [
+        {
+          "input": "4\n16",
+          "output": "Harmônica: 6.400 | Geométrica: 8.000",
+          "explanation": "(2*4*16)/(4+16) = 128/20 = 6.400 e (4*16)**0.5 = 8.000."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Entradas 4 e 16",
+          "test_code": "r = run_script(\"4\\n16\\n\")\nassert r[\"lines\"] == [\"Harmônica: 6.400 | Geométrica: 8.000\"]",
+          "hint_on_fail": "Sem parênteses em (a + b), 2*4*16/4 + 16 daria 48 em vez de 6.4!"
+        },
+        {
+          "id": "pub-02",
+          "name": "Valores iguais (9 e 9)",
+          "test_code": "r = run_script(\"9\\n9\\n\")\nassert r[\"lines\"] == [\"Harmônica: 9.000 | Geométrica: 9.000\"]",
+          "hint_on_fail": "Quando a == b, H e G são iguais a a."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Decimais pequenos",
+          "test_code": "r = run_script(\"2.5\\n10.0\\n\")\nassert r[\"lines\"] == [\"Harmônica: 4.000 | Geométrica: 5.000\"]",
+          "hint_on_fail": "Confira a precedência de (a * b) ** 0.5."
+        },
+        {
+          "id": "hid-02",
+          "name": "Ordem assimétrica (1 e 3)",
+          "test_code": "r = run_script(\"1\\n3\\n\")\nassert r[\"lines\"] == [\"Harmônica: 1.500 | Geométrica: 1.732\"]",
+          "hint_on_fail": "Formate com 3 casas decimais (:.3f)."
+        },
+        {
+          "id": "hid-03",
+          "name": "Usa ** no código",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nops = {type(n.op) for n in ast.walk(tree) if isinstance(n, ast.BinOp)}\nassert ast.Pow in ops and ast.Div in ops",
+          "hint_on_fail": "Use / para harmônica e ** para geométrica."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso indispensável de parênteses no denominador e radicando.",
+        "Precisão formatada em 3 casas decimais."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Em `x / a + b`, Python calcula `x / a` primeiro e só depois soma `+ b`. O que você quer dividir pela soma precisa de `(a + b)`."
+        },
+        {
+          "level": 2,
+          "text": "Escreva `h = (2.0 * a * b) / (a + b)` e `g = (a * b) ** 0.5`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\na = float(input())\nb = float(input())\nh = (2.0 * a * b) / (___)\ng = (___) ** 0.5\nprint(f\"Harmônica: {h:.3f} | Geométrica: {g:.3f}\")\n```"
+        }
+      ],
+      "reference_solution": "a = float(input())\nb = float(input())\nh = (2.0 * a * b) / (a + b)\ng = (a * b) ** 0.5\nprint(f\"Harmônica: {h:.3f} | Geométrica: {g:.3f}\")\n",
+      "solution_explanation": "Linha 1-2: leem os dois valores decimais.\nLinha 3: calcula a média harmônica agrupando o denominador `(a + b)` entre parênteses.\nLinha 4: calcula a raiz do produto via `** 0.5`.\nLinha 5: exibe as duas médias com 3 casas decimais.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex29",
+      "module_id": "mod-00-python-beginners",
+      "order": 29,
+      "unit": "Unidade 8 — Operadores de comparação e operadores lógicos",
+      "unit_order": 8,
+      "title": "Comparações Básicas: Maioridade e Paridade",
+      "learning_objective": "Construir expressões de comparação (>= e ==) que retornam valores booleanos True ou False.",
+      "statement": "Leia dois números inteiros:\n1. `idade = int(input())`\n2. `numero = int(input())`\n\nSem usar `if`, crie duas variáveis booleanas:\n- `maior_de_idade`: verdadeira se `idade >= 18`.\n- `eh_par`: verdadeira se o resto da divisão de `numero` por `2` for `0`.\n\nImprima duas linhas:\n1. `Maior de idade: {maior_de_idade}`\n2. `Par: {eh_par}`",
+      "context": "Antes de usar `if`, é fundamental perceber que comparações já produzem `True` ou `False` por conta própria.",
+      "difficulty": "very_easy",
+      "xp": 10,
+      "concepts": [
+        "py0_comparison_logic"
+      ],
+      "requirements": [
+        "Calcular `maior_de_idade = idade >= 18` e `eh_par = (numero % 2 == 0)` sem `if`.",
+        "Imprimir `Maior de idade: True/False` e `Par: True/False`."
+      ],
+      "starter_code": "# Leia idade e numero (int) e avalie as comparações sem usar if\n",
+      "examples": [
+        {
+          "input": "18\n14",
+          "output": "Maior de idade: True\nPar: True",
+          "explanation": "18 >= 18 é True e 14 % 2 == 0 é True."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Limite exato 18 e número par",
+          "test_code": "r = run_script(\"18\\n14\\n\")\nassert r[\"lines\"] == [\"Maior de idade: True\", \"Par: True\"]",
+          "hint_on_fail": "Use >= 18 (e não > 18) para incluir 18 anos."
+        },
+        {
+          "id": "pub-02",
+          "name": "Menor de idade 17 e ímpar",
+          "test_code": "r = run_script(\"17\\n9\\n\")\nassert r[\"lines\"] == [\"Maior de idade: False\", \"Par: False\"]",
+          "hint_on_fail": "17 >= 18 resulta False; 9 % 2 == 0 resulta False."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Zero par e idade 0",
+          "test_code": "r = run_script(\"0\\n0\\n\")\nassert r[\"lines\"] == [\"Maior de idade: False\", \"Par: True\"]",
+          "hint_on_fail": "0 é par (0 % 2 == 0)."
+        },
+        {
+          "id": "hid-02",
+          "name": "Negativo ímpar",
+          "test_code": "r = run_script(\"25\\n-7\\n\")\nassert r[\"lines\"] == [\"Maior de idade: True\", \"Par: False\"]",
+          "hint_on_fail": "Em Python, (-7) % 2 vale 1, diferente de 0."
+        },
+        {
+          "id": "hid-03",
+          "name": "Comparação pura sem if",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nassert not any(isinstance(n, ast.If) for n in ast.walk(tree)) and type(run_script(\"20\\n2\\n\")[\"vars\"][\"eh_par\"]) is bool",
+          "hint_on_fail": "Armazene diretamente o booleano da comparação sem usar if."
+        }
+      ],
+      "evaluation_criteria": [
+        "Uso de >= e == gerando bool.",
+        "Teste do limite 18 e número 0."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Uma expressão como `idade >= 18` já vale `True` ou `False` automaticamente — você pode guardá-la direto em uma variável!"
+        },
+        {
+          "level": 2,
+          "text": "Para paridade, teste se o resto da divisão por 2 (`numero % 2`) é igual (`==`) a zero."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nidade = int(input())\nnumero = int(input())\nmaior_de_idade = idade >= ___\neh_par = (numero % 2) == ___\nprint(f\"Maior de idade: {maior_de_idade}\")\nprint(f\"Par: {eh_par}\")\n```"
+        }
+      ],
+      "reference_solution": "idade = int(input())\nnumero = int(input())\nmaior_de_idade = idade >= 18\neh_par = (numero % 2) == 0\nprint(f\"Maior de idade: {maior_de_idade}\")\nprint(f\"Par: {eh_par}\")\n",
+      "solution_explanation": "Linha 1-2: leem idade e número.\nLinha 3: guarda o resultado booleano de `idade >= 18`.\nLinha 4: verifica com `==` se o resto por 2 é `0`.\nLinha 5-6: mostram os valores `True`/`False`.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex30",
+      "module_id": "mod-00-python-beginners",
+      "order": 30,
+      "unit": "Unidade 8 — Operadores de comparação e operadores lógicos",
+      "unit_order": 8,
+      "title": "Verificando Faixas com and e Invertendo com not",
+      "learning_objective": "Combinar duas comparações de intervalo usando and e negar o resultado com not.",
+      "statement": "Leia uma nota decimal `nota = float(input())`.\n\nSem usar `if`, crie duas variáveis booleanas:\n- `nota_valida`: verdadeira se `nota` estiver no intervalo fechado $[0.0,\\; 10.0]$ (`nota >= 0.0 and nota <= 10.0`).\n- `invalida`: exatamente o contrário de `nota_valida` (usando `not`).\n\nImprima exatamente:\n`Válida: {nota_valida} | Inválida: {invalida}`",
+      "context": "Validar se uma leitura está dentro da faixa esperada usando `and` e `not` é o primeiro passo para proteger qualquer cálculo contra entradas absurdas.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "py0_comparison_logic"
+      ],
+      "requirements": [
+        "Usar `and` para testar simultaneamente os limites inferior (`>= 0.0`) e superior (`<= 10.0`).",
+        "Usar `not` para definir `invalida = not nota_valida`.",
+        "Não utilizar `if` neste exercício."
+      ],
+      "starter_code": "# Leia nota (float) e calcule nota_valida e invalida usando and e not\n",
+      "examples": [
+        {
+          "input": "8.5",
+          "output": "Válida: True | Inválida: False",
+          "explanation": "8.5 está entre 0.0 e 10.0, logo nota_valida=True e invalida=False."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Nota dentro da faixa",
+          "test_code": "r = run_script(\"8.5\\n\")\nassert r[\"lines\"] == [\"Válida: True | Inválida: False\"]",
+          "hint_on_fail": "Teste ambos os limites com and."
+        },
+        {
+          "id": "pub-02",
+          "name": "Nota acima de 10",
+          "test_code": "r = run_script(\"11.0\\n\")\nassert r[\"lines\"] == [\"Válida: False | Inválida: True\"]",
+          "hint_on_fail": "11.0 falha em <= 10.0, então nota_valida é False."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Limites fechados 0.0 e 10.0",
+          "test_code": "assert run_script(\"0.0\\n\")[\"lines\"] == [\"Válida: True | Inválida: False\"]\nassert run_script(\"10.0\\n\")[\"lines\"] == [\"Válida: True | Inválida: False\"]",
+          "hint_on_fail": "Os extremos 0.0 e 10.0 são válidos (>= e <=)."
+        },
+        {
+          "id": "hid-02",
+          "name": "Nota negativa",
+          "test_code": "assert run_script(\"-0.1\\n\")[\"lines\"] == [\"Válida: False | Inválida: True\"]",
+          "hint_on_fail": "Notas menores que 0 são inválidas."
+        },
+        {
+          "id": "hid-03",
+          "name": "Usa operadores not e comparações sem if",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nassert not any(isinstance(n, ast.If) for n in ast.walk(tree))\nassert any(isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not) for n in ast.walk(tree))",
+          "hint_on_fail": "Use o operador lógico `not` sem `if`."
+        }
+      ],
+      "evaluation_criteria": [
+        "Intervalo fechado com and (>= e <=).",
+        "Inversão booleana explícita com not."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Um número está no intervalo fechado $[0, 10]$ quando é `>= 0.0` **E** (`and`) `<= 10.0`."
+        },
+        {
+          "level": 2,
+          "text": "Depois de obter `nota_valida`, escreva `invalida = not nota_valida`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nnota = float(input())\nnota_valida = (nota >= 0.0) and (___ <= 10.0)\ninvalida = not ___\nprint(f\"Válida: {nota_valida} | Inválida: {invalida}\")\n```"
+        }
+      ],
+      "reference_solution": "nota = float(input())\nnota_valida = (nota >= 0.0) and (nota <= 10.0)\ninvalida = not nota_valida\nprint(f\"Válida: {nota_valida} | Inválida: {invalida}\")\n",
+      "solution_explanation": "Linha 1: lê a nota decimal.\nLinha 2: verifica os dois extremos do intervalo com `and`.\nLinha 3: inverte o resultado com `not`.\nLinha 4: imprime ambos os booleanos.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex31",
+      "module_id": "mod-00-python-beginners",
+      "order": 31,
+      "unit": "Unidade 8 — Operadores de comparação e operadores lógicos",
+      "unit_order": 8,
+      "title": "Critério de Bolsa de Iniciação Científica (and / or)",
+      "learning_objective": "Combinar múltiplas regras de negócio com and, or e comparação de strings.",
+      "statement": "Para receber uma bolsa de pesquisa, um estudante precisa cumprir **todas** as regras abaixo:\n1. Ter coeficiente de rendimento (`cr`, `float`) maior ou igual a `7.5`.\n2. Ter concluído ao menos `20` créditos (`creditos`, `int`) **OU** já ter publicado um artigo (`publicou`, texto `\"sim\"` ou `\"nao\"`).\n3. **Não** possuir reprovação recente (`reprovado`, texto `\"sim\"` ou `\"nao\"`, ou seja, `reprovado == \"nao\"`).\n\nLeia nessa ordem: `cr`, `creditos`, `publicou`, `reprovado`. Sem usar `if`, calcule `elegivel` (`bool`) e imprima:\n`Elegível: {elegivel}`",
+      "context": "Regras de editais reais misturam requisitos obrigatórios (`and`) com caminhos alternativos (`or`) e restrições eliminatórias.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "py0_comparison_logic"
+      ],
+      "requirements": [
+        "Usar parênteses claros ao combinar `and` e `or`: `(creditos >= 20 or publicou == \"sim\")`.",
+        "Garantir que `reprovado == \"nao\"` também seja exigido com `and`.",
+        "Imprimir `Elegível: True` ou `Elegível: False` sem usar `if`."
+      ],
+      "starter_code": "# Leia cr (float), creditos (int), publicou (str), reprovado (str) e avalie elegivel\n",
+      "examples": [
+        {
+          "input": "8.0\n12\nsim\nnao",
+          "output": "Elegível: True",
+          "explanation": "CR >= 7.5 (True), publicou == 'sim' (cobre créditos < 20) e não foi reprovado."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Atende por publicação mesmo com 12 créditos",
+          "test_code": "r = run_script(\"8.0\\n12\\nsim\\nnao\\n\")\nassert r[\"lines\"] == [\"Elegível: True\"]",
+          "hint_on_fail": "Coloque parênteses em (creditos >= 20 or publicou == \"sim\")."
+        },
+        {
+          "id": "pub-02",
+          "name": "Reprovado elimina mesmo com CR alto",
+          "test_code": "r = run_script(\"9.5\\n40\\nsim\\nsim\\n\")\nassert r[\"lines\"] == [\"Elegível: False\"]",
+          "hint_on_fail": "A ausência de reprovação é obrigatória (and reprovado == \"nao\")."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Atende por créditos suficientes sem publicação",
+          "test_code": "r = run_script(\"7.5\\n20\\nnao\\nnao\\n\")\nassert r[\"lines\"] == [\"Elegível: True\"]",
+          "hint_on_fail": "Limites exatos cr == 7.5 e creditos == 20 devem ser aceitos."
+        },
+        {
+          "id": "hid-02",
+          "name": "CR insuficiente reprova",
+          "test_code": "r = run_script(\"7.49\\n30\\nsim\\nnao\\n\")\nassert r[\"lines\"] == [\"Elegível: False\"]",
+          "hint_on_fail": "CR < 7.5 torna elegivel False."
+        },
+        {
+          "id": "hid-03",
+          "name": "Usa BoolOp and/or sem if",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nbool_ops = {type(n.op) for n in ast.walk(tree) if isinstance(n, ast.BoolOp)}\nassert ast.And in bool_ops and ast.Or in bool_ops and not any(isinstance(n, ast.If) for n in ast.walk(tree))",
+          "hint_on_fail": "Combine as regras usando and e or sem usar if."
+        }
+      ],
+      "evaluation_criteria": [
+        "Combinação correta de and e or com parênteses.",
+        "Avaliação rigorosa de limites e exclusão."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Note que `and` tem prioridade sobre `or`! Por isso, a alternativa `creditos >= 20 or publicou == \"sim\"` precisa de parênteses ao redor."
+        },
+        {
+          "level": 2,
+          "text": "Monte a expressão em três partes unidas por `and`: CR suficiente, alternativa de créditos/publicação, e sem reprovação."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\ncr = float(input())\ncreditos = int(input())\npublicou = input()\nreprovado = input()\nelegivel = (cr >= 7.5) and (creditos >= 20 or ___) and (___)\nprint(f\"Elegível: {elegivel}\")\n```"
+        }
+      ],
+      "reference_solution": "cr = float(input())\ncreditos = int(input())\npublicou = input()\nreprovado = input()\nelegivel = (cr >= 7.5) and (creditos >= 20 or publicou == \"sim\") and (reprovado == \"nao\")\nprint(f\"Elegível: {elegivel}\")\n",
+      "solution_explanation": "Linhas 1-4: leem as quatro informações.\nLinha 5: combina os três critérios com `and` e usa parênteses no `or` para avaliar a regra corretamente.\nLinha 6: exibe o booleano resultante.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex32",
+      "module_id": "mod-00-python-beginners",
+      "order": 32,
+      "unit": "Unidade 8 — Operadores de comparação e operadores lógicos",
+      "unit_order": 8,
+      "title": "Detector Lógico de Ano Bissexto (Expressão Booleana Pura)",
+      "learning_objective": "Construir uma expressão lógica composta combinando divisibilidade (%) e operadores and, or e !=.",
+      "statement": "Um ano é **bissexto** no calendário gregoriano se e somente se:\n- For divisível por `400`, **OU**\n- For divisível por `4` **E NÃO** for divisível por `100`.\n\nLeia `ano = int(input())` e, **sem usar `if`**, calcule `bissexto` (`bool`) imprimindo:\n`Bissexto: {bissexto}`",
+      "context": "Anos múltiplos de 100 (como 1900) exigem cuidado extra na lógica: só são bissextos quando também dividem por 400 (como 2000).",
+      "difficulty": "challenge",
+      "xp": 50,
+      "concepts": [
+        "py0_comparison_logic"
+      ],
+      "requirements": [
+        "Traduzir \"divisível por N\" como `(ano % N == 0)` e \"não divisível por 100\" como `(ano % 100 != 0)`.",
+        "Combinar exatamente com `or` e `and` sem usar estruturas `if`.",
+        "Imprimir `Bissexto: True` ou `Bissexto: False`."
+      ],
+      "starter_code": "# Leia ano (int) e resolva usando apenas %, ==, !=, and, or (sem if)\n",
+      "examples": [
+        {
+          "input": "2024",
+          "output": "Bissexto: True",
+          "explanation": "2024 divide por 4 e não divide por 100."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "2024 é bissexto (múltiplo de 4 não múltiplo de 100)",
+          "test_code": "r = run_script(\"2024\\n\")\nassert r[\"lines\"] == [\"Bissexto: True\"]",
+          "hint_on_fail": "Teste ano % 4 == 0 and ano % 100 != 0."
+        },
+        {
+          "id": "pub-02",
+          "name": "1900 não é bissexto (múltiplo de 100, não de 400)",
+          "test_code": "r = run_script(\"1900\\n\")\nassert r[\"lines\"] == [\"Bissexto: False\"]",
+          "hint_on_fail": "1900 divide por 4, mas divide por 100 e não por 400 -> False."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "2000 é bissexto (múltiplo de 400)",
+          "test_code": "r = run_script(\"2000\\n\")\nassert r[\"lines\"] == [\"Bissexto: True\"]",
+          "hint_on_fail": "Múltiplos de 400 sempre são bissextos."
+        },
+        {
+          "id": "hid-02",
+          "name": "2025 não é bissexto",
+          "test_code": "r = run_script(\"2025\\n\")\nassert r[\"lines\"] == [\"Bissexto: False\"]",
+          "hint_on_fail": "2025 não divide por 4."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem estrutura if no código",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nassert not any(isinstance(n, ast.If) for n in ast.walk(tree)) and type(run_script(\"2000\\n\")[\"vars\"][\"bissexto\"]) is bool",
+          "hint_on_fail": "Resolva em uma expressão booleana direta sem if."
+        }
+      ],
+      "evaluation_criteria": [
+        "Expressão booleana exata do calendário gregoriano.",
+        "Precedência correta sem usar if."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Divida a regra em dois blocos ligados por `or`: o caso especial de `400`, e a regra normal de `4` combinada com `!= 100`."
+        },
+        {
+          "level": 2,
+          "text": "Escreva `(ano % 400 == 0) or ((ano % 4 == 0) and (ano % 100 != 0))`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nano = int(input())\nbissexto = (ano % 400 == 0) or ((ano % 4 == 0) and (___ != 0))\nprint(f\"Bissexto: {bissexto}\")\n```"
+        }
+      ],
+      "reference_solution": "ano = int(input())\nbissexto = (ano % 400 == 0) or ((ano % 4 == 0) and (ano % 100 != 0))\nprint(f\"Bissexto: {bissexto}\")\n",
+      "solution_explanation": "Linha 1: lê o ano inteiro.\nLinha 2: verifica primeiro divisibilidade por 400; ou então divisibilidade por 4 junto com não divisibilidade por 100.\nLinha 3: imprime `True` ou `False`.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex33",
+      "module_id": "mod-00-python-beginners",
+      "order": 33,
+      "unit": "Unidade 9 — Estruturas condicionais (if, elif, else)",
+      "unit_order": 9,
+      "title": "Positivo, Negativo ou Zero com if / elif / else",
+      "learning_objective": "Escrever sua primeira ramificação de três caminhos mutuamente exclusivos usando if, elif e else.",
+      "statement": "Leia um número inteiro `n = int(input())` e use `if`, `elif` e `else` para imprimir exatamente uma das três palavras:\n- `Positivo` se $n > 0$\n- `Negativo` se $n < 0$\n- `Zero` se $n == 0$",
+      "context": "Estruturas condicionais permitem ao programa escolher uma única ação entre várias possibilidades.",
+      "difficulty": "easy",
+      "xp": 20,
+      "concepts": [
+        "py0_conditionals"
+      ],
+      "requirements": [
+        "Usar `if / elif / else` com `:` e indentação de 4 espaços.",
+        "Tratar corretamente positivos, negativos e o caso exato `0`."
+      ],
+      "starter_code": "# Leia n (int) e use if / elif / else\n",
+      "examples": [
+        {
+          "input": "-5",
+          "output": "Negativo",
+          "explanation": "-5 < 0 ativa o ramo correspondente e imprime Negativo."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Número positivo",
+          "test_code": "r = run_script(\"42\\n\")\nassert r[\"lines\"] == [\"Positivo\"]",
+          "hint_on_fail": "Teste n > 0 primeiro."
+        },
+        {
+          "id": "pub-02",
+          "name": "Número negativo",
+          "test_code": "r = run_script(\"-5\\n\")\nassert r[\"lines\"] == [\"Negativo\"]",
+          "hint_on_fail": "Teste n < 0 com elif."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Caso de fronteira 0",
+          "test_code": "r = run_script(\"0\\n\")\nassert r[\"lines\"] == [\"Zero\"]",
+          "hint_on_fail": "0 não é positivo nem negativo; o ramo else cuida dele."
+        },
+        {
+          "id": "hid-02",
+          "name": "Menor positivo 1 e maior negativo -1",
+          "test_code": "assert run_script(\"1\\n\")[\"lines\"] == [\"Positivo\"]\nassert run_script(\"-1\\n\")[\"lines\"] == [\"Negativo\"]",
+          "hint_on_fail": "Confira > 0 vs >= 0."
+        },
+        {
+          "id": "hid-03",
+          "name": "Presença de estrutura ast.If",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nassert any(isinstance(n, ast.If) for n in ast.walk(tree))",
+          "hint_on_fail": "Use estrutura condicional if / elif / else."
+        }
+      ],
+      "evaluation_criteria": [
+        "Sintaxe correta de if/elif/else.",
+        "Classificação completa dos 3 casos."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Todo `if`, `elif` e `else` termina com dois pontos `:` e o comando interno fica recuado com 4 espaços."
+        },
+        {
+          "level": 2,
+          "text": "Se `n > 0` imprime `Positivo`; `elif n < 0:` imprime `Negativo`; `else:` só sobra o `0`!"
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nn = int(input())\nif n > 0:\n    print(\"Positivo\")\nelif ___:\n    print(\"Negativo\")\nelse:\n    print(\"___\")\n```"
+        }
+      ],
+      "reference_solution": "n = int(input())\nif n > 0:\n    print(\"Positivo\")\nelif n < 0:\n    print(\"Negativo\")\nelse:\n    print(\"Zero\")\n",
+      "solution_explanation": "Linha 1: lê o inteiro.\nLinhas 2-3: trata números maiores que zero.\nLinhas 4-5: trata números menores que zero.\nLinhas 6-7: se não é maior nem menor que zero, só pode ser `Zero`.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex34",
+      "module_id": "mod-00-python-beginners",
+      "order": 34,
+      "unit": "Unidade 9 — Estruturas condicionais (if, elif, else)",
+      "unit_order": 9,
+      "title": "Tarifa de Transporte por Faixa Etária",
+      "learning_objective": "Organizar múltiplas faixas numéricas ordenadas com validação de entrada inválida no início.",
+      "statement": "Leia a idade inteira de um passageiro (`idade = int(input())`) e classifique a tarifa em exatamente uma das mensagens:\n- Se `idade < 0`: `Idade inválida`\n- Se `0 <= idade <= 5`: `Gratuito (Infantil)`\n- Se `6 <= idade <= 17`: `Meia-passagem`\n- Se `18 <= idade <= 59`: `Tarifa inteira`\n- Se `idade >= 60`: `Gratuito (Idoso)`",
+      "context": "Validar entradas impossíveis (`idade < 0`) antes das faixas normais e ordenar corretamente as comparações impede bugs de sobreposição.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "py0_conditionals"
+      ],
+      "requirements": [
+        "Validar `idade < 0` primeiro antes de qualquer classificação.",
+        "Testar todas as bordas exatamente (`0`, `5`, `6`, `17`, `18`, `59`, `60`)."
+      ],
+      "starter_code": "# Leia idade (int) e implemente as 5 faixas na ordem correta\n",
+      "examples": [
+        {
+          "input": "17",
+          "output": "Meia-passagem",
+          "explanation": "17 está entre 6 e 17 anos inclusive."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Idade negativa inválida",
+          "test_code": "r = run_script(\"-3\\n\")\nassert r[\"lines\"] == [\"Idade inválida\"]",
+          "hint_on_fail": "Comece com `if idade < 0:`."
+        },
+        {
+          "id": "pub-02",
+          "name": "Adolescente e adulto",
+          "test_code": "assert run_script(\"17\\n\")[\"lines\"] == [\"Meia-passagem\"]\nassert run_script(\"30\\n\")[\"lines\"] == [\"Tarifa inteira\"]",
+          "hint_on_fail": "Confira se <= 17 inclui 17 anos."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Bordas 0 e 5",
+          "test_code": "assert run_script(\"0\\n\")[\"lines\"] == [\"Gratuito (Infantil)\"]\nassert run_script(\"5\\n\")[\"lines\"] == [\"Gratuito (Infantil)\"]",
+          "hint_on_fail": "Idades de 0 até 5 são Gratuito (Infantil)."
+        },
+        {
+          "id": "hid-02",
+          "name": "Bordas 6, 18, 59 e 60",
+          "test_code": "assert run_script(\"6\\n\")[\"lines\"] == [\"Meia-passagem\"]\nassert run_script(\"18\\n\")[\"lines\"] == [\"Tarifa inteira\"]\nassert run_script(\"59\\n\")[\"lines\"] == [\"Tarifa inteira\"]\nassert run_script(\"60\\n\")[\"lines\"] == [\"Gratuito (Idoso)\"]",
+          "hint_on_fail": "A partir de 60 inclusive é Gratuito (Idoso)."
+        },
+        {
+          "id": "hid-03",
+          "name": "Usa if/elif",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nassert any(isinstance(n, ast.If) for n in ast.walk(tree))",
+          "hint_on_fail": "Estruture em cadeia if/elif/else."
+        }
+      ],
+      "evaluation_criteria": [
+        "Ordenação correta de intervalos em if/elif/else.",
+        "Validação prévia de idade negativa."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Quando encadeamos `if / elif / else` em ordem crescente, ao chegar no próximo `elif` já sabemos que todas as faixas menores falharam!"
+        },
+        {
+          "level": 2,
+          "text": "Teste primeiro `idade < 0`, depois `idade <= 5`, depois `idade <= 17`, depois `idade <= 59` e por último `else`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nidade = int(input())\nif idade < 0:\n    print(\"Idade inválida\")\nelif idade <= 5:\n    print(\"Gratuito (Infantil)\")\nelif ___:\n    print(\"Meia-passagem\")\nelif ___:\n    print(\"Tarifa inteira\")\nelse:\n    print(\"Gratuito (Idoso)\")\n```"
+        }
+      ],
+      "reference_solution": "idade = int(input())\nif idade < 0:\n    print(\"Idade inválida\")\nelif idade <= 5:\n    print(\"Gratuito (Infantil)\")\nelif idade <= 17:\n    print(\"Meia-passagem\")\nelif idade <= 59:\n    print(\"Tarifa inteira\")\nelse:\n    print(\"Gratuito (Idoso)\")\n",
+      "solution_explanation": "Linha 1: lê a idade.\nLinhas 2-3: rejeita idade negativa.\nLinhas 4-5: de 0 a 5.\nLinhas 6-7: de 6 a 17.\nLinhas 8-9: de 18 a 59.\nLinhas 10-11: 60 anos ou mais.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex35",
+      "module_id": "mod-00-python-beginners",
+      "order": 35,
+      "unit": "Unidade 9 — Estruturas condicionais (if, elif, else)",
+      "unit_order": 9,
+      "title": "Validação e Classificação de Triângulos",
+      "learning_objective": "Combinar condição composta de existência geométrica com sub-classificação em if/elif/else.",
+      "statement": "Leia três comprimentos decimais `a`, `b`, `c` (`float(input())`).\n\nPrimeiro verifique se podem formar um triângulo válido: todos os lados devem ser positivos (`> 0`) **e** cada lado precisa ser estritamente menor que a soma dos outros dois (`a + b > c and a + c > b and b + c > a`).\n- Caso contrário, imprima: `Não forma triângulo`\n- Se formar um triângulo válido, classifique e imprima:\n  - `Equilátero` (todos os 3 lados iguais)\n  - `Isósceles` (exatamente 2 lados iguais)\n  - `Escaleno` (todos os 3 lados diferentes)",
+      "context": "Verificações geométricas combinam operadores lógicos (`and`, `or`) dentro de condicionais aninhados ou encadeados.",
+      "difficulty": "challenge",
+      "xp": 50,
+      "concepts": [
+        "py0_conditionals"
+      ],
+      "requirements": [
+        "Testar lados `<= 0` ou violação da desigualdade triangular antes de classificar.",
+        "Diferenciar corretamente `Equilátero`, `Isósceles` e `Escaleno`."
+      ],
+      "starter_code": "# Leia a, b, c (float), valide existência do triângulo e classifique\n",
+      "examples": [
+        {
+          "input": "5\n5\n8",
+          "output": "Isósceles",
+          "explanation": "Lados positivos e 5+5 > 8 -> forma triângulo com 2 lados iguais (Isósceles)."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Triângulos válidos",
+          "test_code": "assert run_script(\"3\\n3\\n3\\n\")[\"lines\"] == [\"Equilátero\"]\nassert run_script(\"5\\n5\\n8\\n\")[\"lines\"] == [\"Isósceles\"]\nassert run_script(\"3\\n4\\n5\\n\")[\"lines\"] == [\"Escaleno\"]",
+          "hint_on_fail": "Teste Equilátero (a == b == c) antes de Isósceles."
+        },
+        {
+          "id": "pub-02",
+          "name": "Caso que não fecha triângulo (1, 2, 3)",
+          "test_code": "assert run_script(\"1\\n2\\n3\\n\")[\"lines\"] == [\"Não forma triângulo\"]",
+          "hint_on_fail": "1 + 2 não é maior que 3 (é igual!), logo não forma triângulo."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Lado zero ou negativo",
+          "test_code": "assert run_script(\"0\\n4\\n4\\n\")[\"lines\"] == [\"Não forma triângulo\"]\nassert run_script(\"-3\\n4\\n5\\n\")[\"lines\"] == [\"Não forma triângulo\"]",
+          "hint_on_fail": "Todo lado precisa ser > 0."
+        },
+        {
+          "id": "hid-02",
+          "name": "Desigualdade falhando em qualquer ordem",
+          "test_code": "assert run_script(\"10\\n2\\n3\\n\")[\"lines\"] == [\"Não forma triângulo\"]\nassert run_script(\"2\\n10\\n3\\n\")[\"lines\"] == [\"Não forma triângulo\"]",
+          "hint_on_fail": "Teste as três somas: a+b>c, a+c>b e b+c>a."
+        },
+        {
+          "id": "hid-03",
+          "name": "Isósceles em outras ordens (5, 8, 5 e 8, 5, 5)",
+          "test_code": "assert run_script(\"5\\n8\\n5\\n\")[\"lines\"] == [\"Isósceles\"]\nassert run_script(\"8\\n5\\n5\\n\")[\"lines\"] == [\"Isósceles\"]",
+          "hint_on_fail": "Para Isósceles, teste a == b or a == c or b == c."
+        }
+      ],
+      "evaluation_criteria": [
+        "Condição completa de existência do triângulo.",
+        "Classificação sem sobreposição de Equilátero/Isósceles/Escaleno."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Note que um triângulo equilátero também teria `a == b`, então teste `Equilátero` ANTES de `Isósceles`!"
+        },
+        {
+          "level": 2,
+          "text": "Comece rejeitando lados `<= 0` ou desigualdade triangular falsa; no `else` (ou `elif`), teste `a == b == c`, depois `a == b or a == c or b == c`, e por fim `Escaleno`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\na = float(input())\nb = float(input())\nc = float(input())\nif a <= 0 or b <= 0 or c <= 0 or (a + b <= c) or (___) or (___):\n    print(\"Não forma triângulo\")\nelif a == b and b == c:\n    print(\"Equilátero\")\nelif ___:\n    print(\"Isósceles\")\nelse:\n    print(\"Escaleno\")\n```"
+        }
+      ],
+      "reference_solution": "a = float(input())\nb = float(input())\nc = float(input())\nif a <= 0 or b <= 0 or c <= 0 or (a + b <= c) or (a + c <= b) or (b + c <= a):\n    print(\"Não forma triângulo\")\nelif a == b and b == c:\n    print(\"Equilátero\")\nelif a == b or a == c or b == c:\n    print(\"Isósceles\")\nelse:\n    print(\"Escaleno\")\n",
+      "solution_explanation": "Linhas 1-3: leem os três lados.\nLinhas 4-5: verificam positividade e desigualdade triangular.\nLinhas 6-7: três lados iguais -> Equilátero.\nLinhas 8-9: ao menos dois iguais -> Isósceles.\nLinhas 10-11: todos diferentes -> Escaleno.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex36",
+      "module_id": "mod-00-python-beginners",
+      "order": 36,
+      "unit": "Unidade 9 — Estruturas condicionais (if, elif, else)",
+      "unit_order": 9,
+      "title": "Calculadora Segura com Validação de Operador e Zero",
+      "learning_objective": "Selecionar operação aritmética por string e proteger explicitamente divisão por zero com if/elif/else.",
+      "statement": "Leia três linhas:\n1. `a = float(input())`\n2. `op = input()` (um símbolo: `+`, `-`, `*` ou `/`)\n3. `b = float(input())`\n\nRegras:\n- Se `op == \"/\"` e `b == 0`: imprima `Erro: divisão por zero`\n- Se `op` não for nenhum dos quatro símbolos válidos: imprima `Operador inválido`\n- Caso contrário, execute a operação escolhida e imprima `Resultado: {res:.2f}`",
+      "context": "Proteger divisões por zero com `if` antes de calcular evita que o programa quebre com erro feio de execução (`ZeroDivisionError`).",
+      "difficulty": "challenge",
+      "xp": 50,
+      "concepts": [
+        "py0_conditionals"
+      ],
+      "requirements": [
+        "Tratar os 4 operadores (`+`, `-`, `*`, `/`) com `if/elif/else`.",
+        "Proteger divisão por zero antes de executar `a / b`.",
+        "Imprimir `Operador inválido` para qualquer outro símbolo."
+      ],
+      "starter_code": "# Leia a (float), op (str), b (float) e proteja divisão por zero\n",
+      "examples": [
+        {
+          "input": "10\n/\n4",
+          "output": "Resultado: 2.50",
+          "explanation": "op == '/' e b != 0 calcula 10 / 4 = 2.50."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Operações válidas básicas",
+          "test_code": "assert run_script(\"10\\n/\\n4\\n\")[\"lines\"] == [\"Resultado: 2.50\"]\nassert run_script(\"7\\n*\\n3\\n\")[\"lines\"] == [\"Resultado: 21.00\"]",
+          "hint_on_fail": "Formate o resultado com :.2f."
+        },
+        {
+          "id": "pub-02",
+          "name": "Divisão por zero protegida",
+          "test_code": "r = run_script(\"8\\n/\\n0\\n\")\nassert r[\"lines\"] == [\"Erro: divisão por zero\"] and r[\"stderr\"] == \"\"",
+          "hint_on_fail": "Verifique `b == 0` dentro do ramo `op == '/'` antes de dividir."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Soma e subtração",
+          "test_code": "assert run_script(\"5.5\\n+\\n2.5\\n\")[\"lines\"] == [\"Resultado: 8.00\"]\nassert run_script(\"5.5\\n-\\n8.0\\n\")[\"lines\"] == [\"Resultado: -2.50\"]",
+          "hint_on_fail": "Trate '+' e '-'."
+        },
+        {
+          "id": "hid-02",
+          "name": "Operador inválido",
+          "test_code": "assert run_script(\"4\\n^\\n2\\n\")[\"lines\"] == [\"Operador inválido\"]",
+          "hint_on_fail": "O else final deve tratar qualquer operador desconhecido."
+        },
+        {
+          "id": "hid-03",
+          "name": "Zero em outras operações é válido",
+          "test_code": "assert run_script(\"8\\n*\\n0\\n\")[\"lines\"] == [\"Resultado: 0.00\"]",
+          "hint_on_fail": "b == 0 só é erro quando op == '/'."
+        }
+      ],
+      "evaluation_criteria": [
+        "Seleção de fluxo por texto de operador.",
+        "Guarda contra ZeroDivisionError sem travar."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Nunca divida antes de testar `if b == 0:` dentro do caso `op == \"/\"`."
+        },
+        {
+          "level": 2,
+          "text": "Use `if op == \"+\": ... elif op == \"-\": ... elif op == \"*\": ... elif op == \"/\": ...` e no caso `/` faça um `if b == 0:` interno."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\na = float(input())\nop = input()\nb = float(input())\nif op == \"+\":\n    print(f\"Resultado: {a + b:.2f}\")\n...\nelif op == \"/\":\n    if b == 0:\n        print(\"Erro: divisão por zero\")\n    else:\n        print(___)\nelse:\n    print(\"Operador inválido\")\n```"
+        }
+      ],
+      "reference_solution": "a = float(input())\nop = input()\nb = float(input())\nif op == \"+\":\n    print(f\"Resultado: {a + b:.2f}\")\nelif op == \"-\":\n    print(f\"Resultado: {a - b:.2f}\")\nelif op == \"*\":\n    print(f\"Resultado: {a * b:.2f}\")\nelif op == \"/\":\n    if b == 0:\n        print(\"Erro: divisão por zero\")\n    else:\n        print(f\"Resultado: {a / b:.2f}\")\nelse:\n    print(\"Operador inválido\")\n",
+      "solution_explanation": "Linhas 1-3: leem os dois números e o operador.\nLinhas 4-9: tratam `+`, `-` e `*`.\nLinhas 10-14: no caso `/`, verificam `b == 0` antes de calcular a divisão.\nLinhas 15-16: rejeitam qualquer operador fora dos quatro válidos.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex37",
+      "module_id": "mod-00-python-beginners",
+      "order": 37,
+      "unit": "Unidade 10 — Revisão: pequenos programas combinados",
+      "unit_order": 10,
+      "title": "Sistema de Situação Escolar (Notas e Frequência)",
+      "learning_objective": "Integrar leitura multi-tipo, validação de faixas numéricas, cálculo de média e presença e decisão composta.",
+      "statement": "Leia 4 entradas:\n1. `n1 = float(input())` (nota 1, válida em `[0, 10]`)\n2. `n2 = float(input())` (nota 2, válida em `[0, 10]`)\n3. `faltas = int(input())` (deve ser `>= 0` e `<= total_aulas`)\n4. `total_aulas = int(input())` (deve ser `> 0`)\n\nRegras em ordem:\n1. Se algum dado for inválido (`total_aulas <= 0`, `faltas < 0`, `faltas > total_aulas`, ou alguma nota fora de `[0, 10]`): imprima `Dados inválidos`.\n2. Calcule `presenca = ((total_aulas - faltas) / total_aulas) * 100` e `media = (n1 + n2) / 2`.\n3. Se `presenca < 75.0`: imprima `Reprovado por falta`.\n4. Senão, se `media >= 7.0`: imprima `Aprovado (Média: {media:.2f})`.\n5. Senão, se `media >= 5.0`: imprima `Recuperação (Média: {media:.2f})`.\n6. Senão: imprima `Reprovado por nota (Média: {media:.2f})`.",
+      "context": "Este pequeno sistema reúne entrada, validação defensiva, aritmética e múltiplas regras de decisão no estilo de portais acadêmicos reais.",
+      "difficulty": "intermediate",
+      "xp": 35,
+      "concepts": [
+        "py0_integrated_programs"
+      ],
+      "requirements": [
+        "Validar todas as restrições antes de dividir por `total_aulas`.",
+        "Dar prioridade à reprovação por falta quando `presenca < 75.0`, mesmo que a média seja alta.",
+        "Formatar a média com 2 casas decimais."
+      ],
+      "starter_code": "# Leia n1 (float), n2 (float), faltas (int), total_aulas (int) e avalie a situação\n",
+      "examples": [
+        {
+          "input": "8.0\n9.0\n4\n20",
+          "output": "Aprovado (Média: 8.50)",
+          "explanation": "Presença = (16/20)*100 = 80% >= 75% e média 8.50 >= 7.0."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Aprovado por nota e presença",
+          "test_code": "assert run_script(\"8.0\\n9.0\\n4\\n20\\n\")[\"lines\"] == [\"Aprovado (Média: 8.50)\"]",
+          "hint_on_fail": "Presença 80% e média 8.50 devem resultar em Aprovado."
+        },
+        {
+          "id": "pub-02",
+          "name": "Reprovado por falta apesar de nota 10",
+          "test_code": "assert run_script(\"10.0\\n10.0\\n6\\n20\\n\")[\"lines\"] == [\"Reprovado por falta\"]",
+          "hint_on_fail": "6 faltas em 20 aulas dão 70% de presença (< 75%)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Recuperação e reprovação por nota",
+          "test_code": "assert run_script(\"5.0\\n6.0\\n0\\n10\\n\")[\"lines\"] == [\"Recuperação (Média: 5.50)\"]\nassert run_script(\"4.0\\n5.0\\n0\\n10\\n\")[\"lines\"] == [\"Reprovado por nota (Média: 4.50)\"]",
+          "hint_on_fail": "5.0 <= media < 7.0 é Recuperação; < 5.0 é Reprovado por nota."
+        },
+        {
+          "id": "hid-02",
+          "name": "Entradas inválidas protegidas",
+          "test_code": "assert run_script(\"8\\n8\\n0\\n0\\n\")[\"lines\"] == [\"Dados inválidos\"]\nassert run_script(\"11\\n8\\n0\\n10\\n\")[\"lines\"] == [\"Dados inválidos\"]\nassert run_script(\"8\\n8\\n12\\n10\\n\")[\"lines\"] == [\"Dados inválidos\"]",
+          "hint_on_fail": "Cheque notas fora de [0, 10], total_aulas <= 0 e faltas inválidas antes de dividir."
+        },
+        {
+          "id": "hid-03",
+          "name": "Limite exato de 75% de presença e média 7.0 e 5.0",
+          "test_code": "assert run_script(\"7.0\\n7.0\\n5\\n20\\n\")[\"lines\"] == [\"Aprovado (Média: 7.00)\"]\nassert run_script(\"5.0\\n5.0\\n5\\n20\\n\")[\"lines\"] == [\"Recuperação (Média: 5.00)\"]",
+          "hint_on_fail": "75.0% de presença exata não reprova por falta (< 75.0)."
+        }
+      ],
+      "evaluation_criteria": [
+        "Ordem correta: validação -> cálculo -> falta -> nota.",
+        "Cobertura de bordas 75%, 7.0 e 5.0."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Se `total_aulas` for 0, testar os dados inválidos primeiro impede o erro `ZeroDivisionError`!"
+        },
+        {
+          "level": 2,
+          "text": "Calcule `presenca` e `media` somente dentro do `else` após confirmar que os 4 dados são válidos."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nn1 = float(input())\nn2 = float(input())\nfaltas = int(input())\ntotal_aulas = int(input())\nif total_aulas <= 0 or faltas < 0 or faltas > total_aulas or n1 < 0 or n1 > 10 or n2 < 0 or n2 > 10:\n    print(\"Dados inválidos\")\nelse:\n    presenca = ((total_aulas - faltas) / total_aulas) * 100\n    media = (n1 + n2) / 2\n    ...\n```"
+        }
+      ],
+      "reference_solution": "n1 = float(input())\nn2 = float(input())\nfaltas = int(input())\ntotal_aulas = int(input())\nif total_aulas <= 0 or faltas < 0 or faltas > total_aulas or n1 < 0 or n1 > 10 or n2 < 0 or n2 > 10:\n    print(\"Dados inválidos\")\nelse:\n    presenca = ((total_aulas - faltas) / total_aulas) * 100\n    media = (n1 + n2) / 2\n    if presenca < 75.0:\n        print(\"Reprovado por falta\")\n    elif media >= 7.0:\n        print(f\"Aprovado (Média: {media:.2f})\")\n    elif media >= 5.0:\n        print(f\"Recuperação (Média: {media:.2f})\")\n    else:\n        print(f\"Reprovado por nota (Média: {media:.2f})\")\n",
+      "solution_explanation": "Linhas 1-4: leem as duas notas e os contadores de aulas/faltas.\nLinhas 5-6: barram qualquer entrada fora dos limites ou divisão por zero.\nLinhas 8-9: calculam percentual de presença e média simples.\nLinhas 10-17: priorizam reprovação por falta e depois classificam a média.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex38",
+      "module_id": "mod-00-python-beginners",
+      "order": 38,
+      "unit": "Unidade 10 — Revisão: pequenos programas combinados",
+      "unit_order": 10,
+      "title": "Calculadora de Tarifa Progressiva por Faixas",
+      "learning_objective": "Calcular tarifas por faixas incrementais (sem cobrar a tarifa mais alta sobre o consumo que já estava na faixa anterior).",
+      "statement": "Leia o consumo inteiro mensal de água em metros cúbicos (`m3 = int(input())`).\n- Se `m3 < 0`: imprima `Consumo inválido`.\n- Caso contrário, aplique cobrança progressiva por faixa:\n  - De `0` a `10` m³: valor mínimo fixo de **R$ 30.00**.\n  - De `11` a `20` m³: `30.00` pelos primeiros 10 m³ + **R$ 4.50** por cada m³ excedente acima de 10.\n  - Acima de `20` m³: `30.00` (faixa 1) + `45.00` (pelos 10 m³ da faixa 2) + **R$ 8.00** por cada m³ acima de 20.\n\nImprima exatamente:\n`Total: R$ {total:.2f}`",
+      "context": "Contas de água e faixas de imposto de renda cobram taxas maiores apenas sobre o trecho excedente, nunca sobre o total desde o zero.",
+      "difficulty": "challenge",
+      "xp": 50,
+      "concepts": [
+        "py0_integrated_programs"
+      ],
+      "requirements": [
+        "Validar `m3 < 0` no início.",
+        "Para a faixa `11..20`, multiplicar apenas `(m3 - 10)` por `4.50` e somar `30.00`.",
+        "Para `m3 > 20`, somar `30.00 + 45.00 + (m3 - 20) * 8.00`."
+      ],
+      "starter_code": "# Leia m3 (int) e aplique as faixas progressivas (0..10, 11..20, >20)\n",
+      "examples": [
+        {
+          "input": "25",
+          "output": "Total: R$ 115.00",
+          "explanation": "30.00 + 10*4.50 (45.00) + 5*8.00 (40.00) = 115.00."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Faixa 1 e Faixa 2",
+          "test_code": "assert run_script(\"8\\n\")[\"lines\"] == [\"Total: R$ 30.00\"]\nassert run_script(\"14\\n\")[\"lines\"] == [\"Total: R$ 48.00\"]",
+          "hint_on_fail": "14 m³ paga 30.00 + 4 * 4.50 = 48.00."
+        },
+        {
+          "id": "pub-02",
+          "name": "Faixa 3 (25 m³)",
+          "test_code": "assert run_script(\"25\\n\")[\"lines\"] == [\"Total: R$ 115.00\"]",
+          "hint_on_fail": "25 m³ paga 30.00 + 45.00 + 5 * 8.00 = 115.00."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Consumo inválido e zero",
+          "test_code": "assert run_script(\"-1\\n\")[\"lines\"] == [\"Consumo inválido\"]\nassert run_script(\"0\\n\")[\"lines\"] == [\"Total: R$ 30.00\"]",
+          "hint_on_fail": "0 m³ ainda paga a tarifa mínima de 30.00; negativo é inválido."
+        },
+        {
+          "id": "hid-02",
+          "name": "Fronteiras exatas 10, 11, 20 e 21",
+          "test_code": "assert run_script(\"10\\n\")[\"lines\"] == [\"Total: R$ 30.00\"]\nassert run_script(\"11\\n\")[\"lines\"] == [\"Total: R$ 34.50\"]\nassert run_script(\"20\\n\")[\"lines\"] == [\"Total: R$ 75.00\"]\nassert run_script(\"21\\n\")[\"lines\"] == [\"Total: R$ 83.00\"]",
+          "hint_on_fail": "Confira as bordas 10, 11, 20 e 21."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem erro em stderr",
+          "test_code": "assert run_script(\"25\\n\")[\"stderr\"] == \"\"",
+          "hint_on_fail": "Revise a sintaxe."
+        }
+      ],
+      "evaluation_criteria": [
+        "Cálculo incremental por faixas sem dupla cobrança.",
+        "Verificação de bordas 0, 10, 11, 20 e 21."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Quem consome `25 m³` paga `30` pelos primeiros 10, mais `10 * 4.50 = 45` pelos próximos 10, e só os **5 restantes** pagam `8.00`!"
+        },
+        {
+          "level": 2,
+          "text": "Use `if m3 < 0:`, `elif m3 <= 10:`, `elif m3 <= 20:` e `else:` calculando o excedente com subtração (`m3 - 10` ou `m3 - 20`)."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nm3 = int(input())\nif m3 < 0:\n    print(\"Consumo inválido\")\nelif m3 <= 10:\n    total = 30.0\nelif m3 <= 20:\n    total = 30.0 + (m3 - 10) * ___\nelse:\n    total = 30.0 + 45.0 + (___) * 8.0\n```"
+        }
+      ],
+      "reference_solution": "m3 = int(input())\nif m3 < 0:\n    print(\"Consumo inválido\")\nelse:\n    if m3 <= 10:\n        total = 30.0\n    elif m3 <= 20:\n        total = 30.0 + (m3 - 10) * 4.5\n    else:\n        total = 30.0 + 45.0 + (m3 - 20) * 8.0\n    print(f\"Total: R$ {total:.2f}\")\n",
+      "solution_explanation": "Linha 1: lê o consumo inteiro.\nLinha 2-3: rejeita valor negativo.\nLinha 4-10: dentro do `else`, calcula conforme a faixa usando apenas o consumo excedente e imprime `Total: R$ ...`.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex39",
+      "module_id": "mod-00-python-beginners",
+      "order": 39,
+      "unit": "Unidade 10 — Revisão: pequenos programas combinados",
+      "unit_order": 10,
+      "title": "Relógio 24h com Avanço de Minutos e Virada de Dia",
+      "learning_objective": "Unir validação de intervalo, divisão inteira (//), resto (%) e formatação zero-padded (:02d).",
+      "statement": "Leia três inteiros:\n1. `hora`: `0` a `23`\n2. `minuto`: `0` a `59`\n3. `acrescimo`: minutos a somar ao relógio (`>= 0`)\n\nSe `hora < 0 or hora > 23 or minuto < 0 or minuto > 59 or acrescimo < 0`, imprima `Horário inválido`.\n\nCaso contrário, some os minutos usando um dia de `1440` minutos (`24 * 60`). Calcule quantos dias extras viraram (`dias = total // 1440`) e a nova hora/minuto (`nova_h:02d:nova_m:02d`).\n- Se `dias == 0`, imprima apenas: `HH:MM` (ex.: `08:05`)\n- Se `dias > 0`, imprima: `HH:MM (+Xd)` (ex.: `01:15 (+1d)`)",
+      "context": "Transformar tudo para a menor unidade (minutos), somar e depois decompor com `//` e `%` evita múltiplos `if` confusos de vai-um.",
+      "difficulty": "challenge",
+      "xp": 50,
+      "concepts": [
+        "py0_integrated_programs"
+      ],
+      "requirements": [
+        "Validar hora em `[0, 23]`, minuto em `[0, 59]` e acréscimo `>= 0`.",
+        "Usar `//` e `%` com `1440` e `60`, sem usar `datetime`.",
+        "Formatar sempre com dois dígitos (`:02d`) e incluir `(+Xd)` somente se `dias > 0`."
+      ],
+      "starter_code": "# Leia hora, minuto e acrescimo (int); use // e % com 1440 e 60\n",
+      "examples": [
+        {
+          "input": "23\n45\n90",
+          "output": "01:15 (+1d)",
+          "explanation": "23:45 + 90min vira o dia (+1d) e marca 01:15."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "Mesmo dia com zeros à esquerda",
+          "test_code": "assert run_script(\"7\\n5\\n10\\n\")[\"lines\"] == [\"07:15\"]",
+          "hint_on_fail": "Use {nova_h:02d}:{nova_m:02d} para garantir dois dígitos."
+        },
+        {
+          "id": "pub-02",
+          "name": "Virada para o dia seguinte",
+          "test_code": "assert run_script(\"23\\n45\\n90\\n\")[\"lines\"] == [\"01:15 (+1d)\"]",
+          "hint_on_fail": "Com virada de dia, acrescente (+1d) ao final."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Entradas inválidas",
+          "test_code": "assert run_script(\"24\\n0\\n10\\n\")[\"lines\"] == [\"Horário inválido\"]\nassert run_script(\"12\\n60\\n5\\n\")[\"lines\"] == [\"Horário inválido\"]\nassert run_script(\"12\\n30\\n-1\\n\")[\"lines\"] == [\"Horário inválido\"]",
+          "hint_on_fail": "Horas válidas vão até 23 e minutos até 59."
+        },
+        {
+          "id": "hid-02",
+          "name": "Meia-noite exata após virada e múltiplos dias",
+          "test_code": "assert run_script(\"23\\n59\\n1\\n\")[\"lines\"] == [\"00:00 (+1d)\"]\nassert run_script(\"10\\n0\\n2880\\n\")[\"lines\"] == [\"10:00 (+2d)\"]",
+          "hint_on_fail": "2880 minutos equivalem exatamente a 2 dias."
+        },
+        {
+          "id": "hid-03",
+          "name": "Sem import datetime (usa // e %)",
+          "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nops = {type(n.op) for n in ast.walk(tree) if isinstance(n, ast.BinOp)}\nhas_imp = any(isinstance(n, (ast.Import, ast.ImportFrom)) for n in ast.walk(tree))\nassert ast.FloorDiv in ops and ast.Mod in ops and not has_imp",
+          "hint_on_fail": "Resolva usando apenas // e % sem importar bibliotecas."
+        }
+      ],
+      "evaluation_criteria": [
+        "Normalização para minutos totais e decomposição com // e %.",
+        "Formatação :02d e exibição condicional de (+Xd)."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Converta `hora` e `minuto` para minutos desde a meia-noite (`hora * 60 + minuto`), some `acrescimo` e depois divida por `1440`!"
+        },
+        {
+          "level": 2,
+          "text": "O resto `total_min % 1440` representa os minutos dentro do dia final: `nova_h = resto // 60` e `nova_m = resto % 60`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nhora = int(input())\nminuto = int(input())\nacrescimo = int(input())\nif hora < 0 or hora > 23 or minuto < 0 or minuto > 59 or acrescimo < 0:\n    print(\"Horário inválido\")\nelse:\n    total_min = hora * 60 + minuto + acrescimo\n    dias = total_min // 1440\n    resto = total_min % 1440\n    ...\n```"
+        }
+      ],
+      "reference_solution": "hora = int(input())\nminuto = int(input())\nacrescimo = int(input())\nif hora < 0 or hora > 23 or minuto < 0 or minuto > 59 or acrescimo < 0:\n    print(\"Horário inválido\")\nelse:\n    total_min = hora * 60 + minuto + acrescimo\n    dias = total_min // 1440\n    resto = total_min % 1440\n    nova_h = resto // 60\n    nova_m = resto % 60\n    if dias > 0:\n        print(f\"{nova_h:02d}:{nova_m:02d} (+{dias}d)\")\n    else:\n        print(f\"{nova_h:02d}:{nova_m:02d}\")\n",
+      "solution_explanation": "Linhas 1-3: leem hora, minuto e acréscimo.\nLinhas 4-5: validam os intervalos.\nLinhas 7-11: convertem tudo para minutos, separam os dias com `1440` e reconstroem hora/minuto com `60`.\nLinhas 12-15: formatam com `:02d` e mostram `(+Xd)` apenas quando virou o dia.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    },
+    {
+      "id": "m00-ex40",
+      "module_id": "mod-00-python-beginners",
+      "order": 40,
+      "unit": "Unidade 10 — Revisão: pequenos programas combinados",
+      "unit_order": 10,
+      "title": "Simulador Completo de Parcelamento e Análise de Renda",
+      "learning_objective": "Integrar entrada, validação, desconto, potenciação de juros compostos, divisão de parcela e análise de comprometimento de renda.",
+      "statement": "Leia três entradas:\n1. `valor = float(input())` (preço do equipamento; deve ser `> 0`)\n2. `parcelas = int(input())` (quantidade de parcelas entre `1` e `12`)\n3. `renda = float(input())` (renda mensal; deve ser `> 0`)\n\nSe `valor <= 0 or renda <= 0 or parcelas < 1 or parcelas > 12`, imprima `Entrada inválida`.\n\nCaso contrário:\n- Se `parcelas == 1` (à vista): **5% de desconto** (`total = valor * 0.95`, `parcela = total`).\n- Se `2 <= parcelas <= 6`: **sem juros** (`total = valor`, `parcela = total / parcelas`).\n- Se `7 <= parcelas <= 12`: **juros compostos de 2% ao mês** (`total = valor * (1.02 ** parcelas)`, `parcela = total / parcelas`).\n\nPor fim, verifique se `parcela > renda * 0.30`: se for, `status = \"Risco alto\"`, senão `status = \"Aprovado\"`.\nImprima exatamente:\n`Total: R$ {total:.2f} | Parcela: R$ {parcela:.2f} | Status: {status}`",
+      "context": "Este desafio reúne literalmente todas as unidades do Módulo 0: leitura, tipos, operações básicas, potenciação, lógica booleana e múltiplas decisões.",
+      "difficulty": "challenge",
+      "xp": 50,
+      "concepts": [
+        "py0_integrated_programs"
+      ],
+      "requirements": [
+        "Validar valores negativos/nulos e `parcelas` fora de `[1, 12]`.",
+        "Aplicar desconto de 5% em 1 parcela, valor normal em 2..6 e `1.02 ** parcelas` em 7..12.",
+        "Comparar o valor da parcela com 30% da renda para definir `Status`."
+      ],
+      "starter_code": "# Leia valor (float), parcelas (int), renda (float) e simule o financiamento\n",
+      "examples": [
+        {
+          "input": "1000\n10\n2000",
+          "output": "Total: R$ 1218.99 | Parcela: R$ 121.90 | Status: Aprovado",
+          "explanation": "1000 * (1.02**10) = 1218.99; parcela 121.90 <= 600.00 (30% de 2000)."
+        }
+      ],
+      "public_tests": [
+        {
+          "id": "pub-01",
+          "name": "À vista com 5% de desconto",
+          "test_code": "assert run_script(\"1000\\n1\\n3500\\n\")[\"lines\"] == [\"Total: R$ 950.00 | Parcela: R$ 950.00 | Status: Aprovado\"]",
+          "hint_on_fail": "Em 1 parcela, aplique 5% de desconto (valor * 0.95) e compare a parcela de 950.00 com 30% da renda de 3500 (1050.00 -> Aprovado)."
+        },
+        {
+          "id": "pub-02",
+          "name": "Parcelamento 10x com juros compostos",
+          "test_code": "assert run_script(\"1000\\n10\\n2000\\n\")[\"lines\"] == [\"Total: R$ 1218.99 | Parcela: R$ 121.90 | Status: Aprovado\"]",
+          "hint_on_fail": "Para 7 a 12 parcelas, use valor * (1.02 ** parcelas)."
+        }
+      ],
+      "hidden_tests": [
+        {
+          "id": "hid-01",
+          "name": "Entradas inválidas",
+          "test_code": "assert run_script(\"0\\n3\\n2000\\n\")[\"lines\"] == [\"Entrada inválida\"]\nassert run_script(\"1000\\n13\\n2000\\n\")[\"lines\"] == [\"Entrada inválida\"]\nassert run_script(\"1000\\n2\\n0\\n\")[\"lines\"] == [\"Entrada inválida\"]",
+          "hint_on_fail": "Valide valor > 0, renda > 0 e parcelas entre 1 e 12."
+        },
+        {
+          "id": "hid-02",
+          "name": "Sem juros e Risco alto",
+          "test_code": "assert run_script(\"1200\\n4\\n900\\n\")[\"lines\"] == [\"Total: R$ 1200.00 | Parcela: R$ 300.00 | Status: Risco alto\"]",
+          "hint_on_fail": "Parcela 300 > 270 (30% de 900) resulta em Risco alto."
+        },
+        {
+          "id": "hid-03",
+          "name": "Fronteira exata de 30% da renda",
+          "test_code": "assert run_script(\"1200\\n4\\n1000\\n\")[\"lines\"] == [\"Total: R$ 1200.00 | Parcela: R$ 300.00 | Status: Aprovado\"]",
+          "hint_on_fail": "300.00 não é maior que 300.00 (>), então fica Aprovado."
+        }
+      ],
+      "evaluation_criteria": [
+        "Validação de domínio nas entradas.",
+        "Cálculo correto nos 3 planos e fronteira de 30%."
+      ],
+      "hints": [
+        {
+          "level": 1,
+          "text": "Primeiro filtre todas as entradas inválidas com um `if` único."
+        },
+        {
+          "level": 2,
+          "text": "No bloco válido, defina `total` segundo as 3 faixas de `parcelas`, calcule `parcela = total / parcelas` e decida o `status` comparando com `renda * 0.30`."
+        },
+        {
+          "level": 3,
+          "text": "Estrutura parcial:\n```python\nvalor = float(input())\nparcelas = int(input())\nrenda = float(input())\nif valor <= 0 or renda <= 0 or parcelas < 1 or parcelas > 12:\n    print(\"Entrada inválida\")\nelse:\n    if parcelas == 1:\n        total = valor * 0.95\n    elif parcelas <= 6:\n        total = valor\n    else:\n        total = valor * (1.02 ** ___)\n    parcela = total / parcelas\n    ...\n```"
+        }
+      ],
+      "reference_solution": "valor = float(input())\nparcelas = int(input())\nrenda = float(input())\nif valor <= 0 or renda <= 0 or parcelas < 1 or parcelas > 12:\n    print(\"Entrada inválida\")\nelse:\n    if parcelas == 1:\n        total = valor * 0.95\n    elif parcelas <= 6:\n        total = valor\n    else:\n        total = valor * (1.02 ** parcelas)\n    parcela = total / parcelas\n    if parcela > renda * 0.30:\n        status = \"Risco alto\"\n    else:\n        status = \"Aprovado\"\n    print(f\"Total: R$ {total:.2f} | Parcela: R$ {parcela:.2f} | Status: {status}\")\n",
+      "solution_explanation": "Linhas 1-3: leem preço, parcelas e renda.\nLinhas 4-5: barram valores inválidos.\nLinhas 7-12: definem o total conforme a quantidade de parcelas.\nLinha 13: divide o total pelo número de parcelas.\nLinhas 14-18: classificam o comprometimento em relação a 30% da renda e exibem o resumo.",
+      "execution_mode": "script",
+      "timeout_seconds": 5,
+      "memory_limit_mb": 256
+    }
+  ]
+}

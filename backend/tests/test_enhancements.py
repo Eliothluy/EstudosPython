@@ -94,7 +94,7 @@ def _ephemeral_ollama_server() -> Iterator[dict[str, Any]]:
 
 
 def test_multi_profile_crud_isolation_and_cascade_delete(client: TestClient) -> None:
-    ex1 = _load_exercise("m01-ex01")
+    ex1 = _load_exercise("m00-ex01")
 
     # 1. GET /api/profiles lista 'default'
     list_resp = client.get("/api/profiles")
@@ -130,9 +130,9 @@ def test_multi_profile_crud_isolation_and_cascade_delete(client: TestClient) -> 
     missing_header = client.get("/api/profile", headers={"X-User-Id": "perfil-inexistente"})
     assert missing_header.status_code == 404
 
-    # 5. Isolamento real: aprovar m01-ex01 no novo perfil via Docker real
+    # 5. Isolamento real: aprovar m00-ex01 no novo perfil via Docker real
     sub_resp = client.post(
-        "/api/exercises/m01-ex01/submit",
+        "/api/exercises/m00-ex01/submit",
         headers={"X-User-Id": "pesquisadora-ran"},
         json={"code": ex1.reference_solution},
     )
@@ -285,7 +285,7 @@ def test_playground_custom_trace_readonly_and_path_traversal_validation(
 def test_socratic_tutor_deterministic_locked_and_ollama_hybrid(
     client: TestClient,
 ) -> None:
-    ex1 = _load_exercise("m01-ex01")
+    ex1 = _load_exercise("m00-ex01")
 
     orig_enabled = settings.ollama_enabled
     orig_base_url = settings.ollama_base_url
@@ -295,26 +295,26 @@ def test_socratic_tutor_deterministic_locked_and_ollama_hybrid(
         # 1. Com ollama_enabled=False -> deterministic sem vazar reference_solution
         settings.ollama_enabled = False
         det_resp = client.post(
-            "/api/exercises/m01-ex01/tutor",
+            "/api/exercises/m00-ex01/tutor",
             json={
                 "code": ex1.starter_code,
-                "question": "Por que devo verificar bool antes de int?",
-                "error_type": "NotImplementedError",
-                "stderr": "NotImplementedError: Implemente dbm_to_mw",
+                "question": "Como usar aspas dentro do print?",
+                "error_type": "SyntaxError",
+                "stderr": "SyntaxError: unterminated string literal",
             },
         )
         assert det_resp.status_code == 200
         det = det_resp.json()
-        assert det["exercise_id"] == "m01-ex01"
+        assert det["exercise_id"] == "m00-ex01"
         assert det["source"] == "deterministic"
         assert det["fallback_reason"] == "disabled"
         assert len(det["socratic_questions"]) >= 1
         assert ex1.reference_solution.strip() not in json.dumps(det)
 
-        # 2. Módulo bloqueado (m02-ex01) -> 403 Forbidden
+        # 2. Módulo bloqueado (m01-ex01 para estudante novo) -> 403 Forbidden
         locked_resp = client.post(
-            "/api/exercises/m02-ex01/tutor",
-            json={"code": "class Node: pass", "question": "Ajuda"},
+            "/api/exercises/m01-ex01/tutor",
+            json={"code": "def dbm_to_mw(x): return 0.0", "question": "Ajuda"},
         )
         assert locked_resp.status_code == 403
 
@@ -328,27 +328,28 @@ def test_socratic_tutor_deterministic_locked_and_ollama_hybrid(
             ollama["mode"] = "ok"
             ollama["response_payload"] = {
                 "socratic_questions": [
-                    "Como o tipo bool se relaciona com int na herança de Python?",
-                    "Qual faixa física em dBm deve disparar ValueError?",
+                    "O texto que deseja imprimir está cercado pelo mesmo tipo de aspas dos dois lados?",
+                    "Os parênteses após print estão fechados corretamente?",
                 ],
                 "conceptual_explanation": (
-                    "Verifique isinstance(val, bool) antes de (int, float) e valide math.isfinite."
+                    "Erro de Sintaxe ocorre quando falta fechar aspas ou parênteses no comando print."
                 ),
-                "next_step": "Implemente um helper de validação e teste -200.0 e 100.0.",
+                "next_step": "Revise a linha 1 e execute Testar Públicos.",
             }
             ok_resp = client.post(
-                "/api/exercises/m01-ex01/tutor",
+                "/api/exercises/m00-ex01/tutor",
                 json={
-                    "code": "def dbm_to_mw(x): return 10 ** (x / 10)",
-                    "question": "Por que bool está passando?",
-                    "error_type": "AssertionError",
-                    "stderr": "AssertionError: Esperado TypeError para True",
+                    "code": 'print("Olá',
+                    "question": "Por que deu erro de sintaxe?",
+                    "error_type": "SyntaxError",
+                    "stderr": "SyntaxError: unterminated string literal",
                 },
             )
             assert ok_resp.status_code == 200
             ok_data = ok_resp.json()
             assert ok_data["source"] == "ollama"
             assert ok_data["fallback_reason"] is None
+            assert ok_data["beginner_mode"] is True
             assert len(ok_data["socratic_questions"]) == 2
 
             assert len(ollama["prompts"]) == 1
@@ -361,7 +362,7 @@ def test_socratic_tutor_deterministic_locked_and_ollama_hybrid(
             # 3b. Ollama HTTP 500 -> fallback automático para deterministic
             ollama["mode"] = "http_500"
             err_resp = client.post(
-                "/api/exercises/m01-ex01/tutor",
+                "/api/exercises/m00-ex01/tutor",
                 json={"code": ex1.starter_code, "question": "Travou"},
             )
             assert err_resp.status_code == 200
@@ -373,7 +374,7 @@ def test_socratic_tutor_deterministic_locked_and_ollama_hybrid(
             # 3c. Ollama timeout -> fallback automático para deterministic
             ollama["mode"] = "timeout"
             to_resp = client.post(
-                "/api/exercises/m01-ex01/tutor",
+                "/api/exercises/m00-ex01/tutor",
                 json={"code": ex1.starter_code, "question": "Demorou"},
             )
             assert to_resp.status_code == 200
@@ -385,6 +386,61 @@ def test_socratic_tutor_deterministic_locked_and_ollama_hybrid(
         settings.ollama_enabled = orig_enabled
         settings.ollama_base_url = orig_base_url
         settings.ollama_timeout_seconds = orig_timeout
+
+
+def test_module0_beginner_tutor_syntax_logic_mini_example_and_reinforcement(
+    client: TestClient,
+) -> None:
+    ex15 = _load_exercise("m00-ex15")
+    orig_enabled = settings.ollama_enabled
+    settings.ollama_enabled = False
+    try:
+        # 1. Erro de sintaxe detectado e mini_example linha a linha incluído
+        syn = client.post(
+            "/api/exercises/m00-ex15/tutor",
+            json={
+                "code": "preco = float(input()\nprint(preco)",
+                "question": "Por que não compila?",
+            },
+        )
+        assert syn.status_code == 200
+        syn_data = syn.json()
+        assert syn_data["beginner_mode"] is True
+        assert syn_data["error_category"] == "syntax"
+        assert syn_data["error_category_label"] == "Erro de Sintaxe"
+        assert syn_data["mini_example"] is not None
+        assert len(syn_data["mini_example"]["line_explanations"]) >= 2
+        assert ex15.reference_solution.strip() not in json.dumps(syn_data)
+
+        # 2. Erro de lógica (AssertionError + uso de input() sem int/float em conta)
+        logic = client.post(
+            "/api/exercises/m00-ex15/tutor",
+            json={
+                "code": "preco = input()\nqtd = input()\nprint(preco * 2)",
+                "question": "O cálculo saiu repetido",
+                "error_type": "AssertionError",
+                "stderr": "AssertionError",
+            },
+        )
+        assert logic.status_code == 200
+        logic_data = logic.json()
+        assert logic_data["error_category"] == "logic"
+        assert logic_data["error_category_label"] == "Erro de Lógica"
+        assert "input()" in logic_data["conceptual_explanation"]
+
+        # 3. Dificuldade recorrente (>= 2 falhas) ativa hold_advancement e reforços
+        client.post("/api/exercises/m00-ex15/submit", json={"code": "print(0)"})
+        client.post("/api/exercises/m00-ex15/submit", json={"code": "print(0)"})
+        hold = client.post(
+            "/api/exercises/m00-ex15/tutor",
+            json={"code": "print(0)", "error_type": "AssertionError"},
+        )
+        assert hold.status_code == 200
+        hold_data = hold.json()
+        assert hold_data["hold_advancement"] is True
+        assert len(hold_data["reinforcement_exercises"]) >= 1
+    finally:
+        settings.ollama_enabled = orig_enabled
 
 
 def test_health_includes_ollama_status(client: TestClient) -> None:

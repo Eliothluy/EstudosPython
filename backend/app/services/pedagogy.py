@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from collections.abc import Mapping
 import json
 from typing import Any
@@ -195,7 +196,302 @@ _ERROR_GUIDANCE: dict[str, dict[str, str]] = {
             "reservados de protocolo."
         ),
     },
+    "EOFError": {
+        "title": "Faltaram Entradas para input() (EOFError)",
+        "probable_cause": (
+            "Seu programa chamou input() mais vezes do que a quantidade de linhas fornecidas "
+            "nos dados de entrada do teste."
+        ),
+        "debugging_tip": (
+            "Conte quantas entradas o enunciado descreve e chame input() exatamente nessa "
+            "quantidade e ordem."
+        ),
+    },
 }
+
+_SYNTAX_ERROR_TYPES = frozenset({"SyntaxError", "IndentationError", "TabError"})
+
+
+def classify_error_category(error_type: str | None) -> tuple[str | None, str | None]:
+    """Separa falhas em Erro de Sintaxe, Erro de Lógica ou Erro de Execução."""
+    if not error_type or not error_type.strip():
+        return (None, None)
+    normalized = error_type.strip()
+    if normalized in _SYNTAX_ERROR_TYPES:
+        return ("syntax", "Erro de Sintaxe")
+    if normalized == "AssertionError":
+        return ("logic", "Erro de Lógica")
+    return ("runtime", "Erro de Execução")
+
+
+_BEGINNER_MINI_EXAMPLES: dict[str, dict[str, Any]] = {
+    "py0_print_syntax": {
+        "concept": "py0_print_syntax",
+        "title": "Exemplo curto: exibindo texto e comentários",
+        "code": "# Comentários começam com # e o Python os ignora\nprint(\"Linha 1 do meu programa\")\nprint(\"Valor:\", 42)",
+        "line_explanations": [
+            "Linha 1: começa com `#`, portanto é apenas uma anotação explicativa ignorada na execução.",
+            "Linha 2: `print(...)` escreve o texto entre aspas exatamente na tela.",
+            "Linha 3: separar itens por vírgula no `print()` exibe o texto seguido de um espaço e do número `42`.",
+        ],
+    },
+    "py0_variables_assignment": {
+        "concept": "py0_variables_assignment",
+        "title": "Exemplo curto: criando e atualizando variáveis",
+        "code": "pontos = 10\nbonus = 5\ntotal = pontos + bonus\nprint(total)",
+        "line_explanations": [
+            "Linha 1: guarda o número `10` com o nome (variável) `pontos` usando `=`.",
+            "Linha 2: guarda o valor `5` na variável `bonus`.",
+            "Linha 3: soma os valores guardados em `pontos` e `bonus` e armazena em `total`.",
+            "Linha 4: mostra o conteúdo atual da variável `total` (`15`).",
+        ],
+    },
+    "py0_primitive_types": {
+        "concept": "py0_primitive_types",
+        "title": "Exemplo curto: os 4 tipos básicos",
+        "code": "idade = 19          # int (inteiro)\naltura = 1.72       # float (decimal com ponto)\ncurso = \"Python\"    # str (texto entre aspas)\nativo = True        # bool (True ou False)\nprint(type(altura))",
+        "line_explanations": [
+            "Linha 1: número sem parte decimal cria um `int`.",
+            "Linha 2: número com ponto decimal cria um `float` (em Python usa-se ponto, nunca vírgula).",
+            "Linha 3: texto entre aspas cria uma `str` (string).",
+            "Linha 4: `True` ou `False` (com inicial maiúscula, sem aspas) cria um `bool` (booleano).",
+            "Linha 5: `type(...)` mostra qual é o tipo do dado guardado.",
+        ],
+    },
+    "py0_input_conversion": {
+        "concept": "py0_input_conversion",
+        "title": "Exemplo curto: lendo com input() e convertendo",
+        "code": "nome = input()\nano_nasc = int(input())\nsaldo = float(input())\nprint(nome, 2026 - ano_nasc, saldo)",
+        "line_explanations": [
+            "Linha 1: `input()` lê uma linha digitada sempre como texto (`str`).",
+            "Linha 2: `int(input())` lê o texto e o transforma em número inteiro (`int`) para poder calcular.",
+            "Linha 3: `float(input())` lê o texto e o transforma em número decimal (`float`).",
+            "Linha 4: exibe o nome, a diferença inteira e o saldo decimal.",
+        ],
+    },
+    "py0_basic_arithmetic": {
+        "concept": "py0_basic_arithmetic",
+        "title": "Exemplo curto: quatro operações básicas",
+        "code": "a = 15\nb = 4\nprint(a + b, a - b, a * b, a / b)",
+        "line_explanations": [
+            "Linha 1 e 2: definem dois números de exemplo (`15` e `4`).",
+            "Linha 3: `+` soma (`19`), `-` subtrai (`11`), `*` multiplica (`60`) e `/` divide gerando decimal (`3.75`).",
+        ],
+    },
+    "py0_floor_mod": {
+        "concept": "py0_floor_mod",
+        "title": "Exemplo curto: divisão inteira (//) e resto (%)",
+        "code": "minutos = 135\nhoras = minutos // 60\nrestante = minutos % 60\nprint(horas, restante)",
+        "line_explanations": [
+            "Linha 1: total de minutos a converter.",
+            "Linha 2: `//` devolve quantas vezes inteiras `60` cabe em `135` (`2`).",
+            "Linha 3: `%` devolve o que sobra após retirar os grupos inteiros de `60` (`15`).",
+            "Linha 4: imprime `2 15` (2 horas e 15 minutos).",
+        ],
+    },
+    "py0_power_precedence": {
+        "concept": "py0_power_precedence",
+        "title": "Exemplo curto: potência (**) e parênteses",
+        "code": "base = 3\nquadrado = base ** 2\nmedia = (7.0 + 9.0) / 2\nprint(quadrado, media)",
+        "line_explanations": [
+            "Linha 1: define a base `3`.",
+            "Linha 2: `**` calcula a potência ($3^2 = 9$).",
+            "Linha 3: os parênteses garantem que a soma aconteça antes da divisão por `2`.",
+            "Linha 4: mostra `9 8.0`.",
+        ],
+    },
+    "py0_comparison_logic": {
+        "concept": "py0_comparison_logic",
+        "title": "Exemplo curto: comparações e operadores lógicos",
+        "code": "nota = 7.5\nfrequencia = 80\naprovado = (nota >= 7.0) and (frequencia >= 75)\nprint(aprovado)",
+        "line_explanations": [
+            "Linha 1 e 2: armazenam a nota e a frequência do estudante.",
+            "Linha 3: `>=` compara valores retornando `True` ou `False`; `and` só resulta `True` se os dois lados forem `True`.",
+            "Linha 4: imprime `True`.",
+        ],
+    },
+    "py0_conditionals": {
+        "concept": "py0_conditionals",
+        "title": "Exemplo curto: decisões com if, elif e else",
+        "code": "temperatura = 28\nif temperatura >= 30:\n    print(\"Quente\")\nelif temperatura >= 18:\n    print(\"Agradável\")\nelse:\n    print(\"Frio\")",
+        "line_explanations": [
+            "Linha 1: guarda a temperatura para testar.",
+            "Linha 2 e 3: `if` verifica a primeira condição; não esqueça dos `:` ao final e dos 4 espaços antes do `print`.",
+            "Linha 4 e 5: `elif` só é testado se o `if` anterior for falso.",
+            "Linha 6 e 7: `else` é o caminho padrão quando nenhuma condição acima foi verdadeira.",
+        ],
+    },
+    "py0_integrated_programs": {
+        "concept": "py0_integrated_programs",
+        "title": "Exemplo curto: programa completo passo a passo",
+        "code": "preco = float(input())\nquantidade = int(input())\nbruto = preco * quantidade\nif quantidade >= 3:\n    total = bruto * 0.9\nelse:\n    total = bruto\nprint(f\"Total: {total:.2f}\")",
+        "line_explanations": [
+            "Linha 1 e 2: leem preço (decimal) e quantidade (inteiro) com conversão de tipo.",
+            "Linha 3: calculam o valor bruto multiplicando preço por quantidade.",
+            "Linha 4 a 7: aplicam 10% de desconto usando `if/else` quando a quantidade é 3 ou mais.",
+            "Linha 8: `f\"Total: {total:.2f}\"` formata a resposta com exatamente 2 casas decimais.",
+        ],
+    },
+}
+
+
+def _inspect_beginner_code_hints(
+    code: str,
+    item: ExerciseDefinition,
+) -> tuple[str | None, list[str]]:
+    """Analisa sintaticamente código iniciante para separar erro de sintaxe de erro de lógica."""
+    stripped = code.strip()
+    if not stripped:
+        return (
+            None,
+            [
+                "O editor ainda está vazio. Comece escrevendo seus comandos Python abaixo dos comentários iniciais."
+            ],
+        )
+
+    try:
+        tree = ast.parse(code)
+    except IndentationError as exc:
+        lineno = exc.lineno or 1
+        return (
+            "syntax",
+            [
+                f"Erro de Sintaxe (indentação) na linha {lineno}: revise os espaços no início da linha. "
+                "Dentro de blocos `if`, `elif` e `else`, use sempre 4 espaços."
+            ],
+        )
+    except SyntaxError as exc:
+        lineno = exc.lineno or 1
+        raw_msg = (exc.msg or "").lower()
+        if "expected ':'" in raw_msg:
+            detail = "faltou colocar dois pontos `:` no final da linha (ex.: após `if ...:`)."
+        elif "'=' instead of '=='" in raw_msg or "cannot assign" in raw_msg:
+            detail = (
+                "em comparações dentro de `if`/`elif`, use `==` (dois iguais) para comparar; "
+                "`=` (um igual) serve apenas para guardar valor em variável."
+            )
+        elif "unterminated string" in raw_msg:
+            detail = "uma aspa foi aberta mas não foi fechada no final do texto."
+        elif "was never closed" in raw_msg or "closing parenthesis" in raw_msg:
+            detail = "há parênteses `(` ou `)` sem o par correspondente."
+        else:
+            detail = exc.msg or "construção não reconhecida pelo Python."
+        return ("syntax", [f"Erro de Sintaxe na linha {lineno}: {detail}"])
+
+    hints: list[str] = []
+    executable_nodes = [
+        node
+        for node in tree.body
+        if not (
+            isinstance(node, ast.Expr)
+            and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, str)
+        )
+    ]
+    if not executable_nodes:
+        hints.append(
+            "Seu arquivo possui apenas comentários por enquanto. Escreva as instruções Python sem `#` no início."
+        )
+        return (None, hints)
+
+    called_names: set[str] = set()
+    has_arithmetic_op = False
+    has_float_div = False
+    has_floor_or_mod = False
+    has_if = False
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            called_names.add(node.func.id)
+        elif isinstance(node, ast.BinOp):
+            if isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)):
+                has_arithmetic_op = True
+            if isinstance(node.op, ast.Div):
+                has_float_div = True
+            if isinstance(node.op, (ast.FloorDiv, ast.Mod)):
+                has_floor_or_mod = True
+        elif isinstance(node, ast.If):
+            has_if = True
+
+    if item.execution_mode == "script" and "print" not in called_names:
+        hints.append(
+            "Erro de Lógica / Saída ausente: o programa não chamou `print(...)`, portanto nada aparece na saída."
+        )
+
+    if (
+        "input" in called_names
+        and has_arithmetic_op
+        and "int" not in called_names
+        and "float" not in called_names
+    ):
+        hints.append(
+            "Atenção à conversão de tipo: `input()` sempre lê texto (`str`). Use `int(input())` ou `float(input())` antes de calcular."
+        )
+
+    if "py0_floor_mod" in item.concepts and has_float_div and not has_floor_or_mod:
+        hints.append(
+            "Confira os operadores: `/` faz divisão comum (com ponto decimal), enquanto `//` faz divisão inteira e `%` calcula o resto."
+        )
+
+    if "py0_conditionals" in item.concepts and not has_if:
+        hints.append(
+            "Este exercício exige uma estrutura de decisão usando `if` (e `elif`/`else` quando houver outros casos)."
+        )
+
+    return (None, hints)
+
+
+def _find_reinforcement_exercises(
+    item: ExerciseDefinition,
+    loader: ContentLoader,
+    progress_map: Mapping[str, Mapping[str, Any]] | None = None,
+    *,
+    limit: int = 3,
+) -> list[dict[str, Any]]:
+    """Seleciona exercícios de reforço do mesmo assunto/unidade para consolidação."""
+    bundle = loader.get_module(item.module_id)
+    if bundle is None:
+        return []
+
+    target_concepts = set(item.concepts)
+    candidates: list[tuple[int, int, int, ExerciseDefinition]] = []
+    for ex in bundle.exercises:
+        if ex.id == item.id:
+            continue
+        shared = len(target_concepts & set(ex.concepts))
+        same_unit = 1 if (item.unit_order and ex.unit_order == item.unit_order) else 0
+        prev_unit = 1 if (item.unit_order and ex.unit_order == item.unit_order - 1) else 0
+        if shared == 0 and same_unit == 0:
+            continue
+        earlier_or_equal = 0 if ex.order <= item.order else 1
+        candidates.append(
+            (
+                earlier_or_equal,
+                -(shared * 3 + same_unit * 2 + prev_unit),
+                ex.order,
+                ex,
+            )
+        )
+
+    candidates.sort(key=lambda row: (row[0], row[1], row[2]))
+    prog = progress_map or {}
+    results: list[dict[str, Any]] = []
+    for _, _, _, ex in candidates[:limit]:
+        ex_status = str(prog.get(ex.id, {}).get("status", "not_started"))
+        results.append(
+            {
+                "id": ex.id,
+                "title": ex.title,
+                "difficulty": ex.difficulty,
+                "unit": ex.unit,
+                "order": ex.order,
+                "status": ex_status,
+                "reason": (
+                    f"Pratica {ex.unit or 'o mesmo conceito'} antes de seguir adiante."
+                ),
+            }
+        )
+    return results
 
 
 def _field(obj: Any, name: str, default: Any = None) -> Any:
@@ -308,6 +604,7 @@ def generate_pedagogical_feedback(
     loader: ContentLoader,
     progress_before: dict[str, Any] | None = None,
     hints_unlocked: int | None = None,
+    progress_map: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Gera feedback pedagógico estruturado sem nunca expor reference_solution ou hidden_tests."""
     passed = bool(_field(sandbox_result, "passed", False))
@@ -331,13 +628,27 @@ def generate_pedagogical_feedback(
     related_concepts = _collect_concepts(item, loader)
     recommended_lessons = _recommend_lessons(item, loader)
     concept_names = ", ".join(c["name"] for c in related_concepts)
+    beginner_mode = item.module_id == "mod-00-python-beginners"
+
+    bundle = loader.get_module(item.module_id)
+    unlock_min = bundle.module.completion_criteria.unlock_next_min_exercises if bundle else 7
+    total_mod_ex = len(bundle.exercises) if bundle else 10
 
     if passed:
-        next_step = (
-            f"Concluiu o projeto {item.id}! Avance no roadmap e verifique sua maestria no módulo."
-            if item.difficulty == "project"
-            else f"Continue para o próximo desafio do módulo {item.module_id} (meta: >=7/10 para desbloquear o próximo módulo)."
-        )
+        if item.difficulty == "project":
+            next_step = (
+                f"Concluiu o projeto {item.id}! Avance no roadmap e verifique sua maestria no módulo."
+            )
+        elif beginner_mode:
+            next_step = (
+                f"Excelente passo! Siga para o próximo exercício do Módulo 0 "
+                f"(meta: >={unlock_min}/{total_mod_ex} aprovados para desbloquear o Módulo 1)."
+            )
+        else:
+            next_step = (
+                f"Continue para o próximo desafio do módulo {item.module_id} "
+                f"(meta: >={unlock_min}/{total_mod_ex} para desbloquear o próximo módulo)."
+            )
         return {
             "status": "passed",
             "headline": f"Parabéns! '{item.title}' aprovado em todos os testes.",
@@ -347,6 +658,8 @@ def generate_pedagogical_feedback(
                 f"{execution_time_ms:.1f} ms. Conceitos consolidados: {concept_names}."
             ),
             "execution_time_ms": round(execution_time_ms, 3),
+            "error_category": None,
+            "error_category_label": None,
             "error_analysis": None,
             "failed_public_tests": [],
             "failed_hidden_tests_count": 0,
@@ -359,14 +672,17 @@ def generate_pedagogical_feedback(
             "total_hints": total_hints,
             "failures_remaining_for_solution": 0,
             "solution_unlocked": True,
+            "hold_advancement": False,
+            "reinforcement_exercises": [],
             "next_steps": [
                 next_step,
-                "Agora você já pode consultar a solução de referência para comparar complexidade e estilo.",
+                "Agora você já pode consultar a solução de referência para comparar linha por linha.",
             ],
         }
 
     # Caminho de falha: diagnóstico preciso sem vazar gabarito nem assertivas ocultas
     error_type = _resolve_error_type(sandbox_result)
+    error_category, error_category_label = classify_error_category(error_type)
     error_analysis = _describe_error(error_type)
 
     public_hint_lookup = {t.id: t.hint_on_fail for t in item.public_tests}
@@ -383,7 +699,7 @@ def generate_pedagogical_feedback(
             test_name = str(_field(test_res, "name", test_id))
             hint_text = _field(test_res, "hint_on_fail", None) or public_hint_lookup.get(
                 test_id,
-                "Revise o comportamento da função para este caso público.",
+                "Revise o comportamento do seu código para este teste público.",
             )
             failed_public_tests.append(
                 {
@@ -403,12 +719,19 @@ def generate_pedagogical_feedback(
     failures_remaining = (
         0 if solution_unlocked else max(0, SOLUTION_FAILURE_THRESHOLD - failures_after)
     )
+    hold_advancement = (not already_passed_before) and failures_after >= 2
+    reinforcement_exercises = (
+        _find_reinforcement_exercises(item, loader, progress_map)
+        if hold_advancement
+        else []
+    )
 
     next_hint_available = effective_hints < total_hints
     next_hint_level = effective_hints + 1 if next_hint_available else None
 
+    cat_prefix = f"{error_category_label}: " if error_category_label else ""
     summary_parts: list[str] = [
-        f"Detectado {error_analysis['title']} ({error_type}) em {execution_time_ms:.1f} ms."
+        f"{cat_prefix}{error_analysis['title']} ({error_type}) em {execution_time_ms:.1f} ms."
     ]
     if failed_public_tests:
         first_pub = failed_public_tests[0]
@@ -416,12 +739,22 @@ def generate_pedagogical_feedback(
             f"Teste público '{first_pub['name']}' falhou: {first_pub['hint_on_fail']}"
         )
     if failed_hidden_count > 0:
-        summary_parts.append(
-            f"{failed_hidden_count} de {hidden_total} teste(s) oculto(s) falharam — revise casos de borda, "
-            "tipos de retorno e estabilidade numérica."
-        )
+        if beginner_mode:
+            summary_parts.append(
+                f"{failed_hidden_count} de {hidden_total} teste(s) secreto(s) não passaram — "
+                "confira a grafia das mensagens, a conversão de tipos (int/float) e casos de borda."
+            )
+        else:
+            summary_parts.append(
+                f"{failed_hidden_count} de {hidden_total} teste(s) oculto(s) falharam — revise casos de borda, "
+                "tipos de retorno e estabilidade numérica."
+            )
 
     next_steps: list[str] = [error_analysis["debugging_tip"]]
+    if hold_advancement and reinforcement_exercises:
+        next_steps.append(
+            "Como houve dificuldades recorrentes, revise primeiro os exercícios de reforço do mesmo conceito antes de avançar."
+        )
     if next_hint_available and next_hint_level is not None:
         next_steps.append(
             f"Desbloqueie a dica progressiva de nível {next_hint_level}/{total_hints} para orientação direcionada."
@@ -444,9 +777,11 @@ def generate_pedagogical_feedback(
 
     return {
         "status": "failed",
-        "headline": f"Submissão não aprovada ({error_analysis['title']}).",
+        "headline": f"Submissão não aprovada ({cat_prefix}{error_analysis['title']}).",
         "summary": " ".join(summary_parts),
         "execution_time_ms": round(execution_time_ms, 3),
+        "error_category": error_category,
+        "error_category_label": error_category_label,
         "error_analysis": error_analysis,
         "failed_public_tests": failed_public_tests,
         "failed_hidden_tests_count": failed_hidden_count,
@@ -459,6 +794,8 @@ def generate_pedagogical_feedback(
         "total_hints": total_hints,
         "failures_remaining_for_solution": failures_remaining,
         "solution_unlocked": solution_unlocked,
+        "hold_advancement": hold_advancement,
+        "reinforcement_exercises": reinforcement_exercises,
         "next_steps": next_steps,
     }
 
@@ -467,17 +804,18 @@ _ERROR_SOCRATIC_QUESTIONS: dict[str, str] = {
     "SyntaxError": "Qual delimitador (parêntese, colchete, aspas ou ':') pode estar aberto ou mal posicionado na linha indicada?",
     "IndentationError": "Todos os blocos internos após ':' estão recuados consistentemente com 4 espaços?",
     "TabError": "Você verificou se há mistura entre tabs e espaços na indentação do trecho?",
-    "NameError": "O nome exato da função, classe ou variável está definido antes do uso e alinhado com o enunciado?",
-    "TypeError": "Quais são os tipos reais de cada argumento e do retorno da função antes da operação que falhou?",
-    "ValueError": "Qual validação de domínio ou dimensão precisa ocorrer antes de converter ou processar a entrada?",
-    "AssertionError": "Em qual caso específico (entrada vazia, caso unitário, sinal ou precisão) sua saída diverge do contrato?",
+    "NameError": "O nome exato da função ou variável está definido antes do uso e escrito exatamente como no enunciado?",
+    "TypeError": "Quais são os tipos reais de cada valor envolvido na operação (por exemplo, texto str vs número int/float)?",
+    "ValueError": "O valor digitado ou convertido está no formato e faixa corretos antes de usar int() ou float()?",
+    "AssertionError": "Em qual caso específico (valor normal, borda, divisão ou texto impresso) a saída diverge do esperado?",
     "KeyError": "O que sua lógica deve fazer quando uma chave ainda não existe no dicionário?",
-    "IndexError": "Como seu código se comporta quando a sequência está vazia ou no último elemento do laço?",
+    "IndexError": "Como seu código se comporta quando a sequência está vazia ou no último elemento?",
     "AttributeError": "Alguma expressão intermediária pode estar retornando None ou um tipo diferente do esperado?",
-    "ZeroDivisionError": "Como proteger o cálculo quando o denominador ou a amplitude (max - min) for igual a zero?",
-    "NotImplementedError": "Qual é o fluxo passo a passo da entrada até o retorno esperado para substituir o marcador NotImplementedError?",
-    "TimeoutError": "Qual laço ou complexidade assintótica está impedindo o término dentro do orçamento de tempo?",
-    "MemoryError": "É possível processar os dados em streaming/blocos ou evitar cópias intermediárias grandes em memória?",
+    "ZeroDivisionError": "Como proteger o cálculo quando o denominador for igual a zero?",
+    "NotImplementedError": "Qual é o passo a passo da entrada até a saída esperada para substituir o código inicial?",
+    "TimeoutError": "Qual trecho está impedindo o programa de terminar dentro do limite de tempo?",
+    "MemoryError": "É possível evitar criar estruturas grandes demais em memória?",
+    "EOFError": "Quantos comandos input() seu programa está chamando em comparação com a quantidade de linhas descrita no problema?",
 }
 
 
@@ -491,6 +829,15 @@ def _infer_tutor_error_type(error_type: str | None, stderr: str) -> str | None:
     return None
 
 
+def _resolve_mini_example(item: ExerciseDefinition) -> dict[str, Any] | None:
+    if item.module_id != "mod-00-python-beginners":
+        return None
+    for concept_id in item.concepts:
+        if concept_id in _BEGINNER_MINI_EXAMPLES:
+            return dict(_BEGINNER_MINI_EXAMPLES[concept_id])
+    return dict(_BEGINNER_MINI_EXAMPLES["py0_integrated_programs"])
+
+
 def _build_ollama_socratic_prompt(
     item: ExerciseDefinition,
     related_concepts: list[dict[str, Any]],
@@ -500,6 +847,9 @@ def _build_ollama_socratic_prompt(
     error_type: str | None,
     stderr: str,
     effective_hints: int,
+    beginner_mode: bool = False,
+    error_category_label: str | None = None,
+    hold_advancement: bool = False,
 ) -> str:
     """Monta prompt seguro para o Ollama sem reference_solution, solution_explanation ou hidden_tests."""
     concepts_summary = "\n".join(
@@ -518,24 +868,47 @@ def _build_ollama_socratic_prompt(
     safe_question = question[:2000] if question else "(sem pergunta explícita)"
     safe_stderr = stderr[:2000] if stderr else "(sem stderr)"
 
-    return (
-        "Você é um tutor socrático de programação científica Python (Python Research Academy).\n"
+    persona = (
+        "Você é um professor paciente de programação Python para iniciantes absolutos (Módulo 0).\n"
         "REGRAS OBRIGATÓRIAS:\n"
-        "1. NUNCA forneça a solução completa nem código pronto que resolva o exercício.\n"
-        "2. Guie o pesquisador por perguntas socráticas reflexivas e explicação conceitual clara em português.\n"
-        "3. Responda EXCLUSIVAMENTE um objeto JSON válido com as chaves exatas:\n"
+        "1. NUNCA forneça a solução completa nem código pronto que resolva este exercício.\n"
+        "2. Escreva em português brasileiro claro e evite jargões técnicos sem explicá-los na hora.\n"
+        "3. Explique o conceito antes de pedir sua aplicação, usando mini-exemplos curtos explicados linha a linha.\n"
+        "4. Separe explicitamente se o problema é Erro de Sintaxe (escrita do Python) ou Erro de Lógica (cálculo/condição), explicando POR QUE o código está errado.\n"
+        "5. Guie o estudante com perguntas orientadoras graduais; "
+        + (
+            "recomende praticar exercícios de reforço do mesmo conceito sem avançar ainda.\n"
+            if hold_advancement
+            else "incentive nova tentativa passo a passo.\n"
+        )
+        if beginner_mode
+        else (
+            "Você é um tutor socrático de programação científica Python (Python Research Academy).\n"
+            "REGRAS OBRIGATÓRIAS:\n"
+            "1. NUNCA forneça a solução completa nem código pronto que resolva o exercício.\n"
+            "2. Guie o pesquisador por perguntas socráticas reflexivas e explicação conceitual clara em português.\n"
+        )
+    )
+    json_rule = (
+        "Responda EXCLUSIVAMENTE um objeto JSON válido com as chaves exatas:\n"
         '   {"socratic_questions": [str, ...], "conceptual_explanation": str, "next_step": str}\n\n'
-        f"Exercício: {item.title} ({item.difficulty})\n"
-        f"Enunciado:\n{item.statement}\n\n"
-        f"Requisitos:\n{reqs_summary}\n\n"
-        f"Conceitos associados:\n{concepts_summary}\n\n"
-        f"Testes públicos (nomes e orientações):\n{public_summary}\n\n"
-        f"Dicas já desbloqueadas pelo aluno ({effective_hints}/{len(item.hints)}):\n"
-        f"{unlocked_hints_summary or '(nenhuma dica desbloqueada)'}\n\n"
-        f"Código atual do aluno:\n```python\n{safe_code}\n```\n\n"
-        f"Erro observado: {error_type or 'Nenhum'}\n"
-        f"Stderr:\n{safe_stderr}\n\n"
-        f"Dúvida do aluno: {safe_question}\n"
+    )
+
+    return (
+        persona
+        + json_rule
+        + f"Exercício: {item.title} ({item.difficulty})\n"
+        + (f"Objetivo de aprendizagem: {item.learning_objective}\n" if item.learning_objective else "")
+        + f"Enunciado:\n{item.statement}\n\n"
+        + f"Requisitos:\n{reqs_summary}\n\n"
+        + f"Conceitos associados:\n{concepts_summary}\n\n"
+        + f"Testes públicos (nomes e orientações):\n{public_summary}\n\n"
+        + f"Dicas já desbloqueadas pelo aluno ({effective_hints}/{len(item.hints)}):\n"
+        + f"{unlocked_hints_summary or '(nenhuma dica desbloqueada)'}\n\n"
+        + f"Código atual do aluno:\n```python\n{safe_code}\n```\n\n"
+        + f"Categoria do erro: {error_category_label or 'Não classificada'} | Erro observado: {error_type or 'Nenhum'}\n"
+        + f"Stderr:\n{safe_stderr}\n\n"
+        + f"Dúvida do aluno: {safe_question}\n"
     )
 
 
@@ -543,7 +916,7 @@ def _contains_sensitive_leak(text: str, item: ExerciseDefinition) -> bool:
     """Impede que uma resposta externa reproduza gabarito ou testes ocultos literais."""
     normalized = text.strip()
     ref = item.reference_solution.strip()
-    if len(ref) >= 24 and ref in normalized:
+    if len(ref) >= 12 and ref in normalized:
         return True
     for ht in item.hidden_tests:
         tc = ht.test_code.strip()
@@ -561,6 +934,12 @@ def _try_ollama_socratic(
     error_type: str | None,
     stderr: str,
     effective_hints: int,
+    beginner_mode: bool = False,
+    error_category: str | None = None,
+    error_category_label: str | None = None,
+    mini_example: dict[str, Any] | None = None,
+    reinforcement_exercises: list[dict[str, Any]] | None = None,
+    hold_advancement: bool = False,
 ) -> tuple[dict[str, Any] | None, str | None]:
     prompt = _build_ollama_socratic_prompt(
         item,
@@ -570,6 +949,9 @@ def _try_ollama_socratic(
         error_type=error_type,
         stderr=stderr,
         effective_hints=effective_hints,
+        beginner_mode=beginner_mode,
+        error_category_label=error_category_label,
+        hold_advancement=hold_advancement,
     )
     url = f"{settings.ollama_base_url.rstrip('/')}/api/generate"
     request_payload = {
@@ -638,6 +1020,12 @@ def _try_ollama_socratic(
             "next_step": next_step,
             "related_concepts": related_concepts,
             "fallback_reason": None,
+            "error_category": error_category,
+            "error_category_label": error_category_label,
+            "beginner_mode": beginner_mode,
+            "mini_example": mini_example,
+            "reinforcement_exercises": list(reinforcement_exercises or []),
+            "hold_advancement": hold_advancement,
         },
         None,
     )
@@ -654,6 +1042,13 @@ def _build_deterministic_socratic(
     stderr: str,
     effective_hints: int,
     fallback_reason: str,
+    beginner_mode: bool = False,
+    error_category: str | None = None,
+    error_category_label: str | None = None,
+    code_hints: list[str] | None = None,
+    mini_example: dict[str, Any] | None = None,
+    reinforcement_exercises: list[dict[str, Any]] | None = None,
+    hold_advancement: bool = False,
 ) -> dict[str, Any]:
     inferred_error = _infer_tutor_error_type(error_type, stderr)
     questions: list[str] = []
@@ -661,7 +1056,7 @@ def _build_deterministic_socratic(
     if inferred_error:
         err_q = _ERROR_SOCRATIC_QUESTIONS.get(
             inferred_error,
-            f"O que no estado atual das variáveis levou à exceção '{inferred_error}'?",
+            f"O que no estado atual das variáveis levou ao erro '{inferred_error}'?",
         )
         questions.append(err_q)
 
@@ -669,52 +1064,74 @@ def _build_deterministic_socratic(
     if clean_question:
         concept_label = related_concepts[0]["name"] if related_concepts else item.title
         questions.append(
-            f"Sobre sua dúvida ('{clean_question[:140]}'): como o conceito de "
-            f"{concept_label} se conecta diretamente aos requisitos de '{item.title}'?"
+            f"Sobre sua dúvida ('{clean_question[:140]}'): como a ideia de "
+            f"{concept_label} ajuda a resolver o passo pedido em '{item.title}'?"
         )
 
     trimmed_code = code.strip()
     if not trimmed_code or "NotImplementedError" in trimmed_code:
         questions.append(_ERROR_SOCRATIC_QUESTIONS["NotImplementedError"])
-    elif "def " in trimmed_code and "return " not in trimmed_code and "yield " not in trimmed_code:
+    elif (
+        not beginner_mode
+        and "def " in trimmed_code
+        and "return " not in trimmed_code
+        and "yield " not in trimmed_code
+    ):
         questions.append(
             "Sua função retorna explicitamente o valor computado em todos os caminhos de execução (em vez de retornar None)?"
         )
 
     if related_concepts:
         primary = related_concepts[0]
-        questions.append(
-            f"Considerando '{primary['name']}', quais pré-condições e casos de borda "
-            "precisam ser garantidos antes do cálculo principal?"
-        )
+        if beginner_mode:
+            questions.append(
+                f"Pensando em '{primary['name']}', que tipo de dado (int, float, str ou bool) cada variável guarda antes da conta ou exibição?"
+            )
+        else:
+            questions.append(
+                f"Considerando '{primary['name']}', quais pré-condições e casos de borda "
+                "precisam ser garantidos antes do cálculo principal?"
+            )
 
     if item.requirements:
-        questions.append(
-            f"Ao testar mentalmente sua lógica contra o requisito '{item.requirements[0]}', "
-            "cada passo intermediário produz o tipo e formato esperados?"
-        )
+        if beginner_mode:
+            questions.append(
+                f"Conferindo o primeiro requisito ('{item.requirements[0]}'): se você rodar seu código linha por linha com valores de exemplo, a saída fica exatamente igual ao esperado?"
+            )
+        else:
+            questions.append(
+                f"Ao testar mentalmente sua lógica contra o requisito '{item.requirements[0]}', "
+                "cada passo intermediário produz o tipo e formato esperados?"
+            )
 
-    # Remove duplicatas mantendo ordem e limite razoável
     deduped_questions = list(dict.fromkeys(questions))[:4]
 
     explanation_parts: list[str] = []
     if inferred_error:
         err_info = _describe_error(inferred_error)
+        cat_label = error_category_label or "Diagnóstico"
         explanation_parts.append(
-            f"Diagnóstico ({err_info['title']}): {err_info['probable_cause']}"
+            f"**{cat_label} ({err_info['title']})**: {err_info['probable_cause']}"
         )
+    if code_hints:
+        explanation_parts.extend(code_hints)
     if related_concepts:
         concept_summaries = "; ".join(
-            f"{c['name']}: {c['description']}" for c in related_concepts[:2]
+            f"**{c['name']}**: {c['description']}" for c in related_concepts[:2]
         )
-        explanation_parts.append(f"Base conceitual relevante — {concept_summaries}")
+        explanation_parts.append(
+            ("Conceito explicado — " if beginner_mode else "Base conceitual relevante — ")
+            + concept_summaries
+        )
     if clean_question:
         explanation_parts.append(
-            "Em relação à sua pergunta, decomponha o problema nos requisitos públicos antes de otimizar."
+            "Dica para sua dúvida: teste seu raciocínio com um caso bem simples de entrada antes de generalizar."
+            if beginner_mode
+            else "Em relação à sua pergunta, decomponha o problema nos requisitos públicos antes de otimizar."
         )
     if not explanation_parts:
         explanation_parts.append(
-            f"Foque nos requisitos principais de '{item.title}' e valide entradas pequenas passo a passo."
+            f"Foque nos requisitos principais de '{item.title}' e execute uma linha de cada vez mentalmente com um exemplo pequeno."
         )
 
     recommended_lessons = _recommend_lessons(item, loader)
@@ -722,17 +1139,23 @@ def _build_deterministic_socratic(
     next_steps: list[str] = []
     if inferred_error:
         next_steps.append(_describe_error(inferred_error)["debugging_tip"])
+    if hold_advancement and reinforcement_exercises:
+        next_steps.append(
+            "Como houve dificuldades seguidas neste tópico, pratique primeiro um exercício de reforço recomendado abaixo antes de avançar."
+        )
     if effective_hints < total_hints:
         next_steps.append(
-            f"Execute os testes públicos e, se precisar de mais direcionamento, desbloqueie a dica {effective_hints + 1}/{total_hints}."
+            f"Clique em Testar Públicos e, se precisar, desbloqueie a Dica {effective_hints + 1}/{total_hints}."
         )
     else:
         next_steps.append(
-            "Revise as 3 dicas já desbloqueadas e valide cada teste público isoladamente."
+            "Revise as 3 dicas desbloqueadas e compare com o exemplo curto linha a linha."
+            if beginner_mode
+            else "Revise as 3 dicas já desbloqueadas e valide cada teste público isoladamente."
         )
     if recommended_lessons:
         next_steps.append(
-            f"Consulte a lição '{recommended_lessons[0]['title']}' para reforçar o conceito."
+            f"Consulte a lição '{recommended_lessons[0]['title']}' para revisar o assunto passo a passo."
         )
 
     return {
@@ -744,6 +1167,12 @@ def _build_deterministic_socratic(
         "next_step": " ".join(next_steps),
         "related_concepts": related_concepts,
         "fallback_reason": fallback_reason,
+        "error_category": error_category,
+        "error_category_label": error_category_label,
+        "beginner_mode": beginner_mode,
+        "mini_example": mini_example,
+        "reinforcement_exercises": list(reinforcement_exercises or []),
+        "hold_advancement": hold_advancement,
     }
 
 
@@ -757,6 +1186,7 @@ def generate_socratic_guidance(
     stderr: str = "",
     hints_unlocked: int = 0,
     progress: dict[str, Any] | None = None,
+    progress_map: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Gera orientação socrática híbrida (Ollama local opcional ou motor determinístico offline)."""
     total_hints = len(item.hints)
@@ -769,6 +1199,25 @@ def generate_socratic_guidance(
     related_concepts = _collect_concepts(item, loader)
     inferred_error = _infer_tutor_error_type(error_type, stderr)
 
+    beginner_mode = item.module_id == "mod-00-python-beginners"
+    code_hints: list[str] = []
+    detected_cat: str | None = None
+    if beginner_mode and code.strip():
+        detected_cat, code_hints = _inspect_beginner_code_hints(code, item)
+        if detected_cat == "syntax" and not inferred_error:
+            inferred_error = "SyntaxError"
+
+    error_category, error_category_label = classify_error_category(inferred_error)
+    failures_cnt = int((progress or {}).get("failed_attempts_count", 0) or 0)
+    current_status = str((progress or {}).get("status", "not_started"))
+    hold_advancement = bool(current_status != "passed" and failures_cnt >= 2)
+    mini_example = _resolve_mini_example(item) if beginner_mode else None
+    reinforcement_exercises = (
+        _find_reinforcement_exercises(item, loader, progress_map)
+        if (beginner_mode or hold_advancement)
+        else []
+    )
+
     fallback_reason = "disabled"
     if settings.ollama_enabled:
         ollama_result, err_reason = _try_ollama_socratic(
@@ -779,6 +1228,12 @@ def generate_socratic_guidance(
             error_type=inferred_error,
             stderr=stderr,
             effective_hints=effective_hints,
+            beginner_mode=beginner_mode,
+            error_category=error_category,
+            error_category_label=error_category_label,
+            mini_example=mini_example,
+            reinforcement_exercises=reinforcement_exercises,
+            hold_advancement=hold_advancement,
         )
         if ollama_result is not None:
             return ollama_result
@@ -794,4 +1249,11 @@ def generate_socratic_guidance(
         stderr=stderr,
         effective_hints=effective_hints,
         fallback_reason=fallback_reason,
+        beginner_mode=beginner_mode,
+        error_category=error_category,
+        error_category_label=error_category_label,
+        code_hints=code_hints,
+        mini_example=mini_example,
+        reinforcement_exercises=reinforcement_exercises,
+        hold_advancement=hold_advancement,
     )

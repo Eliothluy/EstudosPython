@@ -4,6 +4,7 @@ export type Difficulty =
   | 'intermediate'
   | 'hard'
   | 'advanced'
+  | 'challenge'
   | 'project';
 
 export type ExerciseStatus = 'not_started' | 'in_progress' | 'passed';
@@ -221,6 +222,23 @@ export interface PedagogicalSolutionNotice {
   message?: string;
 }
 
+export interface ReinforcementExerciseItem {
+  id: string;
+  title: string;
+  difficulty: Difficulty | string;
+  unit?: string | null;
+  order?: number;
+  status?: ExerciseStatus | string;
+  reason?: string;
+}
+
+export interface BeginnerMiniExample {
+  concept: string;
+  title: string;
+  code: string;
+  line_explanations: string[];
+}
+
 export interface PedagogicalFeedbackData {
   passed?: boolean;
   status?: string;
@@ -230,7 +248,10 @@ export interface PedagogicalFeedbackData {
   summary?: string;
   message?: string;
   error_type?: string | null;
-  error_category?: string | null;
+  error_category?: 'syntax' | 'logic' | 'runtime' | string | null;
+  error_category_label?: string | null;
+  hold_advancement?: boolean;
+  reinforcement_exercises?: ReinforcementExerciseItem[];
   error_explanation?: string | null;
   explanation?: string | null;
   error_detail?: string | null;
@@ -388,6 +409,8 @@ export type LessonView = ModuleLessonItem;
 export interface ModuleExerciseSummary {
   id: string;
   order: number;
+  unit?: string | null;
+  unit_order?: number | null;
   title: string;
   difficulty: Difficulty;
   xp: number;
@@ -423,6 +446,10 @@ export interface ModuleDetailResponse {
   is_mastered: boolean;
   exercises_passed: number;
   exercises_total: number;
+  unlock_requirement_min?: number | null;
+  unlock_requirement_total?: number | null;
+  unlock_requirement_module_title?: string | null;
+  unlock_requirement_module_order?: number | null;
   lessons: ModuleLessonItem[];
   exercises: ModuleExerciseSummary[];
   project: ModuleExerciseSummary;
@@ -457,7 +484,10 @@ export interface ExerciseDetailResponse {
   id: string;
   module_id: string;
   order: number;
+  unit?: string | null;
+  unit_order?: number | null;
   title: string;
+  learning_objective?: string | null;
   statement: string;
   context: string;
   difficulty: Difficulty;
@@ -478,6 +508,7 @@ export interface ExerciseDetailResponse {
   best_score: number;
   last_code: string | null;
   solution_available: boolean;
+  execution_mode?: 'module' | 'script';
 }
 
 export interface DraftSaveRequest {
@@ -611,6 +642,12 @@ export interface TutorResponse {
   next_step: string;
   related_concepts: Array<PedagogicalConceptCard | Record<string, unknown>>;
   fallback_reason?: string | null;
+  error_category?: 'syntax' | 'logic' | 'runtime' | null;
+  error_category_label?: string | null;
+  beginner_mode?: boolean;
+  mini_example?: BeginnerMiniExample | null;
+  reinforcement_exercises?: ReinforcementExerciseItem[];
+  hold_advancement?: boolean;
 }
 
 export interface PlaygroundFileItem {

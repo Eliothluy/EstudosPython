@@ -1,0 +1,110 @@
+{
+  "id": "m00-proj",
+  "module_id": "mod-00-python-beginners",
+  "order": 41,
+  "unit": "Projeto Final — Módulo 0",
+  "unit_order": 10,
+  "title": "Projeto Final M0 — Assistente Interativo de Orçamento e Meta Pessoal",
+  "learning_objective": "Integrar entrada com input(), validação condicional, operadores aritméticos, divisão inteira (//) e resto (%), lógica booleana e saída formatada em um programa completo para iniciantes.",
+  "statement": "Construa um pequeno programa interativo completo que ajude um estudante a planejar suas finanças mensais para comprar um equipamento de estudos.\n\nO programa deve ler **quatro entradas**, nesta ordem exata:\n1. `nome = input()` (`str`): nome do estudante.\n2. `renda = float(input())`: renda mensal em reais.\n3. `gastos_fixos = float(input())`: total de gastos fixos no mês.\n4. `meta = float(input())`: valor que deseja juntar.\n\n### Regras Obrigatórias\n1. **Validação**: se `renda <= 0` ou `gastos_fixos < 0` ou `meta <= 0`, imprima apenas:\n   `Erro: valores inválidos`\n2. **Saldo negativo ou zero**: calcule `saldo = renda - gastos_fixos`. Se `saldo <= 0`, imprima apenas:\n   `{nome}: Orçamento insuficiente (Saldo: R$ {saldo:.2f})`\n3. **Orçamento positivo (`saldo > 0`)**:\n   - Percentual livre: `sobra_pct = (saldo / renda) * 100`\n   - Diagnóstico com `if/elif/else`:\n     - `Saudável` se `sobra_pct >= 30.0`\n     - `Equilibrado` se `sobra_pct >= 15.0`\n     - `Apertado` caso contrário (`< 15.0`)\n   - Planeje guardar **50% do saldo mensal** (`aporte = saldo * 0.50`).\n   - Calcule o número inteiro mínimo de meses necessários para atingir `meta` (arredondando para cima caso haja resto! Dica: converta `meta` e `aporte` para centavos inteiros com `round(x * 100)` e use `//` e `%` — se houver resto `% > 0`, some `+ 1` mês).\n   - Converta `meses` em anos e meses restantes com `// 12` e `% 12` (`anos = meses // 12`, `meses_rest = meses % 12`).\n   - Imprima exatamente **4 linhas**:\n     1. `Estudante: {nome}`\n     2. `Saldo: R$ {saldo:.2f} ({sobra_pct:.1f}%)`\n     3. `Diagnóstico: {diagnostico}`\n     4. `Meta em {meses} meses ({anos}a {meses_rest}m) guardando R$ {aporte:.2f}/mês`",
+  "context": "Este projeto fecha o Módulo 0 mostrando que, mesmo usando apenas variáveis, tipos básicos, input(), operadores matemáticos e condicionais (sem laços, listas ou funções), já é possível construir uma aplicação prática e confiável.",
+  "difficulty": "project",
+  "xp": 150,
+  "concepts": [
+    "py0_print_syntax",
+    "py0_variables_assignment",
+    "py0_primitive_types",
+    "py0_input_conversion",
+    "py0_basic_arithmetic",
+    "py0_floor_mod",
+    "py0_comparison_logic",
+    "py0_conditionals",
+    "py0_integrated_programs"
+  ],
+  "requirements": [
+    "Ler exatamente 4 entradas (`nome`, `renda`, `gastos_fixos`, `meta`) na ordem especificada.",
+    "Tratar entradas inválidas (`renda <= 0`, `gastos_fixos < 0`, `meta <= 0`) e saldo `<= 0` antes de calcular percentuais ou meses.",
+    "Usar `//` e `%` para arredondar meses para cima via centavos e converter meses em anos e meses.",
+    "Classificar corretamente em `Saudável` (`>= 30%`), `Equilibrado` (`>= 15%`) ou `Apertado` (`< 15%`).",
+    "Não usar `def`, `for`, `while`, `list` ou `try/except` (apenas os conceitos das Unidades 1 a 10)."
+  ],
+  "starter_code": "# Projeto Final do Módulo 0 — Assistente de Orçamento e Meta Pessoal\n# Leia nome (str), renda (float), gastos_fixos (float) e meta (float)\n",
+  "examples": [
+    {
+      "input": "Clara\n2000\n1200\n5000",
+      "output": "Estudante: Clara\nSaldo: R$ 800.00 (40.0%)\nDiagnóstico: Saudável\nMeta em 13 meses (1a 1m) guardando R$ 400.00/mês",
+      "explanation": "Saldo = 800 (40.0% -> Saudável). Aporte = 400/mês. 5000 / 400 = 12 meses com resto, logo 13 meses (1 ano e 1 mês)."
+    }
+  ],
+  "public_tests": [
+    {
+      "id": "pub-01",
+      "name": "Orçamento saudável com resto de meses (13 meses)",
+      "test_code": "r = run_script(\"Clara\\n2000\\n1200\\n5000\\n\")\nassert r[\"lines\"] == [\n    \"Estudante: Clara\",\n    \"Saldo: R$ 800.00 (40.0%)\",\n    \"Diagnóstico: Saudável\",\n    \"Meta em 13 meses (1a 1m) guardando R$ 400.00/mês\",\n]",
+      "hint_on_fail": "5000 / 400 dá 12,5 meses -> arredondando para cima são 13 meses (1a 1m)."
+    },
+    {
+      "id": "pub-02",
+      "name": "Orçamento equilibrado com meses exatos",
+      "test_code": "r = run_script(\"João\\n3000\\n2400\\n1200\\n\")\nassert r[\"lines\"] == [\n    \"Estudante: João\",\n    \"Saldo: R$ 600.00 (20.0%)\",\n    \"Diagnóstico: Equilibrado\",\n    \"Meta em 4 meses (0a 4m) guardando R$ 300.00/mês\",\n]",
+      "hint_on_fail": "20.0% fica em Equilibrado; 1200 / 300 = 4 meses exatos (0a 4m)."
+    },
+    {
+      "id": "pub-03",
+      "name": "Entradas inválidas e saldo negativo",
+      "test_code": "assert run_script(\"Ana\\n0\\n100\\n500\\n\")[\"lines\"] == [\"Erro: valores inválidos\"]\nassert run_script(\"Ana\\n1000\\n1200\\n500\\n\")[\"lines\"] == [\"Ana: Orçamento insuficiente (Saldo: R$ -200.00)\"]",
+      "hint_on_fail": "Valide renda <= 0 antes de calcular saldo; se saldo <= 0 imprima orçamento insuficiente."
+    }
+  ],
+  "hidden_tests": [
+    {
+      "id": "hid-01",
+      "name": "Fronteira exata 30% Saudável e 15% Equilibrado",
+      "test_code": "assert run_script(\"Lia\\n1000\\n700\\n300\\n\")[\"lines\"][2] == \"Diagnóstico: Saudável\"\nassert run_script(\"Lia\\n1000\\n850\\n300\\n\")[\"lines\"][2] == \"Diagnóstico: Equilibrado\"",
+      "hint_on_fail": "30.0% é Saudável (>= 30.0) e 15.0% é Equilibrado (>= 15.0)."
+    },
+    {
+      "id": "hid-02",
+      "name": "Orçamento apertado (< 15%) e múltiplos anos",
+      "test_code": "r = run_script(\"Pedro\\n1000\\n900\\n1800\\n\")\nassert r[\"lines\"] == [\n    \"Estudante: Pedro\",\n    \"Saldo: R$ 100.00 (10.0%)\",\n    \"Diagnóstico: Apertado\",\n    \"Meta em 36 meses (3a 0m) guardando R$ 50.00/mês\",\n]",
+      "hint_on_fail": "10.0% -> Apertado; 1800 / 50 = 36 meses = 3a 0m."
+    },
+    {
+      "id": "hid-03",
+      "name": "Gastos negativos ou meta zero rejeitados",
+      "test_code": "assert run_script(\"Leo\\n1000\\n-10\\n500\\n\")[\"lines\"] == [\"Erro: valores inválidos\"]\nassert run_script(\"Leo\\n1000\\n200\\n0\\n\")[\"lines\"] == [\"Erro: valores inválidos\"]\nassert run_script(\"Leo\\n1000\\n1000\\n500\\n\")[\"lines\"] == [\"Leo: Orçamento insuficiente (Saldo: R$ 0.00)\"]",
+      "hint_on_fail": "Gastos não podem ser negativos, meta precisa ser > 0, e saldo == 0 é insuficiente."
+    },
+    {
+      "id": "hid-04",
+      "name": "Usa apenas conceitos do Módulo 0 (sem def/for/while) e usa // e %",
+      "test_code": "import ast\ntree = ast.parse(SOLUTION_SOURCE)\nforbidden = (ast.FunctionDef, ast.AsyncFunctionDef, ast.For, ast.While, ast.ClassDef, ast.Try)\nassert not any(isinstance(n, forbidden) for n in ast.walk(tree))\nops = {type(n.op) for n in ast.walk(tree) if isinstance(n, ast.BinOp)}\nassert ast.FloorDiv in ops and ast.Mod in ops",
+      "hint_on_fail": "Implemente usando apenas conceitos do Módulo 0 (//, %, if/elif/else)."
+    }
+  ],
+  "evaluation_criteria": [
+    "Validação defensiva de entradas nulas ou negativas com if.",
+    "Cálculo preciso de saldo, porcentagem, aporte e meses arredondados para cima com // e %.",
+    "Classificação correta nas três faixas de diagnóstico financeiro.",
+    "Código limpo utilizando exclusivamente conceitos ensinados no Módulo 0."
+  ],
+  "hints": [
+    {
+      "level": 1,
+      "text": "Organize o programa em 3 blocos: 1) ler as 4 entradas; 2) validar valores impossíveis e saldo <= 0; 3) no `else`, calcular percentual, diagnóstico, meses e anos."
+    },
+    {
+      "level": 2,
+      "text": "Para arredondar `meta / aporte` para cima sem usar funções externas, converta ambos para centavos inteiros com `round(valor * 100)`: faça `meses = meta_c // aporte_c` e, se `meta_c % aporte_c > 0`, faça `meses = meses + 1`."
+    },
+    {
+      "level": 3,
+      "text": "Estrutura parcial:\n```python\nnome = input()\nrenda = float(input())\ngastos_fixos = float(input())\nmeta = float(input())\nif renda <= 0 or gastos_fixos < 0 or meta <= 0:\n    print(\"Erro: valores inválidos\")\nelse:\n    saldo = renda - gastos_fixos\n    if saldo <= 0:\n        print(f\"{nome}: Orçamento insuficiente (Saldo: R$ {saldo:.2f})\")\n    else:\n        sobra_pct = (saldo / renda) * 100\n        ...\n```"
+    }
+  ],
+  "reference_solution": "nome = input()\nrenda = float(input())\ngastos_fixos = float(input())\nmeta = float(input())\n\nif renda <= 0 or gastos_fixos < 0 or meta <= 0:\n    print(\"Erro: valores inválidos\")\nelse:\n    saldo = renda - gastos_fixos\n    if saldo <= 0:\n        print(f\"{nome}: Orçamento insuficiente (Saldo: R$ {saldo:.2f})\")\n    else:\n        sobra_pct = (saldo / renda) * 100\n        if sobra_pct >= 30.0:\n            diagnostico = \"Saudável\"\n        elif sobra_pct >= 15.0:\n            diagnostico = \"Equilibrado\"\n        else:\n            diagnostico = \"Apertado\"\n\n        aporte = saldo * 0.50\n        meta_c = round(meta * 100)\n        aporte_c = round(aporte * 100)\n        meses = meta_c // aporte_c\n        if meta_c % aporte_c > 0:\n            meses = meses + 1\n\n        anos = meses // 12\n        meses_rest = meses % 12\n\n        print(f\"Estudante: {nome}\")\n        print(f\"Saldo: R$ {saldo:.2f} ({sobra_pct:.1f}%)\")\n        print(f\"Diagnóstico: {diagnostico}\")\n        print(f\"Meta em {meses} meses ({anos}a {meses_rest}m) guardando R$ {aporte:.2f}/mês\")\n",
+  "solution_explanation": "Linhas 1-4: leem o nome como texto e os três valores monetários em float.\nLinhas 6-7: barram renda/meta não positivas ou gastos negativos.\nLinhas 9-11: calculam o saldo mensal e encerram com aviso caso não sobre dinheiro.\nLinhas 13-19: calculam o percentual livre da renda e classificam em Saudável, Equilibrado ou Apertado.\nLinhas 21-26: definem o aporte de 50%, convertem para centavos inteiros e usam // e % para arredondar meses para cima se houver sobra.\nLinhas 28-29: convertem o total de meses em anos e meses restantes com // 12 e % 12.\nLinhas 31-34: imprimem o relatório completo em 4 linhas formatadas.",
+  "execution_mode": "script",
+  "timeout_seconds": 5,
+  "memory_limit_mb": 256
+}

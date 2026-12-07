@@ -259,11 +259,15 @@ export function AchievementsPage() {
     <>
       <header className="page-header">
         <div>
-          <p className="page-eyebrow">Progressão RPG Acadêmica · 12 Níveis &amp; 16 Conquistas</p>
+          <p className="page-eyebrow">
+            Progressão RPG Acadêmica · {orderedLevels.length || 12} Níveis &amp;{' '}
+            {totalAchievementCount || 18} Conquistas
+          </p>
           <h1>Conquistas &amp; Gamificação</h1>
           <p className="page-subtitle">
-            Escada oficial dos 12 níveis científicos, mural das 16 conquistas por mérito, domínio
-            por conceito e razão contábil auditável de XP (<code>xp_ledger</code>).
+            Escada oficial dos {orderedLevels.length || 12} níveis, mural das{' '}
+            {totalAchievementCount || 18} conquistas por mérito, domínio por conceito e razão
+            contábil auditável de XP (<code>xp_ledger</code>).
           </p>
         </div>
 

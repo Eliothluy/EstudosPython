@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 import io
 import json
 import os
@@ -192,6 +193,69 @@ def _alarm_handler(_signum: int, _frame: Any) -> None:
     raise _SandboxTimeoutError("Execution timed out")
 
 
+def _make_run_script(
+    *,
+    compiled_sol: Any,
+    solution_file: str,
+    is_hidden: bool,
+    mirror_state: dict[str, bool],
+    outer_stdout: _BoundedTextBuffer | None,
+    outer_stderr: _BoundedTextBuffer | None,
+) -> Any:
+    """Create an isolated run_script(stdin_text='') helper for beginner script exercises."""
+
+    def run_script(stdin_text: str = "") -> dict[str, Any]:
+        stdin_stream = io.StringIO("" if stdin_text is None else str(stdin_text))
+        cap_out = _BoundedTextBuffer(MAX_OUTPUT_BYTES)
+        cap_err = _BoundedTextBuffer(MAX_OUTPUT_BYTES)
+        prev_input = builtins.input
+        prev_stdout = sys.stdout
+        prev_stderr = sys.stderr
+
+        def _mock_input(prompt: Any = "") -> str:
+            _ = prompt
+            line = stdin_stream.readline()
+            if line == "":
+                raise EOFError(
+                    "EOF ao ler entrada com input(): verifique quantas vezes input() está sendo chamado."
+                )
+            return line.rstrip("\r\n")
+
+        ns: dict[str, Any] = {
+            "__name__": "__main__",
+            "__file__": solution_file,
+        }
+        builtins.input = _mock_input
+        sys.stdout = cap_out
+        sys.stderr = cap_err
+        try:
+            exec(compiled_sol, ns)
+        finally:
+            builtins.input = prev_input
+            sys.stdout = prev_stdout
+            sys.stderr = prev_stderr
+            out_preview = _safe_utf8(cap_out.getvalue())
+            err_preview = _safe_utf8(cap_err.getvalue())
+            if not is_hidden and not mirror_state["captured"]:
+                mirror_state["captured"] = True
+                if outer_stdout is not None and out_preview:
+                    outer_stdout.write(out_preview)
+                if outer_stderr is not None and err_preview:
+                    outer_stderr.write(err_preview)
+
+        out_text = _safe_utf8(cap_out.getvalue())
+        err_text = _safe_utf8(cap_err.getvalue())
+        user_vars = {k: v for k, v in ns.items() if not k.startswith("__")}
+        return {
+            "stdout": out_text,
+            "stderr": err_text,
+            "lines": out_text.splitlines(),
+            "vars": user_vars,
+        }
+
+    return run_script
+
+
 def _execute_isolated(
     solution_source: str | None,
     solution_error: tuple[str, str] | None,
@@ -199,16 +263,23 @@ def _execute_isolated(
     tests: list[dict[str, Any]],
     timeout_seconds: float,
     harness_file: str,
+    *,
+    execution_mode: str = "module",
+    stdout_buf: _BoundedTextBuffer | None = None,
+    stderr_buf: _BoundedTextBuffer | None = None,
 ) -> dict[str, Any]:
-    """Load solution module and run tests in an isolated namespace without nonce access."""
+    """Load solution module (or compile beginner script) and run tests without nonce access."""
     started = time.monotonic()
     deadline = started + max(0.1, timeout_seconds)
     old_handler = signal.getsignal(signal.SIGALRM)
+    mode = execution_mode if execution_mode in ("module", "script") else "module"
 
     load_ok = False
     timed_out = False
     top_error_type: str | None = None
     top_error_message: str | None = None
+    compiled_sol: Any = None
+    mirror_state = {"captured": False}
 
     solution_mod = types.ModuleType("solution")
     solution_mod.__file__ = solution_file
@@ -234,7 +305,8 @@ def _execute_isolated(
             signal.setitimer(signal.ITIMER_REAL, remaining)
             try:
                 compiled_sol = compile(solution_source or "", solution_file, "exec")
-                exec(compiled_sol, solution_mod.__dict__)
+                if mode == "module":
+                    exec(compiled_sol, solution_mod.__dict__)
                 load_ok = True
             except _SandboxTimeoutError:
                 timed_out = True
@@ -319,9 +391,23 @@ def _execute_isolated(
                 continue
 
             signal.setitimer(signal.ITIMER_REAL, remaining)
-            test_ns = dict(solution_mod.__dict__)
-            test_ns["solution"] = solution_mod
-            test_ns["__name__"] = "__pra_test__"
+            if mode == "script":
+                test_ns: dict[str, Any] = {
+                    "__name__": "__pra_test__",
+                    "SOLUTION_SOURCE": solution_source or "",
+                    "run_script": _make_run_script(
+                        compiled_sol=compiled_sol,
+                        solution_file=solution_file,
+                        is_hidden=is_hidden,
+                        mirror_state=mirror_state,
+                        outer_stdout=stdout_buf,
+                        outer_stderr=stderr_buf,
+                    ),
+                }
+            else:
+                test_ns = dict(solution_mod.__dict__)
+                test_ns["solution"] = solution_mod
+                test_ns["__name__"] = "__pra_test__"
 
             try:
                 compiled_test = compile(
@@ -769,6 +855,9 @@ def _worker_main(write_fd: int) -> int:
     del raw_stdin
 
     timeout_seconds = float(payload.get("timeout_seconds") or 5.0)
+    execution_mode = str(payload.get("execution_mode") or "module").strip().lower()
+    if execution_mode not in ("module", "script"):
+        execution_mode = "module"
     tests = _normalize_tests(payload)
     inline_code = payload.get("code")
     del payload
@@ -805,6 +894,9 @@ def _worker_main(write_fd: int) -> int:
             tests=tests,
             timeout_seconds=timeout_seconds,
             harness_file=__file__,
+            execution_mode=execution_mode,
+            stdout_buf=stdout_buf,
+            stderr_buf=stderr_buf,
         )
     finally:
         sys.stdout = real_stdout
@@ -836,6 +928,9 @@ def main() -> int:
 
     nonce = str(payload.pop("nonce"))
     timeout_seconds = float(payload.get("timeout_seconds") or 5.0)
+    execution_mode = str(payload.get("execution_mode") or "module").strip().lower()
+    if execution_mode not in ("module", "script"):
+        execution_mode = "module"
     tests = _normalize_tests(payload)
     inline_code = payload.get("code")
     del payload
@@ -844,6 +939,7 @@ def main() -> int:
         {
             "tests": tests,
             "timeout_seconds": timeout_seconds,
+            "execution_mode": execution_mode,
             "code": inline_code,
         },
         ensure_ascii=False,
