@@ -79,7 +79,7 @@ test:
 test-e2e:
 	@test -x "$(VENV_PYTEST)" || { echo "Erro: pytest não encontrado em $(VENV_PYTEST). Execute 'make setup'."; exit 1; }
 	@test -f "$(BACKEND_DIR)/tests/test_all_solutions_e2e.py" || { echo "Erro: $(BACKEND_DIR)/tests/test_all_solutions_e2e.py não encontrado."; exit 1; }
-	"$(VENV_PYTEST)" "$(BACKEND_DIR)/tests/test_all_solutions_e2e.py" -v
+	"$(VENV_PYTEST)" "$(BACKEND_DIR)/tests/test_all_solutions_e2e.py" -n auto -v
 
 verify-all:
 	./scripts/verify_all.sh

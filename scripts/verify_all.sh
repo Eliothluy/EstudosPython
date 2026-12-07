@@ -80,7 +80,8 @@ if [[ ! -d "${BACKEND_DIR}/tests" ]]; then
     exit 1
 fi
 
-"${PYTEST_BIN}" "${BACKEND_DIR}/tests" -v
+"${PYTEST_BIN}" "${BACKEND_DIR}/tests" --ignore="${BACKEND_DIR}/tests/test_all_solutions_e2e.py" -v
+"${PYTEST_BIN}" "${BACKEND_DIR}/tests/test_all_solutions_e2e.py" -n auto -v
 echo "[PASS] Suíte pytest completa aprovada."
 
 echo ""

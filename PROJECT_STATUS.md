@@ -2,10 +2,10 @@
 
 ## Estado Atual
 
-- **Fase Atual**: **Fases 1 a 7 — Entrega Final Validada** (`[x] Concluído`)
+- **Fase Atual**: **Fases 1 a 7 + Melhorias v1.1 (Playground NS-3, Multi-Perfil, `pytest-xdist`, Tutor Híbrido Ollama, Gráficos SVG)** (`[x] Concluído`)
 - **Próxima Etapa**: **Operação / Evolução Contínua** (Pronto para uso acadêmico em pesquisa)
 - **Diretório do Workspace**: `/none/EstudosPython`
-- **Branch Git**: `main` (commit base observado: `b3c2955`)
+- **Branch Git**: `main` (commit baseline `e172eac` + melhorias em curso para commit final)
 
 ---
 
@@ -37,13 +37,14 @@ Resultados coletados diretamente no ambiente Linux em `2026-12-06`:
 | **Fase 4** | Conteúdo Educacional `mod_03`–`mod_08` (40 lições, 80 exercícios + 8 projetos + Auditoria Open RAN + KaTeX AST) | `[x] Concluído` |
 | **Fase 5** | Frontend SPA Completo (`Dashboard`, `Roadmap`, `Achievements`, `HistoryBackup`, `ModuleDetail`, `ExerciseWorkspace`) | `[x] Concluído` |
 | **Fase 6** | QA, Hardening (`runner_harness` pai/worker + `PR_SET_DUMPABLE=0` + `bwrap` RO), Suíte Pytest (`118` testes) e Smoke Test HTTP | `[x] Concluído` |
-| **Fase 7** | Documentação (`README.md`, `ARCHITECTURE.md`, `DECISIONS.md` ADR-007, `TEST_REPORT.md`) e Verificação Global (`verify_all.sh`) | `[x] Concluído` |
+| **Fase 7** | Documentação (`README.md`, `ARCHITECTURE.md`, `DECISIONS.md` ADR-007/008, `TEST_REPORT.md`) e Verificação Global (`verify_all.sh`) | `[x] Concluído` |
+| **Melhorias v1.1** | Laboratório NS-3/5G-LENA (`/playground` + `/workspace/traces:ro`), Multi-Perfil (`X-User-Id`), `pytest-xdist` (`-n auto`), Tutor Socrático Híbrido (Ollama opcional + offline) e Gráficos SVG Acessíveis (`ResearchCharts.tsx`) | `[x] Concluído` |
 
 ---
 
 ## Métricas Finais Verificadas
 
-- **Módulos / Lições**: `8` módulos, `40` lições (5 por módulo), `120` exemplos executáveis, `59` conceitos em `content/concepts.json`.
+- **Módulos / Lições**: `8` módulos, `40` lições (5 por módulo), `120` exemplos executáveis, `59` conceitos em `content/concepts.json`, `4` templates científicos no Playground.
 - **Exercícios e Projetos**: `80` exercícios (`2 very_easy, 2 easy, 2 intermediate, 2 hard, 2 advanced` por módulo) + `8` projetos práticos finais = **`88` avaliações práticas** (`4.815 XP` base + `955 XP` bônus de conquistas).
-- **Gamificação**: `12` níveis progressivos, `16` conquistas, anti-duplicação via `UNIQUE` em `xp_ledger`, `0 XP` por leitura de lição, desbloqueio por mérito (`>= 7/10`), solução protegida (`>= 3` falhas ou aprovação).
-- **Qualidade & Segurança**: `118/118` testes `pytest` aprovados (incluindo `88/88` soluções no sandbox Docker real `pra-python-sandbox:latest`), `tsc --noEmit` e `vite build` com `0` erros, smoke test HTTP servindo `frontend/dist` aprovado.
+- **Gamificação**: `12` níveis progressivos, `16` conquistas, multi-perfil isolado via `X-User-Id`, anti-duplicação via `UNIQUE` em `xp_ledger`, `0 XP` por leitura de lição, desbloqueio por mérito (`>= 7/10`), solução protegida (`>= 3` falhas ou aprovação).
+- **Qualidade & Segurança**: `123/123` testes `pytest` aprovados (`34` suíte não-E2E + `89` E2E paralelos em `29.53s` via `pytest-xdist`), `tsc --noEmit` e `vite build` com `0` erros (`1834` módulos), `0` containers `pra-run-*` residuais.

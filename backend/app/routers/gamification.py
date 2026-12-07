@@ -6,7 +6,6 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.config import settings
 from app.db.database import get_db
 from app.db.repositories import count_submissions, get_submission, list_submissions
 from app.models.api import (
@@ -15,6 +14,7 @@ from app.models.api import (
     SubmissionsListResponse,
     SubmissionSummary,
 )
+from app.routers.deps import get_current_user_id
 from app.services import gamification
 from app.services.content_loader import ContentLoader, get_content_loader
 from app.services.submission_service import sanitize_test_results
@@ -61,11 +61,12 @@ def _to_submission_summary(
 
 @router.get("/gamification/overview", response_model=GamificationOverviewResponse)
 def get_gamification_overview(
+    user_id: str = Depends(get_current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
     loader: ContentLoader = Depends(get_content_loader),
 ) -> GamificationOverviewResponse:
     """Retorna panorama completo de níveis (12), conquistas (16), xp_ledger, conceitos e streak."""
-    return gamification.build_gamification_overview(conn, loader, settings.default_user_id)
+    return gamification.build_gamification_overview(conn, loader, user_id)
 
 
 @router.get("/submissions", response_model=SubmissionsListResponse)
@@ -74,6 +75,7 @@ def get_submissions_history(
     exercise_id: str | None = Query(default=None),
     limit: int = Query(default=20, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
+    user_id: str = Depends(get_current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
     loader: ContentLoader = Depends(get_content_loader),
 ) -> SubmissionsListResponse:
@@ -89,7 +91,7 @@ def get_submissions_history(
 
     rows = list_submissions(
         conn,
-        user_id=settings.default_user_id,
+        user_id=user_id,
         exercise_id=exercise_id,
         exercise_ids=module_exercise_ids,
         limit=limit,
@@ -97,7 +99,7 @@ def get_submissions_history(
     )
     total = count_submissions(
         conn,
-        user_id=settings.default_user_id,
+        user_id=user_id,
         exercise_id=exercise_id,
         exercise_ids=module_exercise_ids,
     )
@@ -108,11 +110,12 @@ def get_submissions_history(
 @router.get("/submissions/{submission_id}", response_model=SubmissionDetailResponse)
 def get_submission_detail(
     submission_id: str,
+    user_id: str = Depends(get_current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
     loader: ContentLoader = Depends(get_content_loader),
 ) -> SubmissionDetailResponse:
     """Retorna detalhes completos de uma submissão sem expor test_code de testes ocultos."""
-    row = get_submission(conn, submission_id, user_id=settings.default_user_id)
+    row = get_submission(conn, submission_id, user_id=user_id)
     if row is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

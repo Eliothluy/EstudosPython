@@ -12,6 +12,7 @@ import {
   Activity,
   AlertCircle,
   Award,
+  BarChart3,
   BookOpen,
   Box,
   Brain,
@@ -37,6 +38,7 @@ import {
 } from 'lucide-react';
 import { ApiError, getGamificationOverview } from '../api/client';
 import type { GamificationOverviewResponse } from '../api/types';
+import { MetricBarChart } from '../components/ResearchCharts';
 import { XpProgressBar } from '../components/XpProgressBar';
 import { formatDateTimePtBr } from '../utils/formatters';
 import { useDocumentTitle } from '../utils/useDocumentTitle';
@@ -159,6 +161,62 @@ export function AchievementsPage() {
     }
     return overview.achievements;
   }, [achievementFilter, overview]);
+
+  const conceptAccuracySeries = useMemo(() => {
+    if (!overview) return [];
+    return [
+      {
+        name: 'Acurácia (%)',
+        points: overview.concept_mastery.map((item) => ({
+          x: item.name || item.concept,
+          y: Math.round(item.accuracy * 100),
+          label: `${item.passes}/${item.attempts} acertos · ${item.failures} falha(s)`,
+        })),
+      },
+    ];
+  }, [overview]);
+
+  const xpBySourceSeries = useMemo(() => {
+    if (!overview) return [];
+    const totals = { exercise: 0, project: 0, achievement: 0 };
+    const counts = { exercise: 0, project: 0, achievement: 0 };
+
+    for (const entry of overview.xp_ledger) {
+      if (entry.source_type === 'exercise') {
+        totals.exercise += entry.xp_amount;
+        counts.exercise += 1;
+      } else if (entry.source_type === 'project') {
+        totals.project += entry.xp_amount;
+        counts.project += 1;
+      } else if (entry.source_type === 'achievement') {
+        totals.achievement += entry.xp_amount;
+        counts.achievement += 1;
+      }
+    }
+
+    return [
+      {
+        name: 'XP por Categoria',
+        points: [
+          {
+            x: 'Exercícios',
+            y: totals.exercise,
+            label: `${counts.exercise} lançamento(s)`,
+          },
+          {
+            x: 'Projetos',
+            y: totals.project,
+            label: `${counts.project} lançamento(s)`,
+          },
+          {
+            x: 'Conquistas',
+            y: totals.achievement,
+            label: `${counts.achievement} lançamento(s)`,
+          },
+        ],
+      },
+    ];
+  }, [overview]);
 
   const filterTabs: Array<{ id: AchievementFilter; label: string }> = [
     { id: 'all', label: `Todas (${totalAchievementCount})` },
@@ -571,6 +629,57 @@ export function AchievementsPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+          </section>
+
+          {/* 3.5 Visualizações de Domínio e Distribuição de XP */}
+          <section className="card section-stack">
+            <div className="section-heading-row" style={{ marginBlockEnd: 0 }}>
+              <div>
+                <h2 className="card-title">
+                  <BarChart3 size={18} aria-hidden="true" className="text-cyan" />
+                  <span>Análise Visual de Domínio &amp; Distribuição de XP</span>
+                </h2>
+                <p className="text-secondary" style={{ fontSize: '0.88rem' }}>
+                  Comparativo de acurácia por conceito e composição real do XP acumulado no ledger.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid-two">
+              {overview.concept_mastery.length > 0 ? (
+                <MetricBarChart
+                  title="Acurácia por Conceito (%)"
+                  subtitle="Taxa de aprovação nas tentativas por conceito"
+                  xLabel="Conceito"
+                  yLabel="Acurácia (%)"
+                  unitSuffix="%"
+                  orientation="horizontal"
+                  series={conceptAccuracySeries}
+                />
+              ) : (
+                <article className="research-chart-card">
+                  <div className="research-chart-card__header">
+                    <strong className="research-chart-card__title">
+                      Acurácia por Conceito (%)
+                    </strong>
+                  </div>
+                  <p className="text-secondary" style={{ fontSize: '0.88rem' }}>
+                    Submeta exercícios no sandbox para visualizar a distribuição de acurácia entre os
+                    conceitos científicos.
+                  </p>
+                </article>
+              )}
+
+              <MetricBarChart
+                title="Distribuição de XP por Fonte"
+                subtitle="Soma de XP creditado por tipo de origem no xp_ledger"
+                xLabel="Categoria"
+                yLabel="XP Ganho"
+                unitSuffix=" XP"
+                orientation="vertical"
+                series={xpBySourceSeries}
+              />
             </div>
           </section>
 

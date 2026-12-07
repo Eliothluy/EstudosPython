@@ -19,6 +19,7 @@ from app.models.api import (
     ModuleExerciseSummary,
     ModuleSummary,
 )
+from app.routers.deps import get_current_user_id
 from app.services import gamification
 from app.services.content_loader import ContentLoader, get_content_loader
 from app.services.submission_service import atomic_transaction
@@ -61,12 +62,13 @@ def _to_exercise_summary(
 
 @router.get("", response_model=list[ModuleSummary])
 def list_modules(
+    user_id: str = Depends(get_current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
     loader: ContentLoader = Depends(get_content_loader),
 ) -> list[ModuleSummary]:
     """Lista resumida de todos os módulos disponíveis ordenados por order."""
     bundles = loader.list_modules()
-    states = gamification.compute_module_states(conn, loader, settings.default_user_id)
+    states = gamification.compute_module_states(conn, loader, user_id)
     summaries: list[ModuleSummary] = []
 
     for bundle in bundles:
@@ -96,6 +98,7 @@ def list_modules(
 @router.get("/{module_id}", response_model=ModuleDetailResponse)
 def get_module_detail(
     module_id: str,
+    user_id: str = Depends(get_current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
     loader: ContentLoader = Depends(get_content_loader),
 ) -> ModuleDetailResponse:
@@ -107,11 +110,11 @@ def get_module_detail(
             detail=f"Módulo {module_id!r} não encontrado.",
         )
 
-    states = gamification.compute_module_states(conn, loader, settings.default_user_id)
+    states = gamification.compute_module_states(conn, loader, user_id)
     st = states[bundle.id]
     progress_map = _state_value(st, "progress_map", None)
     if progress_map is None:
-        progress_map = get_exercise_progress_map(conn, user_id=settings.default_user_id)
+        progress_map = get_exercise_progress_map(conn, user_id=user_id)
 
     read_pairs = _state_value(st, "read_pairs", None)
     if read_pairs is None:
@@ -120,7 +123,7 @@ def get_module_detail(
             for r in list_lesson_reads(
                 conn,
                 module_id=bundle.id,
-                user_id=settings.default_user_id,
+                user_id=user_id,
             )
         }
 
@@ -169,6 +172,7 @@ def get_module_detail(
 def mark_lesson_read(
     module_id: str,
     lesson_id: str,
+    user_id: str = Depends(get_current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
     loader: ContentLoader = Depends(get_content_loader),
 ) -> LessonReadResponse:
@@ -187,7 +191,7 @@ def mark_lesson_read(
             detail=f"Lição {lesson_id!r} não encontrada no módulo {module_id!r}.",
         )
 
-    states = gamification.compute_module_states(conn, loader, settings.default_user_id)
+    states = gamification.compute_module_states(conn, loader, user_id)
     if not bool(_state_value(states[bundle.id], "is_unlocked", False)):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -202,7 +206,7 @@ def mark_lesson_read(
             conn,
             module_id=module_id,
             lesson_id=lesson_id,
-            user_id=settings.default_user_id,
+            user_id=user_id,
         )
 
     return LessonReadResponse(

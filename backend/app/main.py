@@ -11,7 +11,15 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.db.database import init_db
-from app.routers import backup, dashboard, exercises, gamification, health, modules
+from app.routers import (
+    backup,
+    dashboard,
+    exercises,
+    gamification,
+    health,
+    modules,
+    playground,
+)
 from app.services.content_loader import get_content_loader
 
 
@@ -45,6 +53,7 @@ def create_app() -> FastAPI:
     application.include_router(modules.router)
     application.include_router(exercises.router)
     application.include_router(gamification.router)
+    application.include_router(playground.router)
     application.include_router(backup.router)
 
     dist_dir = settings.frontend_dist_dir

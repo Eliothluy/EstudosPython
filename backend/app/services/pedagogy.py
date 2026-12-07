@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import json
 from typing import Any
 
+import httpx
+
+from app.config import settings
 from app.models.content import ConceptDefinition, ExerciseDefinition
 from app.services.content_loader import ContentLoader
 from app.services.sandbox_runner import SandboxExecutionResult
@@ -457,3 +461,337 @@ def generate_pedagogical_feedback(
         "solution_unlocked": solution_unlocked,
         "next_steps": next_steps,
     }
+
+
+_ERROR_SOCRATIC_QUESTIONS: dict[str, str] = {
+    "SyntaxError": "Qual delimitador (parêntese, colchete, aspas ou ':') pode estar aberto ou mal posicionado na linha indicada?",
+    "IndentationError": "Todos os blocos internos após ':' estão recuados consistentemente com 4 espaços?",
+    "TabError": "Você verificou se há mistura entre tabs e espaços na indentação do trecho?",
+    "NameError": "O nome exato da função, classe ou variável está definido antes do uso e alinhado com o enunciado?",
+    "TypeError": "Quais são os tipos reais de cada argumento e do retorno da função antes da operação que falhou?",
+    "ValueError": "Qual validação de domínio ou dimensão precisa ocorrer antes de converter ou processar a entrada?",
+    "AssertionError": "Em qual caso específico (entrada vazia, caso unitário, sinal ou precisão) sua saída diverge do contrato?",
+    "KeyError": "O que sua lógica deve fazer quando uma chave ainda não existe no dicionário?",
+    "IndexError": "Como seu código se comporta quando a sequência está vazia ou no último elemento do laço?",
+    "AttributeError": "Alguma expressão intermediária pode estar retornando None ou um tipo diferente do esperado?",
+    "ZeroDivisionError": "Como proteger o cálculo quando o denominador ou a amplitude (max - min) for igual a zero?",
+    "NotImplementedError": "Qual é o fluxo passo a passo da entrada até o retorno esperado para substituir o marcador NotImplementedError?",
+    "TimeoutError": "Qual laço ou complexidade assintótica está impedindo o término dentro do orçamento de tempo?",
+    "MemoryError": "É possível processar os dados em streaming/blocos ou evitar cópias intermediárias grandes em memória?",
+}
+
+
+def _infer_tutor_error_type(error_type: str | None, stderr: str) -> str | None:
+    if error_type and error_type.strip():
+        return error_type.strip()
+    if stderr:
+        for known in _ERROR_GUIDANCE:
+            if known in stderr:
+                return known
+    return None
+
+
+def _build_ollama_socratic_prompt(
+    item: ExerciseDefinition,
+    related_concepts: list[dict[str, Any]],
+    *,
+    code: str,
+    question: str,
+    error_type: str | None,
+    stderr: str,
+    effective_hints: int,
+) -> str:
+    """Monta prompt seguro para o Ollama sem reference_solution, solution_explanation ou hidden_tests."""
+    concepts_summary = "\n".join(
+        f"- {c['name']} ({c['id']}): {c['description']}" for c in related_concepts
+    )
+    reqs_summary = "\n".join(f"- {req}" for req in item.requirements)
+    public_summary = "\n".join(
+        f"- {t.name}: {t.hint_on_fail}" for t in item.public_tests
+    )
+    unlocked_hints_summary = "\n".join(
+        f"- Nível {h.level}: {h.text}"
+        for h in item.hints
+        if h.level <= effective_hints
+    )
+    safe_code = code[:6000] if code else "(nenhum código enviado)"
+    safe_question = question[:2000] if question else "(sem pergunta explícita)"
+    safe_stderr = stderr[:2000] if stderr else "(sem stderr)"
+
+    return (
+        "Você é um tutor socrático de programação científica Python (Python Research Academy).\n"
+        "REGRAS OBRIGATÓRIAS:\n"
+        "1. NUNCA forneça a solução completa nem código pronto que resolva o exercício.\n"
+        "2. Guie o pesquisador por perguntas socráticas reflexivas e explicação conceitual clara em português.\n"
+        "3. Responda EXCLUSIVAMENTE um objeto JSON válido com as chaves exatas:\n"
+        '   {"socratic_questions": [str, ...], "conceptual_explanation": str, "next_step": str}\n\n'
+        f"Exercício: {item.title} ({item.difficulty})\n"
+        f"Enunciado:\n{item.statement}\n\n"
+        f"Requisitos:\n{reqs_summary}\n\n"
+        f"Conceitos associados:\n{concepts_summary}\n\n"
+        f"Testes públicos (nomes e orientações):\n{public_summary}\n\n"
+        f"Dicas já desbloqueadas pelo aluno ({effective_hints}/{len(item.hints)}):\n"
+        f"{unlocked_hints_summary or '(nenhuma dica desbloqueada)'}\n\n"
+        f"Código atual do aluno:\n```python\n{safe_code}\n```\n\n"
+        f"Erro observado: {error_type or 'Nenhum'}\n"
+        f"Stderr:\n{safe_stderr}\n\n"
+        f"Dúvida do aluno: {safe_question}\n"
+    )
+
+
+def _contains_sensitive_leak(text: str, item: ExerciseDefinition) -> bool:
+    """Impede que uma resposta externa reproduza gabarito ou testes ocultos literais."""
+    normalized = text.strip()
+    ref = item.reference_solution.strip()
+    if len(ref) >= 24 and ref in normalized:
+        return True
+    for ht in item.hidden_tests:
+        tc = ht.test_code.strip()
+        if len(tc) >= 16 and tc in normalized:
+            return True
+    return False
+
+
+def _try_ollama_socratic(
+    item: ExerciseDefinition,
+    related_concepts: list[dict[str, Any]],
+    *,
+    code: str,
+    question: str,
+    error_type: str | None,
+    stderr: str,
+    effective_hints: int,
+) -> tuple[dict[str, Any] | None, str | None]:
+    prompt = _build_ollama_socratic_prompt(
+        item,
+        related_concepts,
+        code=code,
+        question=question,
+        error_type=error_type,
+        stderr=stderr,
+        effective_hints=effective_hints,
+    )
+    url = f"{settings.ollama_base_url.rstrip('/')}/api/generate"
+    request_payload = {
+        "model": settings.ollama_model,
+        "prompt": prompt,
+        "stream": False,
+        "format": "json",
+        "options": {"temperature": 0.2},
+    }
+
+    try:
+        with httpx.Client(
+            trust_env=False, timeout=settings.ollama_timeout_seconds
+        ) as client:
+            response = client.post(url, json=request_payload)
+            response.raise_for_status()
+            body = response.json()
+    except httpx.TimeoutException:
+        return None, "timeout"
+    except httpx.HTTPStatusError as exc:
+        return None, f"http_{exc.response.status_code}"
+    except (httpx.HTTPError, ValueError) as exc:
+        return None, f"unavailable:{type(exc).__name__}"
+
+    if not isinstance(body, dict):
+        return None, "invalid_ollama_response"
+
+    raw_inner = body.get("response")
+    parsed: Any
+    if isinstance(raw_inner, str):
+        try:
+            parsed = json.loads(raw_inner)
+        except json.JSONDecodeError:
+            return None, "invalid_ollama_json"
+    elif isinstance(raw_inner, dict):
+        parsed = raw_inner
+    elif "socratic_questions" in body:
+        parsed = body
+    else:
+        return None, "empty_ollama_response"
+
+    if not isinstance(parsed, dict):
+        return None, "invalid_ollama_json"
+
+    raw_questions = parsed.get("socratic_questions")
+    explanation = str(parsed.get("conceptual_explanation") or "").strip()
+    next_step = str(parsed.get("next_step") or "").strip()
+
+    if not isinstance(raw_questions, list):
+        return None, "invalid_ollama_questions"
+    questions = [str(q).strip() for q in raw_questions if str(q).strip()][:5]
+    if not questions or not explanation or not next_step:
+        return None, "incomplete_ollama_json"
+
+    combined_text = "\n".join([*questions, explanation, next_step])
+    if _contains_sensitive_leak(combined_text, item):
+        return None, "sensitive_content_filtered"
+
+    return (
+        {
+            "exercise_id": item.id,
+            "source": "ollama",
+            "model": settings.ollama_model,
+            "socratic_questions": questions,
+            "conceptual_explanation": explanation,
+            "next_step": next_step,
+            "related_concepts": related_concepts,
+            "fallback_reason": None,
+        },
+        None,
+    )
+
+
+def _build_deterministic_socratic(
+    item: ExerciseDefinition,
+    loader: ContentLoader,
+    related_concepts: list[dict[str, Any]],
+    *,
+    code: str,
+    question: str,
+    error_type: str | None,
+    stderr: str,
+    effective_hints: int,
+    fallback_reason: str,
+) -> dict[str, Any]:
+    inferred_error = _infer_tutor_error_type(error_type, stderr)
+    questions: list[str] = []
+
+    if inferred_error:
+        err_q = _ERROR_SOCRATIC_QUESTIONS.get(
+            inferred_error,
+            f"O que no estado atual das variáveis levou à exceção '{inferred_error}'?",
+        )
+        questions.append(err_q)
+
+    clean_question = question.strip()
+    if clean_question:
+        concept_label = related_concepts[0]["name"] if related_concepts else item.title
+        questions.append(
+            f"Sobre sua dúvida ('{clean_question[:140]}'): como o conceito de "
+            f"{concept_label} se conecta diretamente aos requisitos de '{item.title}'?"
+        )
+
+    trimmed_code = code.strip()
+    if not trimmed_code or "NotImplementedError" in trimmed_code:
+        questions.append(_ERROR_SOCRATIC_QUESTIONS["NotImplementedError"])
+    elif "def " in trimmed_code and "return " not in trimmed_code and "yield " not in trimmed_code:
+        questions.append(
+            "Sua função retorna explicitamente o valor computado em todos os caminhos de execução (em vez de retornar None)?"
+        )
+
+    if related_concepts:
+        primary = related_concepts[0]
+        questions.append(
+            f"Considerando '{primary['name']}', quais pré-condições e casos de borda "
+            "precisam ser garantidos antes do cálculo principal?"
+        )
+
+    if item.requirements:
+        questions.append(
+            f"Ao testar mentalmente sua lógica contra o requisito '{item.requirements[0]}', "
+            "cada passo intermediário produz o tipo e formato esperados?"
+        )
+
+    # Remove duplicatas mantendo ordem e limite razoável
+    deduped_questions = list(dict.fromkeys(questions))[:4]
+
+    explanation_parts: list[str] = []
+    if inferred_error:
+        err_info = _describe_error(inferred_error)
+        explanation_parts.append(
+            f"Diagnóstico ({err_info['title']}): {err_info['probable_cause']}"
+        )
+    if related_concepts:
+        concept_summaries = "; ".join(
+            f"{c['name']}: {c['description']}" for c in related_concepts[:2]
+        )
+        explanation_parts.append(f"Base conceitual relevante — {concept_summaries}")
+    if clean_question:
+        explanation_parts.append(
+            "Em relação à sua pergunta, decomponha o problema nos requisitos públicos antes de otimizar."
+        )
+    if not explanation_parts:
+        explanation_parts.append(
+            f"Foque nos requisitos principais de '{item.title}' e valide entradas pequenas passo a passo."
+        )
+
+    recommended_lessons = _recommend_lessons(item, loader)
+    total_hints = len(item.hints)
+    next_steps: list[str] = []
+    if inferred_error:
+        next_steps.append(_describe_error(inferred_error)["debugging_tip"])
+    if effective_hints < total_hints:
+        next_steps.append(
+            f"Execute os testes públicos e, se precisar de mais direcionamento, desbloqueie a dica {effective_hints + 1}/{total_hints}."
+        )
+    else:
+        next_steps.append(
+            "Revise as 3 dicas já desbloqueadas e valide cada teste público isoladamente."
+        )
+    if recommended_lessons:
+        next_steps.append(
+            f"Consulte a lição '{recommended_lessons[0]['title']}' para reforçar o conceito."
+        )
+
+    return {
+        "exercise_id": item.id,
+        "source": "deterministic",
+        "model": "deterministic-offline",
+        "socratic_questions": deduped_questions,
+        "conceptual_explanation": " ".join(explanation_parts),
+        "next_step": " ".join(next_steps),
+        "related_concepts": related_concepts,
+        "fallback_reason": fallback_reason,
+    }
+
+
+def generate_socratic_guidance(
+    item: ExerciseDefinition,
+    loader: ContentLoader,
+    *,
+    code: str = "",
+    question: str = "",
+    error_type: str | None = None,
+    stderr: str = "",
+    hints_unlocked: int = 0,
+    progress: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Gera orientação socrática híbrida (Ollama local opcional ou motor determinístico offline)."""
+    total_hints = len(item.hints)
+    raw_hints = (
+        hints_unlocked
+        if hints_unlocked
+        else (progress.get("hints_unlocked", 0) if progress else 0)
+    )
+    effective_hints = max(0, min(total_hints, int(raw_hints or 0)))
+    related_concepts = _collect_concepts(item, loader)
+    inferred_error = _infer_tutor_error_type(error_type, stderr)
+
+    fallback_reason = "disabled"
+    if settings.ollama_enabled:
+        ollama_result, err_reason = _try_ollama_socratic(
+            item,
+            related_concepts,
+            code=code,
+            question=question,
+            error_type=inferred_error,
+            stderr=stderr,
+            effective_hints=effective_hints,
+        )
+        if ollama_result is not None:
+            return ollama_result
+        fallback_reason = err_reason or "ollama_fallback"
+
+    return _build_deterministic_socratic(
+        item,
+        loader,
+        related_concepts,
+        code=code,
+        question=question,
+        error_type=inferred_error,
+        stderr=stderr,
+        effective_hints=effective_hints,
+        fallback_reason=fallback_reason,
+    )

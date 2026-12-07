@@ -10,17 +10,17 @@ A plataforma adota uma arquitetura desacoplada em quatro camadas locais de baixa
 
 | Camada | Stack Principal | Responsabilidades |
 | :--- | :--- | :--- |
-| **Frontend (SPA)** | React 19 + TypeScript + Vite + pnpm + CodeMirror 6 + KaTeX | Workspace interativo de estudos, roadmap dos 8 módulos, editor Python com CodeMirror 6, renderização de lições Markdown + equações KaTeX, painel de gamificação (12 níveis e 16 conquistas) e gerenciamento de snapshots/backups. |
-| **Backend (API & Engine)** | Python 3.12 + FastAPI + Uvicorn + Pydantic v2 | Orquestração REST, carregamento e validação estrita dos arquivos JSON em `content/`, motor de gamificação idempotente, persistência SQLite WAL, backup/restore e execução isolada via `sandbox_runner.py`. |
-| **Persistência Local** | SQLite 3 em modo WAL (`journal_mode=WAL`) | Armazenamento ACID de perfil (`users`), progresso (`exercise_progress`), submissões (`submissions`), razão de XP (`xp_ledger`), conquistas (`user_achievements`), leituras (`lesson_reads`), proficiência conceitual (`concept_mastery`) e auditoria de backups (`backups_log`). |
-| **Sandbox de Execução** | Docker efêmero não-root (`pra-python-sandbox:latest`) + fallback `bwrap` | Execução isolada de código submetido pelo usuário sem acesso à rede, sistema de arquivos somente leitura, sem capabilities Linux, com payload de testes via `stdin` e autenticação por `nonce` criptográfico. |
+| **Frontend (SPA)** | React 19 + TypeScript + Vite + pnpm + CodeMirror 6 + KaTeX | Workspace interativo de estudos, roadmap dos 8 módulos, editor Python com CodeMirror 6, renderização Markdown + KaTeX, Laboratório Científico (`/playground`), gráficos SVG acessíveis (`ResearchCharts.tsx`), gerenciador multi-perfil `<dialog>` (`X-User-Id`), Orientador Socrático e gerenciamento de snapshots/backups. |
+| **Backend (API & Engine)** | Python 3.12 + FastAPI + Uvicorn + Pydantic v2 + httpx | Orquestração REST multi-perfil (`routers/deps.py`), validação estrita dos arquivos JSON em `content/`, motor de gamificação idempotente, Orientador Socrático Híbrido (determinístico + Ollama opcional), Laboratório NS-3/5G-LENA (`playground_service.py`), persistência SQLite WAL, backup/restore e execução isolada via `sandbox_runner.py`. |
+| **Persistência Local** | SQLite 3 em modo WAL (`journal_mode=WAL`) | Armazenamento ACID isolado por `user_id` de perfis (`users`), progresso (`exercise_progress`), submissões (`submissions`), razão de XP (`xp_ledger`), conquistas (`user_achievements`), leituras (`lesson_reads`), proficiência conceitual (`concept_mastery`) e auditoria de backups (`backups_log`). |
+| **Sandbox de Execução** | Docker efêmero não-root (`pra-python-sandbox:latest`) + fallback `bwrap` | Execução isolada de código de exercícios e do playground sem acesso à rede, sistema de arquivos somente leitura, traces montados em `/workspace/traces:ro`, sem capabilities Linux, com payload de testes via `stdin`, isolamento supervisor–worker (`PR_SET_DUMPABLE=0`) e autenticação por `nonce` criptográfico. |
 
 ### Princípios Arquiteturais
 
 1. **Aprendizagem Demonstrada**: Leitura de lições (`lesson_reads`) registra progresso didático de leitura, mas **NÃO concede XP nem desbloqueia módulos (`0 XP`)**. XP, níveis, conquistas e desbloqueio de módulos são obtidos exclusivamente por código aprovado em testes automatizados (`exercise`, `project`) e conquistas derivadas (`achievement`).
-2. **Isolamento por Padrão (Zero Trust)**: Código Python submetido nunca é executado via `exec()` no processo FastAPI. Toda execução ocorre em container Docker descartável (`pra-python-sandbox:latest`) ou fallback `bwrap` com `runner_harness.py`.
-3. **Sigilo e Liberação Condicional de Gabarito**: `reference_solution` e `hidden_tests` nunca são enviados no payload padrão de `GET /api/exercises/{exercise_id}`. O endpoint `GET /api/exercises/{exercise_id}/solution` libera a solução de referência somente quando `status == "passed"` ou `failed_attempts_count >= 3` (retornando `403 Forbidden` caso contrário).
-4. **Fonte Única de Verdade Contábil**: O XP total do pesquisador é a soma determinística da tabela `xp_ledger`, protegida por constraint `UNIQUE (user_id, source_type, source_id)`.
+2. **Isolamento por Padrão (Zero Trust)**: Código Python submetido nunca é executado via `exec()` no processo FastAPI. Toda execução ocorre em container Docker descartável (`pra-python-sandbox:latest`) ou fallback `bwrap` com `runner_harness.py`, estendendo-se também ao Laboratório Científico (`/playground`) com montagem estritamente `:ro` em `/workspace/traces`.
+3. **Sigilo e Liberação Condicional de Gabarito**: `reference_solution` e `hidden_tests` nunca são enviados no payload padrão de `GET /api/exercises/{exercise_id}` nem nos prompts enviados ao Orientador Socrático (`pedagogy.py` + `_contains_sensitive_leak`). O endpoint `GET /api/exercises/{exercise_id}/solution` libera a solução de referência somente quando `status == "passed"` ou `failed_attempts_count >= 3` (retornando `403 Forbidden` caso contrário).
+4. **Fonte Única de Verdade Contábil e Multi-Perfil**: O XP total de cada pesquisador (`X-User-Id`) é a soma determinística da tabela `xp_ledger` filtrada por `user_id`, protegida por constraint `UNIQUE (user_id, source_type, source_id)`.
 
 ---
 
@@ -28,24 +28,32 @@ A plataforma adota uma arquitetura desacoplada em quatro camadas locais de baixa
 
 ```mermaid
 flowchart TD
-    UI["Frontend SPA (React 19 + TypeScript + CodeMirror 6 + KaTeX)"]
-    API["Backend FastAPI (Uvicorn + Pydantic v2 + serve frontend/dist em producao)"]
+    UI["Frontend SPA (React 19 + CodeMirror 6 + KaTeX + ResearchCharts SVG + Dialog Multi-Perfil)"]
+    API["Backend FastAPI (Uvicorn + deps.py X-User-Id + serve frontend/dist em producao)"]
     Content["Content Engine (levels.json, achievements.json, concepts.json, mod_01..mod_08)"]
-    DB["SQLite WAL Database (data/academy.db - 8 tabelas)"]
+    DB["SQLite WAL Database (data/academy.db - 8 tabelas isoladas por user_id)"]
     BackupDir["Backups & Snapshots (data/backups/*.db + export/restore JSON + SHA-256)"]
-    Runner["sandbox_runner.py (gera nonce 256-bit, grava solution.py 0444, monta :ro)"]
+    Tutor["Orientador Socratico Hibrido (pedagogy.py + filtro anti-vazamento)"]
+    Ollama["Ollama Local Opcional (PRA_OLLAMA_ENABLED=false por padrao)"]
+    Playground["Playground NS-3 / 5G-LENA (playground_service.py: 4 templates + extrator __PRA_CHART_JSON__)"]
+    Runner["sandbox_runner.py (gera nonce 256-bit, solution.py 0444, valida extra_ro_files)"]
     DockerCheck{"Docker Daemon disponivel?"}
-    DockerBox["Docker Container Efemero pra-python-sandbox:latest (network=none, read-only, cap-drop=ALL, uid=10001, pids=64, /workspace/solution.py:ro, THREADS=1)"]
-    BwrapBox["Bubblewrap Fallback bwrap (unshare-all, unshare-net, --ro-bind /workspace, rlimits, THREADS=1)"]
+    DockerBox["Docker Efemero pra-python-sandbox:latest (network=none, read-only, cap-drop=ALL, uid=10001, pids=64, /workspace/solution.py:ro, /workspace/traces:ro, THREADS=1)"]
+    BwrapBox["Bubblewrap Fallback bwrap (unshare-all, unshare-net, --ro-bind /workspace e /workspace/traces, rlimits, THREADS=1)"]
     Supervisor["Harness Supervisor (runner_harness.py: prctl PR_SET_DUMPABLE=0, retem nonce, os.pipe + selectors)"]
     Worker["Harness Worker (--worker write_fd: sem nonce, le /workspace/solution.py:ro, exec + SIGALRM)"]
-    Verify["Validador de Nonce e Parser JSON (detecta spoofing de marcadores ou timeout)"]
+    Verify["Validador de Nonce e Parser JSON (detecta spoofing ou timeout)"]
     Gamify["Gamification Engine (xp_ledger UNIQUE, 12 niveis, 16 conquistas, concept_mastery, unlock >=7/10)"]
 
-    UI -->|"REST JSON /api/*"| API
+    UI -->|"REST JSON /api/* + Header X-User-Id"| API
     API -->|"Carrega e valida JSON"| Content
-    API -->|"Transacoes ACID"| DB
+    API -->|"Transacoes ACID por user_id"| DB
     API -->|"Export DB/JSON, Restore, Snapshots"| BackupDir
+    API -->|"POST /exercises/id/tutor"| Tutor
+    Tutor -->|"Se PRA_OLLAMA_ENABLED=true"| Ollama
+    Ollama -->|"Fallback se timeout/indisponivel"| Tutor
+    API -->|"GET /playground/templates, POST /playground/run"| Playground
+    Playground -->|"extra_ro_files (max 5 arqs, 2MiB/arq, 5MiB total)"| Runner
     API -->|"Run ou Submit"| Runner
     Runner --> DockerCheck
     DockerCheck -->|"Sim (Padrao)"| DockerBox
@@ -58,7 +66,7 @@ flowchart TD
     Verify -->|"Resultado validado"| API
     API -->|"Atualiza progresso e XP se passed"| Gamify
     Gamify -->|"Persiste xp_ledger e conquistas"| DB
-    API -->|"SubmissionResponse + estado atualizado"| UI
+    API -->|"SubmissionResponse ou PlaygroundRunResponse + charts"| UI
 ```
 
 ---
@@ -69,16 +77,16 @@ flowchart TD
 EstudosPython/
 ├── README.md                       # Guia completo de setup, execução, segurança, testes e manutenção
 ├── ARCHITECTURE.md                 # Arquitetura, DDL SQLite, contratos REST e schemas JSON
-├── DECISIONS.md                    # Architectural Decision Records (ADR-001 .. ADR-007)
+├── DECISIONS.md                    # Architectural Decision Records (ADR-001 .. ADR-008)
 ├── TASKS.md                        # Plano mestre das Fases 1..7 com os 9 agentes atribuídos
 ├── PROJECT_STATUS.md               # Estado do projeto, ambiente verificado e handoff de fase
 ├── CONTENT_STATUS.md               # Matriz dos 8 módulos (80 exercícios + 8 projetos = 88 itens)
 ├── TEST_REPORT.md                  # Relatório estruturado de evidências de QA e E2E
-├── Makefile                        # Alvos: setup, sandbox-build, dev-*, build-frontend, test, test-e2e, verify-all
+├── Makefile                        # Alvos: setup, sandbox-build, dev-*, build-frontend, test, test-e2e (-n auto), verify-all
 ├── .gitignore
 ├── scripts/
-│   ├── dev.sh                      # Sobe backend uvicorn (8000) e frontend vite (5173) com trap limpo
-│   └── verify_all.sh               # Verifica pra-python-sandbox:latest, pnpm typecheck+build e pytest
+│   ├── dev.sh                      # Sobe backend uvicorn (PRA_BACKEND_PORT / fallback 8010..8099) e vite (PRA_FRONTEND_PORT)
+│   └── verify_all.sh               # Verifica pra-python-sandbox:latest, pnpm typecheck+build e pytest (série + xdist E2E)
 ├── sandbox/
 │   ├── Dockerfile                  # Imagem python:3.12-slim não-root (10001:10001) + stack científica/ML/DL
 │   └── runner_harness.py           # Isolamento supervisor-worker (PR_SET_DUMPABLE=0, pipe + selectors, nonce)
@@ -99,22 +107,23 @@ EstudosPython/
 │       ├── mod_07/                 # mod-07-reinforcement-learning: Reinforcement Learning
 │       └── mod_08/                 # mod-08-oran-5g-6g-ns3: Aplicações em 5G/6G, Open RAN e NS-3
 ├── backend/
-│   ├── pyproject.toml
+│   ├── pyproject.toml              # FastAPI, Uvicorn, Pydantic v2, httpx, pytest, pytest-xdist>=3.6
 │   ├── app/
 │   │   ├── main.py                 # App FastAPI, lifespan, CORS localhost, routers, SPA fallback frontend/dist
-│   │   ├── config.py               # Settings Pydantic (variáveis PRA_*, paths, limites, imagem Docker)
+│   │   ├── config.py               # Settings Pydantic (variáveis PRA_*, Ollama opcional, paths, limites, imagem Docker)
 │   │   ├── db/
 │   │   │   ├── database.py         # SQLite WAL, init DDL idempotente das 8 tabelas, seed usuário padrão
-│   │   │   └── repositories.py     # Queries parametrizadas e helpers transacionais
+│   │   │   └── repositories.py     # Queries parametrizadas multi-perfil (CRUD profiles) e helpers transacionais
 │   │   ├── models/
-│   │   │   ├── api.py              # Contratos Pydantic v2 de Request/Response da API REST
+│   │   │   ├── api.py              # Contratos Pydantic v2 de Request/Response (inclui perfis, tutor e OllamaHealth)
 │   │   │   └── content.py          # Validadores Pydantic v2 dos schemas JSON em content/
-│   │   ├── routers/                # health, dashboard, modules, exercises, gamification, backup
+│   │   ├── routers/                # deps (X-User-Id), health, dashboard (+profiles), modules, exercises (+tutor), playground, gamification, backup
 │   │   └── services/
 │   │       ├── content_loader.py   # Carregamento, indexação e validação de schemas em content/
-│   │       ├── sandbox_runner.py   # Docker (pra-python-sandbox:latest) + fallback bwrap + parser nonce
+│   │       ├── sandbox_runner.py   # Docker + bwrap, extra_ro_files (/workspace/traces:ro) e parser nonce
+│   │       ├── playground_service.py # 4 templates NS-3/5G-LENA/PyTorch/OpenRAN e extrator __PRA_CHART_JSON__
 │   │       ├── submission_service.py # Orquestração de dry-run e submit no sandbox + persistência
-│   │       ├── pedagogy.py         # Feedback pedagógico contextualizado por falhas/conceitos
+│   │       ├── pedagogy.py         # Feedback pedagógico + Orientador Socrático Híbrido (Ollama + fallback offline)
 │   │       ├── gamification.py     # xp_ledger UNIQUE, 12 níveis, 16 conquistas, concept_mastery, unlock >=7/10
 │   │       └── backup_service.py   # Export/restore DB e JSON, snapshots via sqlite3.Connection.backup() + SHA-256
 │   └── tests/
@@ -123,17 +132,18 @@ EstudosPython/
 │       ├── test_sandbox_security.py
 │       ├── test_gamification.py
 │       ├── test_api_integration.py
+│       ├── test_enhancements.py    # Testes de multi-perfil, playground NS-3/5G-LENA, tutor híbrido e Ollama health
 │       └── test_all_solutions_e2e.py
 ├── frontend/
 │   ├── package.json
 │   ├── pnpm-lock.yaml
 │   ├── pnpm-workspace.yaml
 │   ├── tsconfig.json
-│   ├── vite.config.ts              # Proxy /api -> http://127.0.0.1:8000
+│   ├── vite.config.ts              # Proxy /api -> 127.0.0.1:${PRA_BACKEND_PORT}, porta ${PRA_FRONTEND_PORT}
 │   └── src/
-│       ├── api/                    # Cliente TypeScript e tipos para todos os endpoints REST
-│       ├── components/             # Layout, CodeEditor (CodeMirror 6), MarkdownView (KaTeX), Feedback, Dialogs
-│       ├── pages/                  # Dashboard, Roadmap, ModuleDetail, ExerciseWorkspace, Achievements, HistoryBackup
+│       ├── api/                    # Cliente TypeScript (envia X-User-Id ativo) e tipos para todos os endpoints REST
+│       ├── components/             # Layout (modal <dialog> perfis), CodeEditor, MarkdownView, PedagogicalFeedback, ResearchCharts (SVG + tabela)
+│       ├── pages/                  # Dashboard, Roadmap, ModuleDetail, ExerciseWorkspace (+tutor), Playground, Achievements, HistoryBackup
 │       ├── styles/                 # tokens.css, global.css, components.css
 │       └── utils/                  # formatters.ts, useDocumentTitle.ts
 └── data/
@@ -465,11 +475,16 @@ Mesmo conjunto de campos estruturais de um exercício, com:
 
 ## 7. Contratos Exatos da API REST
 
-Base URL: `http://127.0.0.1:8000` (proxy Vite em `/api/*`). Todos os endpoints retornam/aceitam `application/json` (exceto download de exportação `.db`).
+Base URL: `http://127.0.0.1:8000` (ou porta configurada via `PRA_BACKEND_PORT`, com proxy Vite em `/api/*`). Todos os endpoints retornam/aceitam `application/json` (exceto download de exportação `.db`).
 
-### 7.1 Saúde, Perfil, Dashboard e Roadmap
+**Resolução Multi-Perfil (`X-User-Id`)**: Todas as rotas personalizadas de usuário (`/api/profile`, `/api/dashboard`, `/api/roadmap`, `/api/modules*`, `/api/exercises*`, `/api/gamification/overview`, `/api/submissions*`) resolvem o usuário ativo via `backend/app/routers/deps.py -> get_current_user_id()` através do header HTTP opcional `X-User-Id` (padrão `'default'`; retorna `404 Not Found` se informado um `X-User-Id` inexistente).
 
-- **`GET /api/health`** → `200 OK`: `{ status, version, database: { status, journal_mode }, sandbox: { active_engine, docker_available, bwrap_available, image }, content: { modules: 8, exercises: 80, projects: 8 } }`.
+### 7.1 Saúde, Multi-Perfil, Dashboard e Roadmap
+
+- **`GET /api/health`** → `200 OK`: `{ status, version, database: { status, journal_mode }, sandbox: { active_engine, docker_available, bwrap_available, image }, content: { modules: 8, exercises: 80, projects: 8 }, ollama: { enabled, available, model } }`.
+- **`GET /api/profiles`** → `200 OK`: `{ profiles: [ { id, name, research_track, created_at, total_xp, level, level_title } ] }`.
+- **`POST /api/profiles`** → Body: `{ id?, name, research_track? }` (`id` opcional ou slug autogerado) → `201 Created`: `ProfileListItem` (`409` se ID duplicado; `422` se inválido).
+- **`DELETE /api/profiles/{profile_id}`** → `200 OK`: `{ deleted: true, id }` removendo dados associados via `ON DELETE CASCADE` (`400` se tentar remover `'default'`; `404` se inexistente).
 - **`GET /api/profile`** → `200 OK`: `{ id, name, research_track, created_at, total_xp, level, level_title, next_level_xp, current_streak, longest_streak }`.
 - **`PATCH /api/profile`** → Body: `{ name?, research_track? }` → `200 OK`: perfil atualizado.
 - **`GET /api/dashboard`** → `200 OK`: `{ profile, stats: { modules_unlocked, modules_mastered, exercises_passed, exercises_total, projects_passed, projects_total, lessons_read, total_submissions }, next_recommended, recent_submissions, recent_achievements, weak_concepts }`.
@@ -481,7 +496,7 @@ Base URL: `http://127.0.0.1:8000` (proxy Vite em `/api/*`). Todos os endpoints r
 - **`GET /api/modules/{module_id}`** → `200 OK`: metadados do módulo, `is_unlocked`, `is_mastered`, `lessons` (com estado `read: bool`), lista resumida dos `10` exercícios (`id, order, title, difficulty, xp, status, attempts_count, failed_attempts_count, best_score`) e resumo do `project` (`m0X-proj`).
 - **`POST /api/modules/{module_id}/lessons/{lesson_id}/read`** → `200 OK`: registra leitura idempotente em `lesson_reads` (`INSERT OR IGNORE`), **concede `0 XP`** (`xp_awarded: 0`), retorna `{ module_id, lesson_id, read: true, xp_awarded: 0 }`. (`403` se módulo bloqueado, `404` se inexistente).
 
-### 7.3 Exercícios, Projetos, Execução e Gabarito Condicional
+### 7.3 Exercícios, Projetos, Execução, Gabarito e Orientador Socrático
 
 *(Nota: projetos `m0X-proj` utilizam os mesmos endpoints abaixo via `exercise_id = "m0X-proj"`.)*
 
@@ -492,8 +507,15 @@ Base URL: `http://127.0.0.1:8000` (proxy Vite em `/api/*`). Todos os endpoints r
 - **`POST /api/exercises/{exercise_id}/hints/unlock`** → `200 OK`: incrementa `hints_unlocked` (até nível 3) e retorna as dicas desbloqueadas `{ hints_unlocked, hints: [{ level, text }] }`.
 - **`GET /api/exercises/{exercise_id}/solution`** → `200 OK` ou `403 Forbidden`:
   - Regra estrita: retorna `{ exercise_id, reference_solution, solution_explanation }` **somente se** `exercise_progress.status == "passed"` **OR** `exercise_progress.failed_attempts_count >= 3`. Caso contrário retorna HTTP `403 Forbidden` com detalhe explicando quantas tentativas falhas restam para liberar.
+- **`POST /api/exercises/{exercise_id}/tutor`** → Body: `{ code?, question?, error_type?, stderr? }` → `200 OK`: retorna `{ exercise_id, source: "ollama" | "deterministic", model, socratic_questions: [...], conceptual_explanation, next_step, related_concepts, fallback_reason }` (`403` se módulo bloqueado). Nunca inclui `reference_solution`, `solution_explanation` nem `hidden_tests` no prompt ao Ollama; `_contains_sensitive_leak()` bloqueia vazamentos e aciona fallback automático para o motor socrático determinístico offline.
 
-### 7.4 Gamificação, Submissões e Backup/Snapshots
+### 7.4 Laboratório Científico (`Playground NS-3 / 5G-LENA`)
+
+- **`GET /api/playground/templates`** → `200 OK`: `{ templates: [ { id, title, category, description, code, sample_files: [{ name, content }], timeout_seconds, memory_limit_mb } ] }` com os 4 templates executáveis (`ns3-rx-packet-trace`, `ns3-dl-rlc-latency`, `pytorch-rl-curves`, `oran-pareto-frontier`).
+- **`POST /api/playground/run`** → Body: `{ code, timeout_seconds=10 (1..15), memory_limit_mb=384 (128..768), files: [{ name, content }] (max 5) }` → `200 OK`: `{ ok, stdout, stderr, error_type, execution_time_ms, timed_out, sandbox_engine, mounted_files, charts }`.
+  - Valida `files` (`422` se violar limite de `5` arquivos, `2 MiB/arquivo`, `5 MiB` totais ou regex `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`), monta em `/workspace/traces:ro` e extrai gráficos JSON emitidos entre `__PRA_CHART_JSON__` e `__PRA_CHART_END__`.
+
+### 7.5 Gamificação, Submissões e Backup/Snapshots
 
 - **`GET /api/gamification/overview`** → `200 OK`: `{ total_xp, current_level, levels: [...12], achievements: [...16 com unlocked e unlocked_at], xp_ledger: [...], concept_mastery: [...], streak: { current, longest } }`.
 - **`GET /api/submissions`** → Query: `module_id?, exercise_id?, limit=20, offset=0` → `200 OK`: lista paginada.
@@ -512,7 +534,7 @@ Base URL: `http://127.0.0.1:8000` (proxy Vite em `/api/*`). Todos os endpoints r
 
 ### 8.1 Flags Obrigatórias de Execução Docker
 
-Toda execução via `DockerSandboxRunner` em `backend/app/services/sandbox_runner.py` utiliza a imagem **`pra-python-sandbox:latest`**, grava o código do aluno em arquivo temporário `0o444` montado como somente leitura em `/workspace/solution.py:ro` e aplica estas flags obrigatórias:
+Toda execução via `DockerSandboxRunner` em `backend/app/services/sandbox_runner.py` utiliza a imagem **`pra-python-sandbox:latest`**, grava o código do aluno em arquivo temporário `0o444` montado como somente leitura em `/workspace/solution.py:ro` (e eventuais `extra_ro_files` validados em `/workspace/traces:ro`) e aplica estas flags obrigatórias:
 
 ```bash
 docker run \
@@ -542,11 +564,22 @@ docker run \
   -e VECLIB_MAXIMUM_THREADS=1 \
   -e TORCH_NUM_THREADS=1 \
   -v <tmp_dir>/solution.py:/workspace/solution.py:ro \
+  [-v <tmp_dir>/traces:/workspace/traces:ro] \
   pra-python-sandbox:latest \
   python3 -B /opt/sandbox/runner_harness.py
 ```
 
-### 8.2 Isolamento Supervisor–Worker e Protocolo `stdin` + `nonce`
+### 8.2 Isolamento de `extra_ro_files` (`/workspace/traces:ro`) e Protocolo de Gráficos
+
+- **`validate_extra_ro_files()` (`backend/app/services/sandbox_runner.py`)**:
+  - Máximo de **`5`** arquivos por execução (`MAX_EXTRA_RO_FILES = 5`).
+  - Máximo de **`2 MiB`** por arquivo (`MAX_EXTRA_RO_FILE_BYTES`) e **`5 MiB`** no total (`MAX_EXTRA_RO_TOTAL_BYTES`).
+  - Nome obrigatório compatível com `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`, bloqueando explicitamente `..`, `/`, `\` e byte nulo (`\x00`).
+  - No Docker, os traces são montados com `-v <traces_dir>:/workspace/traces:ro`; no fallback `bwrap`, com `--ro-bind <traces_dir> /workspace/traces`.
+- **Extração Sanitizada de Gráficos (`playground_service.py`)**:
+  - Blocos emitidos entre `__PRA_CHART_JSON__` e `__PRA_CHART_END__` são parseados rejeitando constantes não finitas (`NaN`, `Infinity`), limitados a `MAX_PLAYGROUND_CHARTS = 16` e aos tipos permitidos (`ecdf`, `training_curve`, `pareto`, `bar`), removendo os marcadores brutos do `stdout` exibido ao usuário.
+
+### 8.3 Isolamento Supervisor–Worker e Protocolo `stdin` + `nonce`
 
 Para impedir que código malicioso inspecione o `nonce` em memória, na pilha ou via `/proc/<ppid>/mem`, ou adultere o canal de resultado com `print()`:
 
@@ -571,9 +604,9 @@ Para impedir que código malicioso inspecione o `nonce` em memória, na pilha ou
    - Aplica timeout rígido no host (`timeout_seconds + 4s`) executando `docker rm -f <container_name>` se excedido (`timed_out = True`).
    - Exige ocorrência única de `__PRA_RESULT_<NONCE>__ ... __PRA_END_<NONCE>__` e verifica ausência de marcadores `__PRA_RESULT_` / `__PRA_END_` fora do bloco autenticado; qualquer violação é classificada como `SecurityViolationError`.
 
-### 8.3 Fallback `bwrap` (Bubblewrap)
+### 8.4 Fallback `bwrap` (Bubblewrap)
 
 Quando o daemon Docker não estiver acessível (`PRA_SANDBOX_BACKEND=auto` ou `bwrap`), `BwrapSandboxRunner` preserva exatamente o mesmo protocolo supervisor–worker + `stdin` + `nonce`, aplicando:
 - Namespaces e identidade: `--unshare-all --unshare-net --uid 10001 --gid 10001 --cap-drop ALL --die-with-parent --new-session --clearenv`.
-- Sistema de arquivos estritamente somente leitura: `/usr`, árvores Python e `/opt/sandbox/runner_harness.py` via `--ro-bind`; diretório temporário do exercício montado como `/workspace` **estritamente com `--ro-bind`** (`dir_mode=0o555`, `solution.py` `0o444`), além de `--proc /proc`, `--dev /dev` e `--tmpfs /tmp`.
+- Sistema de arquivos estritamente somente leitura: `/usr`, árvores Python e `/opt/sandbox/runner_harness.py` via `--ro-bind`; diretório temporário do exercício montado como `/workspace` **estritamente com `--ro-bind`** (`dir_mode=0o555`, `solution.py` `0o444`), eventuais traces montados via `--ro-bind` em `/workspace/traces`, além de `--proc /proc`, `--dev /dev` e `--tmpfs /tmp`.
 - Limites de processo (`preexec_fn`): `resource.setrlimit` para `RLIMIT_CPU`, `RLIMIT_FSIZE` (`10 MiB`), `RLIMIT_NOFILE` (`64`) e `RLIMIT_DATA`, somados às variáveis `THREAD_LIMIT_ENV` (`=1`) e registro `sandbox_engine = "bwrap"` na tabela `submissions`.

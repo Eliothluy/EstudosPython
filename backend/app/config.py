@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     default_user_name: str = "Pesquisador Python"
     default_research_track: str = "5G/6G & Open RAN Research"
 
+    ollama_enabled: bool = False
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen2.5-coder:7b"
+    ollama_timeout_seconds: float = Field(default=8.0, ge=1.0, le=60.0)
+
     cors_origins: list[str] = Field(
         default_factory=lambda: [
             "http://localhost:5173",
@@ -46,6 +51,8 @@ class Settings(BaseSettings):
             "http://127.0.0.1:4173",
             "http://localhost:8000",
             "http://127.0.0.1:8000",
+            "http://localhost:8010",
+            "http://127.0.0.1:8010",
         ]
     )
 
@@ -66,6 +73,7 @@ class Settings(BaseSettings):
 
         self.content_dir = self.content_dir.resolve()
         self.frontend_dist_dir = self.frontend_dist_dir.resolve()
+        self.ollama_base_url = self.ollama_base_url.rstrip("/")
         return self
 
 

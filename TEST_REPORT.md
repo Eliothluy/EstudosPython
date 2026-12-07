@@ -1,6 +1,6 @@
 # TEST_REPORT — Evidências de Verificação e QA
 
-Relatório estruturado com evidências reais de testes da **Python Research Academy** (FASE 6 + Revalidação Pós-Hardening).
+Relatório estruturado com evidências reais de testes da **Python Research Academy** (FASE 6 + Revalidação Pós-Hardening + Etapa 4: Melhorias & Execução Paralela `pytest-xdist`).
 
 > **Regra de Integridade**: Todos os resultados marcados como `PASS` abaixo foram obtidos por execução real após a última edição dos arquivos de código e testes, com timestamp UTC, comando exato e saída observada registrados nesta sessão.
 
@@ -10,14 +10,14 @@ Relatório estruturado com evidências reais de testes da **Python Research Acad
 
 | Suíte / Gate de Qualidade | Status Atual | Última Execução (UTC) | Total | Aprovados | Falhos |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| 1. Validação de Schemas & Conteúdo (`test_content_schema.py`) | `PASS` | `2026-12-07T04:08:03Z` | 4 | 4 | 0 |
-| 2. Segurança do Sandbox (`test_sandbox_security.py`) | `PASS` | `2026-12-07T04:08:03Z` | 10 | 10 | 0 |
-| 3. Gamificação & SQLite WAL (`test_gamification.py`) | `PASS` | `2026-12-07T04:08:03Z` | 7 | 7 | 0 |
-| 4. Integração API REST & HTTP Frontend (`test_api_integration.py`) | `PASS` | `2026-12-07T04:08:03Z` | 8 | 8 | 0 |
-| 5. E2E das 88 Soluções (`test_all_solutions_e2e.py`) | `PASS` | `2026-12-07T04:08:03Z` | 89 (`88` itens + descoberta) | 89 | 0 |
-| 6. Suíte Pytest Completa Pós-Hardening (`backend/tests`) | `PASS` | `2026-12-07T04:08:03Z` | 118 | 118 | 0 |
-| 7. Frontend Typecheck & Build (`pnpm`) | `PASS` | `2026-12-07T03:49:18Z` | 2 etapas | 2 | 0 |
-| 8. Pipeline Global (`./scripts/verify_all.sh` — pré-regressão) | `PASS` | `2026-12-07T03:52:09Z` | 116 testes pytest + Docker + Frontend | 116 | 0 |
+| 1. Validação de Schemas & Conteúdo (`test_content_schema.py`) | `PASS` | `2026-12-07T13:21:50Z` | 4 | 4 | 0 |
+| 2. Segurança do Sandbox (`test_sandbox_security.py`) | `PASS` | `2026-12-07T13:21:50Z` | 10 | 10 | 0 |
+| 3. Gamificação & SQLite WAL (`test_gamification.py`) | `PASS` | `2026-12-07T13:21:50Z` | 7 | 7 | 0 |
+| 4. Integração API REST & HTTP Frontend (`test_api_integration.py`) | `PASS` | `2026-12-07T13:21:50Z` | 8 | 8 | 0 |
+| 5. Melhorias: Multi-Perfil, Playground, Tutor & Ollama (`test_enhancements.py`) | `PASS` | `2026-12-07T13:21:50Z` | 5 | 5 | 0 |
+| 6. E2E Paralelo das 88 Soluções (`test_all_solutions_e2e.py -n auto`) | `PASS` | `2026-12-07T13:22:18Z` | 89 (`88` itens + descoberta) | 89 | 0 |
+| 7. Frontend Typecheck & Build (`pnpm`) | `PASS` | `2026-12-07T13:21:28Z` | 2 etapas | 2 | 0 |
+| 8. Pipeline Global (`/none/EstudosPython/scripts/verify_all.sh`) | `PASS` | `2026-12-07T13:22:18Z` | 123 testes pytest (`34` + `89`) + Docker + Frontend | 123 | 0 |
 
 ---
 
@@ -32,21 +32,7 @@ Relatório estruturado com evidências reais de testes da **Python Research Acad
   - [x] `exercises.json` com exatos `10` exercícios por módulo (`m0X-ex01..m0X-ex10`, `2×10`, `2×20`, `2×35`, `2×50`, `2×75`, `>=2 public_tests`, `>=3 hidden_tests`, `3` hints níveis `1,2,3`, `starter_code` e `reference_solution` válidos)
   - [x] `project.json` (`m0X-proj`, `difficulty == "project"`, XP `150..300`, `>=3 public_tests`, `>=4 hidden_tests`)
   - [x] Total curricular verificado: `8` módulos, `80` exercícios, `8` projetos (`88` itens), **`4815 XP`** base total
-- **Comando executado**:
-  ```bash
-  /none/EstudosPython/backend/.venv/bin/pytest /none/EstudosPython/backend/tests/test_content_schema.py -v
-  ```
-- **Saída observada (`2026-12-07T03:48:58Z`, revalidada na suíte completa em `2026-12-07T04:08:03Z`)**:
-  ```text
-  collected 4 items
-
-  backend/tests/test_content_schema.py::test_levels_json_schema_and_exact_thresholds PASSED [ 25%]
-  backend/tests/test_content_schema.py::test_achievements_json_schema_and_unique_ids PASSED [ 50%]
-  backend/tests/test_content_schema.py::test_concepts_json_and_strict_concept_references PASSED [ 75%]
-  backend/tests/test_content_schema.py::test_modules_curriculum_structure_and_totals PASSED [100%]
-
-  ========================= 4 passed, 1 warning in 0.15s =========================
-  ```
+- **Execução mais recente**: incluído na suíte não-E2E de `./scripts/verify_all.sh` (`2026-12-07T13:21:50Z`, `4/4 PASSED`).
 
 ---
 
@@ -66,27 +52,7 @@ Relatório estruturado com evidências reais de testes da **Python Research Acad
   - [x] Anti-spoofing via `nonce` criptográfico: escrita de marcador falso `__PRA_RESULT_` em `sys.__stdout__` é rejeitada com `error_type == 'SecurityViolationError'`
   - [x] Fallback `BwrapSandboxRunner` (`--unshare-all --unshare-net`): `uid == 10001`, `euid == 10001`, rede bloqueada, `/workspace/solution.py` somente leitura, `/etc/shadow` inacessível e timeout funcional (`TimeoutError`)
   - [x] **Regressão `/workspace` somente leitura no `bwrap`**: tentativa de escrever `/workspace/hack.txt` dentro do `BwrapSandboxRunner` falha com `PermissionError`/`OSError` (`--ro-bind` sobre diretório `0o555`)
-- **Comando executado (`2026-12-07T04:04:33Z`)**:
-  ```bash
-  /none/EstudosPython/backend/.venv/bin/pytest /none/EstudosPython/backend/tests/test_sandbox_security.py -v
-  ```
-- **Saída observada**:
-  ```text
-  collected 10 items
-
-  backend/tests/test_sandbox_security.py::test_docker_non_root_uid_gid_and_pid_namespace PASSED [ 10%]
-  backend/tests/test_sandbox_security.py::test_docker_network_disabled PASSED [ 20%]
-  backend/tests/test_sandbox_security.py::test_docker_readonly_filesystem_and_host_isolation PASSED [ 30%]
-  backend/tests/test_sandbox_security.py::test_docker_timeout_and_container_cleanup PASSED [ 40%]
-  backend/tests/test_sandbox_security.py::test_docker_memory_limit_oom PASSED [ 50%]
-  backend/tests/test_sandbox_security.py::test_docker_fork_bomb_and_pids_limit PASSED [ 60%]
-  backend/tests/test_sandbox_security.py::test_docker_anti_spoofing_nonce_rejection PASSED [ 70%]
-  backend/tests/test_sandbox_security.py::test_bwrap_fallback_isolation PASSED [ 80%]
-  backend/tests/test_sandbox_security.py::test_nonce_unreadable_via_frames_gc_and_proc_mem_in_docker_and_bwrap PASSED [ 90%]
-  backend/tests/test_sandbox_security.py::test_bwrap_workspace_readonly_blocks_hack_file PASSED [100%]
-
-  ======================== 10 passed, 1 warning in 6.96s =========================
-  ```
+- **Execução mais recente**: incluído na suíte não-E2E de `./scripts/verify_all.sh` (`2026-12-07T13:21:50Z`, `10/10 PASSED`).
 
 ---
 
@@ -102,24 +68,7 @@ Relatório estruturado com evidências reais de testes da **Python Research Acad
   - [x] Desbloqueio do Módulo 2 ocorre exatamente na 7ª aprovação de exercício regular em M1 (`m01-proj` com 6 regulares não desbloqueia M2); maestria de M1 ocorre ao atingir `>= 8/10` + `m01-proj`
   - [x] Progressão exata dos **12 níveis** (incluindo limites inferior/superior e nível 12 com `next_level_xp=None`)
   - [x] Desbloqueio real de todas as **16 conquistas** (incluindo `first-blood`, `no-hints-hero`, `first-try-precision`, `resilient-researcher`, `mod1-complete`, `project-builder`, `advanced-conqueror`, `halfway-scholar`, `academy-fellow`) e soma determinística final `4815 + 955 = 5770 XP`
-- **Comando executado**:
-  ```bash
-  /none/EstudosPython/backend/.venv/bin/pytest /none/EstudosPython/backend/tests/test_gamification.py -v
-  ```
-- **Saída observada (`2026-12-07T03:49:02Z`, revalidada na suíte completa em `2026-12-07T04:08:03Z`)**:
-  ```text
-  collected 7 items
-
-  backend/tests/test_gamification.py::test_sqlite_wal_mode_and_required_tables PASSED [ 14%]
-  backend/tests/test_gamification.py::test_xp_by_difficulty_failure_zero_and_anti_duplication PASSED [ 28%]
-  backend/tests/test_gamification.py::test_lesson_reads_give_zero_xp_and_do_not_unlock_next_module PASSED [ 42%]
-  backend/tests/test_gamification.py::test_locked_module_403_on_all_endpoints PASSED [ 57%]
-  backend/tests/test_gamification.py::test_module_unlock_requires_7_regular_exercises_not_project PASSED [ 71%]
-  backend/tests/test_gamification.py::test_all_12_levels_progression PASSED [ 85%]
-  backend/tests/test_gamification.py::test_real_achievement_unlocks_and_full_curriculum_progression PASSED [100%]
-
-  ========================= 7 passed, 1 warning in 0.42s =========================
-  ```
+- **Execução mais recente**: incluído na suíte não-E2E de `./scripts/verify_all.sh` (`2026-12-07T13:21:50Z`, `7/7 PASSED`).
 
 ---
 
@@ -138,32 +87,41 @@ Relatório estruturado com evidências reais de testes da **Python Research Acad
   - [x] `POST /api/exercises/{id}/submit` no Docker real + reforço pedagógico em `concept_mastery` e `/api/dashboard -> weak_concepts`
   - [x] `GET /api/gamification/overview`, `GET /api/submissions` e `GET /api/submissions/{id}` (sem `test_code`)
   - [x] Backup/Restauração: `GET /api/backup/export/json`, `POST /api/backup/restore/json` (rejeição `422` de checksum adulterado + restauração real), `GET /api/backup/export` (`.db`), `POST /api/backup/restore` (upload `.db` + rejeição `422` de arquivo inválido), `POST/GET /api/backup/snapshots` e `POST /api/backup/snapshots/{id}/restore` (incluindo rejeição `422` por adulteração em disco)
-- **Comando executado**:
+- **Execução mais recente**: incluído na suíte não-E2E de `./scripts/verify_all.sh` (`2026-12-07T13:21:50Z`, `8/8 PASSED`).
+
+---
+
+## 5. Melhorias: Multi-Perfil, Playground NS-3/5G-LENA, Tutor Socrático & Ollama Health
+
+- **Arquivo de teste**: [`backend/tests/test_enhancements.py`](file:///none/EstudosPython/backend/tests/test_enhancements.py)
+- **Critérios verificados**:
+  - [x] **Multi-perfil (`X-User-Id` & `/api/profiles`)**: `GET /api/profiles` lista `'default'`; `POST /api/profiles` cria perfil (`201`), rejeita duplicado (`409`); `DELETE /api/profiles/default` retorna `400`; `X-User-Id` inexistente retorna `404`; submissão `m01-ex01` no Docker real concede XP (`25 XP`) e histórico isolados ao novo perfil sem afetar `'default'` (`0 XP`); `DELETE /api/profiles/{id}` limpa em cascata todas as tabelas relacionadas e retorna `404` após remoção
+  - [x] **Playground NS-3 / 5G-LENA (`DockerSandboxRunner` real)**: `GET /api/playground/templates` retorna os 4 templates (`ns3-rx-packet-trace`, `ns3-dl-rlc-latency`, `pytorch-rl-curves`, `oran-pareto-frontier`); execução real dos 4 templates via `POST /api/playground/run` retorna `ok=True`, `mounted_files` corretos, `len(charts) >= 1` e `stdout` sem marcadores `__PRA_CHART_JSON__`/`__PRA_CHART_END__`; upload customizado de `RxPacketTrace.txt` lido em `/workspace/traces/RxPacketTrace.txt`; escrita em `/workspace/traces/hack.txt` falha com `ok=False`, `error_type='OSError'`; path traversal (`../etc/passwd`, `sub/file.txt`, `.hidden`) e >5 arquivos retornam `422`
+  - [x] **Orientador Socrático Híbrido (`POST /api/exercises/{id}/tutor`)**: com `ollama_enabled=False` retorna `200`, `source="deterministic"`, `fallback_reason="disabled"`, `socratic_questions` preenchidas sem vazar `reference_solution`; módulo bloqueado (`m02-ex01`) retorna `403`; com servidor HTTP local efêmero (`/api/generate`), valida ausência de `reference_solution`, `solution_explanation` e `hidden_tests` no prompt enviado, retorna `source="ollama"` quando válido e realiza fallback automático para `source="deterministic"` em HTTP `500` (`fallback_reason="http_500"`) e timeout (`fallback_reason="timeout"`)
+  - [x] **Health endpoint com Ollama**: `GET /api/health` inclui objeto `ollama` (`enabled=False`, `available=False` por padrão; `enabled=True`, `available=True` quando `/api/tags` responde `200`)
+- **Comando executado (`2026-12-07T13:20:56Z`)**:
   ```bash
-  /none/EstudosPython/backend/.venv/bin/pytest /none/EstudosPython/backend/tests/test_api_integration.py -v
+  /none/EstudosPython/backend/.venv/bin/pytest /none/EstudosPython/backend/tests/test_enhancements.py -v
   ```
-- **Saída observada (`2026-12-07T03:49:02Z`, revalidada na suíte completa em `2026-12-07T04:08:03Z`)**:
+- **Saída observada**:
   ```text
-  collected 8 items
+  collected 5 items
 
-  backend/tests/test_api_integration.py::test_health_endpoint PASSED       [ 12%]
-  backend/tests/test_api_integration.py::test_http_server_serving_compiled_frontend_and_spa_fallback PASSED [ 25%]
-  backend/tests/test_api_integration.py::test_profile_get_and_patch_persistence PASSED [ 37%]
-  backend/tests/test_api_integration.py::test_modules_roadmap_and_lesson_read PASSED [ 50%]
-  backend/tests/test_api_integration.py::test_full_pedagogical_cycle_with_real_docker_and_submissions PASSED [ 62%]
-  backend/tests/test_api_integration.py::test_backup_json_export_restore_and_checksum_tamper PASSED [ 75%]
-  backend/tests/test_api_integration.py::test_backup_db_export_upload_restore_and_invalid_rejection PASSED [ 87%]
-  backend/tests/test_api_integration.py::test_snapshots_lifecycle_and_disk_tamper_rejection PASSED [100%]
+  backend/tests/test_enhancements.py::test_multi_profile_crud_isolation_and_cascade_delete PASSED [ 20%]
+  backend/tests/test_enhancements.py::test_playground_all_4_templates_real_docker PASSED [ 40%]
+  backend/tests/test_enhancements.py::test_playground_custom_trace_readonly_and_path_traversal_validation PASSED [ 60%]
+  backend/tests/test_enhancements.py::test_socratic_tutor_deterministic_locked_and_ollama_hybrid PASSED [ 80%]
+  backend/tests/test_enhancements.py::test_health_includes_ollama_status PASSED [100%]
 
-  ========================= 8 passed, 1 warning in 3.52s =========================
+  ========================= 5 passed, 1 warning in 9.97s =========================
   ```
 
 ---
 
-## 5. E2E das 88 Soluções de Referência & Starter Codes no Sandbox (Pós-Hardening)
+## 6. E2E Paralelo das 88 Soluções (`pytest-xdist -n auto`) & Comparativo de Performance
 
 - **Arquivo de teste**: [`backend/tests/test_all_solutions_e2e.py`](file:///none/EstudosPython/backend/tests/test_all_solutions_e2e.py)
-- **Cobertura por módulo (`DockerSandboxRunner` real com o novo `runner_harness.py` pai/worker: `reference_solution` passa 100% em todos os testes públicos e ocultos e `starter_code` falha)**:
+- **Cobertura por módulo (`DockerSandboxRunner` real: `reference_solution` passa 100% em todos os testes públicos e ocultos e `starter_code` falha)**:
 
 | Módulo | Título | Exercícios (`10`) | Projeto (`1`) | Status E2E |
 | :--- | :--- | :---: | :---: | :---: |
@@ -177,57 +135,45 @@ Relatório estruturado com evidências reais de testes da **Python Research Acad
 | `mod_08` | Aplicações em 5G/6G, Open RAN e NS-3 | 10/10 | 1/1 | `PASS` |
 | **Total** | **8 Módulos** | **80/80** | **8/8** | **`88/88 PASS`** |
 
-- **Execução completa pós-hardening (`2026-12-07T04:04:48Z` -> `2026-12-07T04:08:03Z` | Commit `b3c2955`)**:
-  ```bash
-  /none/EstudosPython/backend/.venv/bin/pytest /none/EstudosPython/backend/tests -v
-  ```
-- **Saída observada**:
-  ```text
-  collected 118 items
-  backend/tests/test_all_solutions_e2e.py::test_e2e_discovers_all_88_items PASSED [  0%]
-  backend/tests/test_all_solutions_e2e.py::test_item_reference_passes_and_starter_fails[m01-ex01] PASSED [  1%]
-  ...
-  backend/tests/test_all_solutions_e2e.py::test_item_reference_passes_and_starter_fails[m08-proj] PASSED [ 75%]
-  ...
-  backend/tests/test_sandbox_security.py::test_nonce_unreadable_via_frames_gc_and_proc_mem_in_docker_and_bwrap PASSED [ 99%]
-  backend/tests/test_sandbox_security.py::test_bwrap_workspace_readonly_blocks_hack_file PASSED [100%]
-  ================== 118 passed, 1 warning in 194.47s (0:03:14) ==================
-  ```
-- **Containers residuais `docker ps -a --filter name=pra-run-`**: `0` (limpeza 100%).
+- **Comparativo de Desempenho (Execução Sequencial vs. Paralela `pytest-xdist 3.8.0`)**:
+  - **Sequencial (pré-`xdist`)**:
+    - Fase 6 inicial (`116` itens completos em série): **`169.00s (0:02:49)`**
+    - Pós-hardening (`118` itens completos em série): **`194.47s (0:03:14)`**
+  - **Paralela (`pytest-xdist -n auto`, `16` vCPUs / `16` workers `gw0..gw15`) em `2026-12-07T13:22:18Z`**:
+    - Suíte não-E2E em série (`34 passed`, inclui `test_enhancements.py`): **`22.03s`**
+    - Suíte E2E das 88 soluções (`89 passed`, 176 execuções Docker): **`29.53s`** (~**5.7x–6.5x** de ganho de velocidade no E2E!)
+    - Pipeline completo `./scripts/verify_all.sh` (Docker check + Frontend build + `34` não-E2E + `89` E2E): **~58s** (`13:21:20Z` → `13:22:18Z`)
+- **Containers residuais `docker ps -a --filter name=pra-run-`**: **`0`** (limpeza 100%).
 
 ---
 
-## 6. Build e Typecheck Frontend (`pnpm`)
+## 7. Build e Typecheck Frontend (`pnpm`)
 
 - **Critérios verificados**:
   - [x] `pnpm exec tsc --noEmit` (zero erros TypeScript)
   - [x] `pnpm build` (gera `frontend/dist/` com `dist/index.html` e assets)
-- **Comando executado**:
-  ```bash
-  cd /none/EstudosPython/frontend && pnpm exec tsc --noEmit && pnpm build
-  ```
-- **Saída observada (`2026-12-07T03:49:18Z`)**:
+- **Saída observada em `./scripts/verify_all.sh` (`2026-12-07T13:21:28Z`)**:
   ```text
   $ vite build
   vite v6.4.6 building for production...
-  ✓ 1832 modules transformed.
+  ✓ 1834 modules transformed.
   dist/index.html                                         0.71 kB │ gzip:   0.37 kB
-  dist/assets/index-Ci0GFWo4.css                         77.80 kB │ gzip:  16.06 kB
+  dist/assets/index-DSZEV5y0.css                         83.72 kB │ gzip:  16.70 kB
   dist/assets/react-vendor-0sAQ2qd7.js                   51.49 kB │ gzip:  18.11 kB
-  dist/assets/index-vgsiPLfV.js                         379.19 kB │ gzip: 106.13 kB
   dist/assets/markdown-katex-CJLiLAw5.js                397.81 kB │ gzip: 120.12 kB
   dist/assets/codemirror-KgZQIQEJ.js                    423.88 kB │ gzip: 143.03 kB
+  dist/assets/index-DU5C-DYX.js                         440.00 kB │ gzip: 121.90 kB
   ✓ built in 2.38s
   ```
 
 ---
 
-## 7. Registro de Verificação Global (`./scripts/verify_all.sh`)
+## 8. Registro de Verificação Global (`/none/EstudosPython/scripts/verify_all.sh`)
 
-- **Data / Commit**: `2026-12-07T03:49:14Z` -> `2026-12-07T03:52:09Z` | Commit `b3c2955` *(execução anterior à adição dos 2 testes de regressão; após a edição, a suíte pytest completa de 118 testes foi reexecutada e aprovada integralmente em `2026-12-07T04:08:03Z`)*
+- **Data / Commit**: `2026-12-07T13:21:20Z` -> `2026-12-07T13:22:18Z` | Commit `e172eac` | Host `16` vCPUs (`nproc=16`)
 - **Comando executado**:
   ```bash
-  ./scripts/verify_all.sh
+  /none/EstudosPython/scripts/verify_all.sh
   ```
 - **Saída observada**:
   ```text
@@ -240,16 +186,20 @@ Relatório estruturado com evidências reais de testes da **Python Research Acad
   ============================================================
   [verify_all] 2/3 Executando typecheck e build do Frontend (pnpm)
   ============================================================
-  ✓ 1832 modules transformed.
+  ✓ 1834 modules transformed.
   ✓ built in 2.38s
   [PASS] Frontend typecheck e build concluídos sem erros.
 
   ============================================================
   [verify_all] 3/3 Executando suíte pytest completa do Backend
   ============================================================
-  collected 116 items
+  collected 34 items
   ...
-  ================== 116 passed, 1 warning in 169.31s (0:02:49) ==================
+  ======================== 34 passed, 1 warning in 22.03s ========================
+  created: 16/16 workers
+  16 workers [89 items]
+  ...
+  ======================= 89 passed, 17 warnings in 29.53s =======================
   [PASS] Suíte pytest completa aprovada.
 
   [verify_all] TODAS AS VERIFICAÇÕES CONCLUÍDAS COM SUCESSO.
@@ -257,11 +207,11 @@ Relatório estruturado com evidências reais de testes da **Python Research Acad
 
 ---
 
-## 8. Auditoria QA & Status de Resolução
+## 9. Auditoria QA & Status de Resolução
 
 1. **Vazamento de `nonce` via introspecção de stack frame (`sandbox/runner_harness.py`) — `Resolvido e Validado`**:
    - **Correção aplicada**: `sandbox/runner_harness.py` passou a separar o Processo Pai Confiável (com `prctl(PR_SET_DUMPABLE, 0)` e `nonce` exclusivo) do Processo Filho `--worker` (comunicação via `os.pipe()` + `selectors`), com reconstrução da imagem `pra-python-sandbox:latest`.
-   - **Validação**: [`test_nonce_unreadable_via_frames_gc_and_proc_mem_in_docker_and_bwrap`](file:///none/EstudosPython/backend/tests/test_sandbox_security.py#L291-L361) (`PASSED` em `DockerSandboxRunner` e `BwrapSandboxRunner` — `sys._getframe()`, `gc.get_objects()`, `/proc/<ppid>/mem` e `/proc/<ppid>/environ` todos bloqueados/limpos) + revalidação completa das 88 soluções E2E (`118 passed`).
+   - **Validação**: [`test_nonce_unreadable_via_frames_gc_and_proc_mem_in_docker_and_bwrap`](file:///none/EstudosPython/backend/tests/test_sandbox_security.py#L291-L360) (`PASSED` em `DockerSandboxRunner` e `BwrapSandboxRunner` — `sys._getframe()`, `gc.get_objects()`, `/proc/<ppid>/mem` e `/proc/<ppid>/environ` todos bloqueados/limpos) + revalidação completa das 88 soluções E2E em paralelo (`89 passed in 29.53s`).
 2. **Permissão do diretório `/workspace` no fallback `BwrapSandboxRunner` (`backend/app/services/sandbox_runner.py`) — `Resolvido e Validado`**:
    - **Correção aplicada**: `BwrapSandboxRunner` passou a montar `/workspace` com `--ro-bind` sobre diretório `0o555`.
    - **Validação**: [`test_bwrap_workspace_readonly_blocks_hack_file`](file:///none/EstudosPython/backend/tests/test_sandbox_security.py#L363-L398) (`PASSED` — tentativa de escrita em `/workspace/hack.txt` bloqueada com `PermissionError`/`OSError`).

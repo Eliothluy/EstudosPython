@@ -113,6 +113,17 @@ Coordenação de entregas do projeto **Python Research Academy** distribuída en
 **Agentes atribuídos**: Agente 1 (Arquiteto de Software) + Orquestrador
 
 - [x] Atualizar `README.md` com instruções completas de instalação, build do sandbox, execução, testes, arquitetura e manutenção.
-- [x] Atualizar `ARCHITECTURE.md` e `DECISIONS.md` (`ADR-007`) refletindo arquitetura final e hardening.
+- [x] Atualizar `README.md`, `ARCHITECTURE.md` e `DECISIONS.md` (`ADR-007`, `ADR-008`) refletindo arquitetura final, hardening e as 5 melhorias v1.1.
 - [x] Atualizar `PROJECT_STATUS.md`, `CONTENT_STATUS.md`, `TASKS.md` e `TEST_REPORT.md`.
 - [x] Executar `./scripts/verify_all.sh` com exit code `0`.
+
+---
+
+## MELHORIAS v1.1 — Laboratório NS-3, Multi-Perfil, `pytest-xdist`, Tutor Híbrido e Gráficos `[x] Concluído`
+
+**Agentes atribuídos**: Agente 6, Agente 5, Agente 2, Agente 8, Agente 1
+
+- [x] **Agente 6**: Estender `sandbox_runner.py` com `extra_ro_files` (`/workspace/traces:ro` no Docker e `--ro-bind` no `bwrap`), implementar `playground_service.py` (4 templates + extração `__PRA_CHART_JSON__`) e `routers/playground.py`.
+- [x] **Agente 5**: Adicionar `pytest-xdist`, paralelizar `test_all_solutions_e2e.py -n auto` em `Makefile` e `scripts/verify_all.sh`, implementar CRUD multi-perfil (`GET/POST/DELETE /api/profiles` + `deps.py` `X-User-Id`), e `generate_socratic_guidance` híbrido (Ollama local opcional `PRA_OLLAMA_ENABLED` + fallback determinístico offline) em `POST /api/exercises/{id}/tutor`.
+- [x] **Agente 2**: Criar `ResearchCharts.tsx` (ECDF, TrainingCurve, Pareto, MetricBar + tabela semântica toggle), `PlaygroundPage.tsx` (`/playground`), gerenciador multi-perfil `<dialog>` em `Layout.tsx`, painel `SocraticTutorPanel` em `PedagogicalFeedback.tsx`/`ExerciseWorkspacePage.tsx`, e gráficos reais em `DashboardPage.tsx` e `AchievementsPage.tsx`.
+- [x] **Agente 8**: Criar `test_enhancements.py` (`5 passed`), executar `./scripts/verify_all.sh` completo (`123 passed` com E2E em `29.53s`) e atualizar `TEST_REPORT.md`.

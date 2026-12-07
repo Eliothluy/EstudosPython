@@ -1,8 +1,11 @@
 import {
   AlertTriangle,
   BookMarked,
+  Bot,
   CheckCircle2,
   Clock,
+  Compass,
+  HelpCircle,
   KeyRound,
   Lightbulb,
   Lock,
@@ -18,6 +21,7 @@ import type {
   PedagogicalHintRecommendation,
   PedagogicalSolutionNotice,
   TestCaseResult,
+  TutorResponse,
 } from '../api/types';
 import { MarkdownView } from './MarkdownView';
 
@@ -128,6 +132,38 @@ function normalizeConcepts(raw: unknown): NormalizedConcept[] {
     });
   });
   return items;
+}
+
+function ConceptCardsGrid({ concepts }: { concepts: NormalizedConcept[] }) {
+  if (concepts.length === 0) return null;
+  return (
+    <div className="pedagogical-section">
+      <h4 className="pedagogical-section__title">
+        <BookMarked size={15} aria-hidden="true" />
+        <span>Conceitos Relacionados &amp; Formulação</span>
+      </h4>
+      <div className="concept-cards-grid">
+        {concepts.map((concept) => (
+          <article key={concept.key} className="concept-card">
+            <div className="concept-card__header">
+              <strong className="concept-card__name">{concept.name}</strong>
+              {concept.domain ? (
+                <span className="badge mono">{concept.domain}</span>
+              ) : null}
+            </div>
+            {concept.description ? (
+              <p className="text-secondary concept-card__desc">{concept.description}</p>
+            ) : null}
+            {concept.formula ? (
+              <div className="concept-card__formula">
+                <MarkdownView content={normalizeKatexMarkdown(concept.formula)} />
+              </div>
+            ) : null}
+          </article>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function defaultErrorExplanation(errorType: string | null, timedOut?: boolean): string {
@@ -315,34 +351,7 @@ export function PedagogicalFeedback({
       ) : null}
 
       {/* 3. Conceitos Relacionados com KaTeX */}
-      {conceptCards.length > 0 ? (
-        <div className="pedagogical-section">
-          <h4 className="pedagogical-section__title">
-            <BookMarked size={15} aria-hidden="true" />
-            <span>Conceitos Relacionados &amp; Formulação</span>
-          </h4>
-          <div className="concept-cards-grid">
-            {conceptCards.map((concept) => (
-              <article key={concept.key} className="concept-card">
-                <div className="concept-card__header">
-                  <strong className="concept-card__name">{concept.name}</strong>
-                  {concept.domain ? (
-                    <span className="badge mono">{concept.domain}</span>
-                  ) : null}
-                </div>
-                {concept.description ? (
-                  <p className="text-secondary concept-card__desc">{concept.description}</p>
-                ) : null}
-                {concept.formula ? (
-                  <div className="concept-card__formula">
-                    <MarkdownView content={normalizeKatexMarkdown(concept.formula)} />
-                  </div>
-                ) : null}
-              </article>
-            ))}
-          </div>
-        </div>
-      ) : null}
+      <ConceptCardsGrid concepts={conceptCards} />
 
       {/* 4. Testes Públicos + Resumo Seguro de Testes Ocultos */}
       <div className="pedagogical-section">
@@ -528,6 +537,151 @@ export function PedagogicalFeedback({
               </div>
             ) : null}
           </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export interface SocraticTutorPanelProps {
+  question: string;
+  onQuestionChange: (nextValue: string) => void;
+  onConsult: () => void;
+  loading: boolean;
+  error: string | null;
+  response: TutorResponse | null;
+  hasExecutionContext: boolean;
+}
+
+function formatFallbackNotice(reason: string): string {
+  if (reason === 'disabled') {
+    return 'Ollama local desabilitado no servidor; orientação gerada pelo motor socrático determinístico offline.';
+  }
+  return `Fallback offline acionado (${reason}); resposta socrática estruturada gerada localmente sem depender de IA externa.`;
+}
+
+export function SocraticTutorPanel({
+  question,
+  onQuestionChange,
+  onConsult,
+  loading,
+  error,
+  response,
+  hasExecutionContext,
+}: SocraticTutorPanelProps) {
+  const relatedConcepts = response ? normalizeConcepts(response.related_concepts) : [];
+  const isOllama = response?.source === 'ollama';
+
+  return (
+    <section className="card socratic-tutor-card">
+      <div className="card-header" style={{ marginBlockEnd: 0 }}>
+        <div>
+          <p className="pedagogical-feedback__eyebrow">Tutor Pedagógico Socrático</p>
+          <h2 className="card-title">
+            <Bot size={18} aria-hidden="true" className="text-cyan" />
+            <span>Orientador Socrático (IA Híbrida / Offline)</span>
+          </h2>
+        </div>
+
+        {response ? (
+          <span
+            className={`badge mono ${
+              isOllama ? 'difficulty-badge--easy' : 'difficulty-badge--intermediate'
+            }`}
+          >
+            <Bot size={13} aria-hidden="true" />
+            <span>
+              {isOllama ? `Ollama Local (${response.model})` : 'Motor Socrático Offline'}
+            </span>
+          </span>
+        ) : null}
+      </div>
+
+      <p className="text-secondary" style={{ fontSize: '0.86rem' }}>
+        Receba perguntas orientadoras e explicação conceitual sem revelar o gabarito.
+        {hasExecutionContext
+          ? ' O último error_type e stderr do console serão enviados automaticamente como contexto.'
+          : ' O código atual do editor será analisado junto com sua dúvida.'}
+      </p>
+
+      <div className="form-field">
+        <label htmlFor="socratic-question" className="form-label">
+          Sua dúvida ou hipótese
+        </label>
+        <textarea
+          id="socratic-question"
+          name="socratic_question"
+          className="form-input form-textarea"
+          rows={2}
+          maxLength={4000}
+          value={question}
+          onChange={(e) => onQuestionChange(e.target.value)}
+          placeholder="Ex.: Por que minha normalização está gerando ZeroDivisionError quando os valores são constantes?"
+        />
+      </div>
+
+      <div className="form-actions-row">
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={onConsult}
+          disabled={loading}
+        >
+          <HelpCircle size={15} aria-hidden="true" />
+          <span>
+            {loading ? 'Consultando orientador...' : 'Consultar Orientador Socrático'}
+          </span>
+        </button>
+      </div>
+
+      {error ? (
+        <div className="status-banner status-banner--error" role="alert">
+          <AlertTriangle size={17} aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      ) : null}
+
+      {response ? (
+        <div className="socratic-response" aria-live="polite">
+          {response.fallback_reason ? (
+            <p className="text-muted socratic-fallback-note">
+              {formatFallbackNotice(response.fallback_reason)}
+            </p>
+          ) : null}
+
+          <div className="pedagogical-section">
+            <h3 className="pedagogical-section__title">
+              <Sparkles size={15} aria-hidden="true" />
+              <span>Explicação Conceitual</span>
+            </h3>
+            <MarkdownView content={response.conceptual_explanation} />
+          </div>
+
+          {response.socratic_questions.length > 0 ? (
+            <div className="pedagogical-section">
+              <h3 className="pedagogical-section__title">
+                <HelpCircle size={15} aria-hidden="true" />
+                <span>Perguntas Socráticas para Reflexão</span>
+              </h3>
+              <ol className="socratic-questions-list">
+                {response.socratic_questions.map((q, idx) => (
+                  <li key={`${idx}-${q.slice(0, 20)}`}>{q}</li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
+
+          {response.next_step ? (
+            <div className="guidance-callout guidance-callout--hint">
+              <div className="guidance-callout__header">
+                <Compass size={16} aria-hidden="true" />
+                <strong>Próximo Passo Sugerido</strong>
+              </div>
+              <MarkdownView content={response.next_step} />
+            </div>
+          ) : null}
+
+          <ConceptCardsGrid concepts={relatedConcepts} />
         </div>
       ) : null}
     </section>

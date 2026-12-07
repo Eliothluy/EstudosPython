@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.content import (
     CodeExample,
@@ -31,12 +31,19 @@ class ContentHealth(BaseModel):
     projects: int
 
 
+class OllamaHealth(BaseModel):
+    enabled: bool
+    available: bool
+    model: str
+
+
 class HealthResponse(BaseModel):
     status: str
     version: str
     database: DatabaseHealth
     sandbox: SandboxHealth
     content: ContentHealth
+    ollama: OllamaHealth | None = None
 
 
 class ProfileResponse(BaseModel):
@@ -55,6 +62,41 @@ class ProfileResponse(BaseModel):
 class ProfileUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     research_track: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class ProfileCreateRequest(BaseModel):
+    id: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{1,39}$")
+    name: str = Field(..., min_length=1, max_length=120)
+    research_track: str = Field(
+        default="5G/6G & Open RAN Research", min_length=1, max_length=200
+    )
+
+    @field_validator("name", "research_track")
+    @classmethod
+    def _validate_non_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Campo não pode ser vazio ou conter apenas espaços.")
+        return cleaned
+
+
+class ProfileListItem(BaseModel):
+    id: str
+    name: str
+    research_track: str
+    created_at: str
+    total_xp: int
+    level: int
+    level_title: str
+
+
+class ProfilesListResponse(BaseModel):
+    profiles: list[ProfileListItem]
+
+
+class DeleteProfileResponse(BaseModel):
+    deleted: bool = True
+    id: str
 
 
 class LevelProgressItem(BaseModel):
@@ -521,6 +563,24 @@ class SolutionResponse(BaseModel):
     exercise_id: str
     reference_solution: str
     solution_explanation: str
+
+
+class TutorRequest(BaseModel):
+    code: str = Field(default="", max_length=200_000)
+    question: str = Field(default="", max_length=4_000)
+    error_type: str | None = Field(default=None, max_length=120)
+    stderr: str = Field(default="", max_length=20_000)
+
+
+class TutorResponse(BaseModel):
+    exercise_id: str
+    source: Literal["ollama", "deterministic"]
+    model: str
+    socratic_questions: list[str]
+    conceptual_explanation: str
+    next_step: str
+    related_concepts: list[dict[str, Any]] = Field(default_factory=list)
+    fallback_reason: str | None = None
 
 
 class JsonBackupPayload(BaseModel):

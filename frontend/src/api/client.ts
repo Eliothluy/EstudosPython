@@ -1,5 +1,6 @@
 import type {
   DashboardResponse,
+  DeleteProfileResponse,
   DraftSaveResponse,
   ExerciseDetailResponse,
   GamificationOverviewResponse,
@@ -9,7 +10,13 @@ import type {
   LessonReadResponse,
   ModuleDetailResponse,
   ModuleSummary,
+  PlaygroundRunRequest,
+  PlaygroundRunResponse,
+  PlaygroundTemplatesResponse,
+  ProfileCreateRequest,
+  ProfileListItem,
   ProfileResponse,
+  ProfilesListResponse,
   ProfileUpdateRequest,
   RestoreSummaryResponse,
   RoadmapResponse,
@@ -23,7 +30,38 @@ import type {
   SubmissionSummary,
   SubmissionsListResponse,
   SubmissionsQuery,
+  TutorRequest,
+  TutorResponse,
 } from './types';
+
+export const ACTIVE_USER_STORAGE_KEY = 'pra_active_user_id';
+export const DEFAULT_USER_ID = 'default';
+export const ACTIVE_USER_CHANGED_EVENT = 'pra:active-user-changed';
+
+export function getActiveUserId(): string {
+  if (typeof window === 'undefined') return DEFAULT_USER_ID;
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+    const cleaned = raw?.trim();
+    return cleaned && cleaned.length > 0 ? cleaned : DEFAULT_USER_ID;
+  } catch {
+    return DEFAULT_USER_ID;
+  }
+}
+
+export function setActiveUserId(userId: string): string {
+  const cleaned = userId.trim();
+  const nextId = cleaned.length > 0 ? cleaned : DEFAULT_USER_ID;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(ACTIVE_USER_STORAGE_KEY, nextId);
+    } catch {
+      // Ignore storage quota or private-mode restriction
+    }
+    window.dispatchEvent(new CustomEvent<string>(ACTIVE_USER_CHANGED_EVENT, { detail: nextId }));
+  }
+  return nextId;
+}
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -99,12 +137,16 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const activeUserId = getActiveUserId();
   const headers = new Headers(init?.headers);
   if (init?.body !== undefined && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
   if (!headers.has('Accept')) {
     headers.set('Accept', 'application/json');
+  }
+  if (!headers.has('X-User-Id')) {
+    headers.set('X-User-Id', activeUserId);
   }
 
   let response: Response;
@@ -126,7 +168,26 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   if (!response.ok) {
-    throw await parseErrorResponse(response);
+    const apiError = await parseErrorResponse(response);
+    if (
+      apiError.status === 404 &&
+      activeUserId !== DEFAULT_USER_ID &&
+      !path.startsWith('/api/profiles') &&
+      /perfil\b.*não encontrado/i.test(apiError.detail)
+    ) {
+      setActiveUserId(DEFAULT_USER_ID);
+      const fallbackHeaders = new Headers(headers);
+      fallbackHeaders.set('X-User-Id', DEFAULT_USER_ID);
+      const retryResponse = await fetch(path, {
+        ...init,
+        headers: fallbackHeaders,
+      });
+      if (!retryResponse.ok) {
+        throw await parseErrorResponse(retryResponse);
+      }
+      return (await retryResponse.json()) as T;
+    }
+    throw apiError;
   }
 
   return (await response.json()) as T;
@@ -152,6 +213,23 @@ export function updateProfile(body: ProfileUpdateRequest): Promise<ProfileRespon
   return requestJson<ProfileResponse>('/api/profile', {
     method: 'PATCH',
     body: JSON.stringify(body),
+  });
+}
+
+export function listProfiles(signal?: AbortSignal): Promise<ProfilesListResponse> {
+  return requestJson<ProfilesListResponse>('/api/profiles', { signal });
+}
+
+export function createProfile(body: ProfileCreateRequest): Promise<ProfileListItem> {
+  return requestJson<ProfileListItem>('/api/profiles', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteProfile(profileId: string): Promise<DeleteProfileResponse> {
+  return requestJson<DeleteProfileResponse>(`/api/profiles/${encodeSegment(profileId)}`, {
+    method: 'DELETE',
   });
 }
 
@@ -244,6 +322,31 @@ export function getExerciseSolution(
   });
 }
 
+export function requestSocraticTutor(
+  exerciseId: string,
+  body: TutorRequest,
+): Promise<TutorResponse> {
+  return requestJson<TutorResponse>(`/api/exercises/${encodeSegment(exerciseId)}/tutor`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+// ============================================================================
+// Playground Científico Livre (NS-3 / 5G-LENA, PyTorch, Open RAN)
+// ============================================================================
+
+export function getPlaygroundTemplates(signal?: AbortSignal): Promise<PlaygroundTemplatesResponse> {
+  return requestJson<PlaygroundTemplatesResponse>('/api/playground/templates', { signal });
+}
+
+export function runPlayground(body: PlaygroundRunRequest): Promise<PlaygroundRunResponse> {
+  return requestJson<PlaygroundRunResponse>('/api/playground/run', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
 // ============================================================================
 // Gamification, Submissions & Backups
 // ============================================================================
@@ -294,7 +397,11 @@ export function getSubmissionDetail(
 export async function exportBackup(): Promise<{ blob: Blob; filename: string }> {
   let response: Response;
   try {
-    response = await fetch('/api/backup/export');
+    response = await fetch('/api/backup/export', {
+      headers: {
+        'X-User-Id': getActiveUserId(),
+      },
+    });
   } catch (error) {
     const message =
       error instanceof Error

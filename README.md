@@ -2,7 +2,7 @@
 
 Plataforma local-first interativa para formação científica e pesquisa aplicada em Python, cobrindo desde fundamentos sólidos e computação científica até Machine Learning, Deep Learning, Reinforcement Learning e aplicações em **5G/6G, Open RAN e NS-3**.
 
-Toda submissão de código é executada em sandbox isolado não-root (**Docker efêmero** com fallback **Bubblewrap/`bwrap`**), com avaliação automatizada por testes públicos e ocultos, motor de gamificação idempotente em **SQLite WAL**, renderização matemática via **KaTeX** e editor **CodeMirror 6**.
+Toda submissão de código é executada em sandbox isolado não-root (**Docker efêmero** com fallback **Bubblewrap/`bwrap`**), com avaliação automatizada por testes públicos e ocultos, motor de gamificação idempotente em **SQLite WAL**, suporte **multi-perfil local (`X-User-Id`)**, **Laboratório Científico NS-3 / 5G-LENA (`/playground`)**, **Orientador Socrático Híbrido** (motor determinístico offline + **Ollama local opcional**), gráficos científicos interativos em **SVG acessível**, renderização matemática via **KaTeX** e editor **CodeMirror 6**.
 
 ---
 
@@ -27,10 +27,11 @@ A grade curricular é composta por **8 módulos sequenciais**, totalizando **40 
 ## Pré-requisitos de Ambiente
 
 - **Linux** (com suporte a containers Docker e/ou namespaces Bubblewrap).
-- **Python 3.12** (recomendado gerenciar via [`uv`](https://docs.astral.sh/uv/)).
+- **Python 3.12** (gerenciado via [`uv`](https://docs.astral.sh/uv/)).
 - **Node.js** (v20+) e **`pnpm`** (para o frontend React 19 + TypeScript + Vite).
 - **Docker Engine** ativo (recomendado para o sandbox primário `pra-python-sandbox:latest`).
 - **Bubblewrap (`bwrap`)** *(opcional)*: utilizado automaticamente como fallback isolado se o daemon Docker não estiver acessível.
+- **Ollama** *(opcional)*: servidor local de LLM para o modo híbrido do Orientador Socrático (`PRA_OLLAMA_ENABLED=true`). Desabilitado por padrão.
 
 ---
 
@@ -42,7 +43,7 @@ A grade curricular é composta por **8 módulos sequenciais**, totalizando **40 
 make setup
 ```
 
-Este alvo cria o ambiente virtual Python 3.12 em `backend/.venv`, instala o pacote backend com extras de desenvolvimento (`-e backend[dev]`) e instala as dependências do frontend via `pnpm`.
+Este alvo cria o ambiente virtual Python 3.12 em `backend/.venv`, instala o pacote backend com extras de desenvolvimento (`-e backend[dev]`, incluindo `pytest` e `pytest-xdist>=3.6`) e instala as dependências do frontend via `pnpm`.
 
 2. **Construir a imagem Docker do sandbox científico (`pra-python-sandbox:latest`)**:
 
@@ -56,12 +57,19 @@ A imagem é construída a partir de [sandbox/Dockerfile](sandbox/Dockerfile) (`p
 
 ## Execução (Desenvolvimento e Produção)
 
-### Modo Desenvolvimento (Hot Reload)
+### Modo Desenvolvimento (Hot Reload e Portas Parametrizáveis)
 
-Para iniciar simultaneamente a API FastAPI (porta `8000`) e o Vite Dev Server (porta `5173`) com encerramento limpo via `trap`:
+Para iniciar simultaneamente a API FastAPI (padrão `8000`) e o Vite Dev Server (padrão `5173`) com encerramento limpo via `trap`:
 
 ```bash
 ./scripts/dev.sh
+```
+
+- **Seleção automática e parametrização de portas**: o script [scripts/dev.sh](scripts/dev.sh) aceita `PRA_BACKEND_PORT` e `PRA_FRONTEND_PORT`. Se `PRA_BACKEND_PORT` não for definida explicitamente e a porta `8000` já estiver em uso, seleciona automaticamente uma porta livre no intervalo `8010..8099` e repassa `PRA_BACKEND_PORT` ao proxy `/api` em [frontend/vite.config.ts](frontend/vite.config.ts).
+- Exemplo customizado:
+
+```bash
+PRA_BACKEND_PORT=8010 PRA_FRONTEND_PORT=5174 ./scripts/dev.sh
 ```
 
 Ou em terminais separados:
@@ -96,9 +104,45 @@ Acesse a aplicação completa em **http://127.0.0.1:8000**.
 
 ---
 
+## Laboratório Científico NS-3 / 5G-LENA, Gráficos SVG e Multi-Perfil
+
+### Laboratório Científico (`/playground`)
+
+Disponível na rota `/playground` ([PlaygroundPage.tsx](frontend/src/pages/PlaygroundPage.tsx)), permite experimentar análises e simulações livres em Python dentro do mesmo sandbox isolado:
+
+- **4 templates pré-configurados** via `GET /api/playground/templates` ([playground_service.py](backend/app/services/playground_service.py)):
+  1. `ns3-rx-packet-trace`: parsing de `RxPacketTrace.txt` com conversão linear de SINR antes da média e BLER por `(CellId, RNTI)`.
+  2. `ns3-dl-rlc-latency`: cálculo de latência RLC P50/P95/P99 e violação de SLA URLLC a partir de `DlRlcStats.txt`.
+  3. `pytorch-rl-curves`: simulação REINFORCE (PyTorch/NumPy) parametrizada por `rl_env_config.json` para slicing 5G.
+  4. `oran-pareto-frontier`: extração da fronteira de Pareto Open RAN (Throughput vs. Latência P95 vs. Energia) via `oran_policies.csv`.
+- **Upload seguro de traces em `/workspace/traces:ro`**: `POST /api/playground/run` aceita até **5 arquivos**, limite de **2 MiB/arquivo** e **5 MiB totais**, com nome validado estritamente por `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` (sem `..`, `/`, `\` ou `\x00`), montados somente leitura em `/workspace/traces:ro` (Docker) e `--ro-bind` (`bwrap`).
+- **Gráficos Científicos Acessíveis ([ResearchCharts.tsx](frontend/src/components/ResearchCharts.tsx))**: códigos no playground emitem séries JSON delimitadas por `__PRA_CHART_JSON__ ... __PRA_CHART_END__`, convertidas pelo backend e renderizadas em SVG nativo acessível (`EcdfChart`, `TrainingCurveChart`, `ParetoScatterChart`, `MetricBarChart` e `DynamicResearchChart`) com navegação por teclado, readout `aria-live` e botão para alternar para tabela semântica (`<table>`, `<caption>`, `<th scope="col">`). Esses componentes também exibem métricas reais em [DashboardPage.tsx](frontend/src/pages/DashboardPage.tsx) e [AchievementsPage.tsx](frontend/src/pages/AchievementsPage.tsx).
+
+### Multi-Perfil Local (`X-User-Id`)
+
+- O gerenciador de perfis no cabeçalho ([Layout.tsx](frontend/src/components/Layout.tsx), modal `<dialog>`) consome `GET /api/profiles`, `POST /api/profiles` e `DELETE /api/profiles/{profile_id}` (impedindo remoção do perfil `'default'`).
+- O cliente HTTP envia o header `X-User-Id` resolvido por [backend/app/routers/deps.py](backend/app/routers/deps.py) (`get_current_user_id`), isolando por usuário todo o XP, níveis, submissões, leituras de lição, conquistas, domínio conceitual e desbloqueios de módulo no SQLite WAL.
+
+---
+
+## Orientador Socrático Híbrido + Ollama Local Opcional
+
+Disponível em `POST /api/exercises/{exercise_id}/tutor` e integrado ao workspace ([ExerciseWorkspacePage.tsx](frontend/src/pages/ExerciseWorkspacePage.tsx)):
+
+- **Modo padrão offline (`PRA_OLLAMA_ENABLED=false`)**: utiliza o motor socrático determinístico em [backend/app/services/pedagogy.py](backend/app/services/pedagogy.py), gerando perguntas reflexivas, diagnóstico conceitual e próximo passo de depuração com base no erro observado, código atual e conceitos do exercício.
+- **Modo híbrido opcional com Ollama local**: configurável pelas variáveis em [backend/app/config.py](backend/app/config.py):
+  - `PRA_OLLAMA_ENABLED` (padrão `false`)
+  - `PRA_OLLAMA_BASE_URL` (padrão `http://127.0.0.1:11434`)
+  - `PRA_OLLAMA_MODEL` (padrão `qwen2.5-coder:7b`)
+  - `PRA_OLLAMA_TIMEOUT_SECONDS` (padrão `8.0`)
+- **Diagnóstico em `GET /api/health`**: expõe o campo `ollama: { enabled, available, model }`.
+- **Sigilo e Fallback**: o prompt enviado ao Ollama nunca inclui `reference_solution`, `solution_explanation` nem `hidden_tests`; além disso, `_contains_sensitive_leak()` bloqueia qualquer resposta que reproduza gabarito ou testes ocultos, realizando fallback automático para o motor determinístico em caso de indisponibilidade, timeout ou resposta inválida.
+
+---
+
 ## Arquitetura de Segurança do Sandbox
 
-Cada execução (`POST /api/exercises/{id}/run` e `POST /api/exercises/{id}/submit`) utiliza `backend/app/services/sandbox_runner.py` com **Zero Trust** no código submetido:
+Cada execução (`run`, `submit` e `playground/run`) utiliza [backend/app/services/sandbox_runner.py](backend/app/services/sandbox_runner.py) com **Zero Trust** no código submetido:
 
 - **Endurecimento Docker (`pra-python-sandbox:latest`)**:
   - `--network none` (sem rede/sockets externos)
@@ -107,13 +151,13 @@ Cada execução (`POST /api/exercises/{id}/run` e `POST /api/exercises/{id}/subm
   - `--user 10001:10001` (usuário não-root)
   - `--pids-limit 64`, `--cpus 1.0`, `--memory <limit>m --memory-swap <limit>m`
   - `--ulimit` de CPU, tamanho máximo de arquivo (`10 MiB`) e descritores (`64`)
-  - `solution.py` montado em `/workspace/solution.py:ro` e threads matemáticas travadas em `1` (`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `NUMEXPR_NUM_THREADS=1`, `VECLIB_MAXIMUM_THREADS=1`, `TORCH_NUM_THREADS=1`).
+  - `solution.py` montado em `/workspace/solution.py:ro`, traces opcionais em `/workspace/traces:ro` e threads matemáticas travadas em `1` (`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `NUMEXPR_NUM_THREADS=1`, `VECLIB_MAXIMUM_THREADS=1`, `TORCH_NUM_THREADS=1`).
 - **Isolamento Supervisor–Worker em [sandbox/runner_harness.py](sandbox/runner_harness.py)**:
   - O processo supervisor confiável executa `prctl(PR_SET_DUMPABLE, 0)` para impedir leitura de `/proc/<ppid>/mem` ou `ptrace` pelo código do aluno, retém o `nonce` criptográfico de 256 bits exclusivamente em sua memória e lança um processo filho `--worker` sem jamais repassar o `nonce`.
   - A comunicação entre supervisor e worker ocorre por um pipe anônimo exclusivo (`os.pipe` + `selectors`) com watchdog de timeout; no host, um timeout excedido aciona `docker rm -f`.
   - O resultado estruturado é autenticado com delimitadores `__PRA_RESULT_<NONCE>__ ... __PRA_END_<NONCE>__`, bloqueando spoofing via `print()`.
 - **Fallback Bubblewrap (`bwrap`)**:
-  - Quando o daemon Docker não está acessível (`PRA_SANDBOX_BACKEND=auto` ou `bwrap`), `BwrapSandboxRunner` aplica `--unshare-all --unshare-net --uid 10001 --gid 10001 --cap-drop ALL --die-with-parent --new-session --clearenv`, monta `/workspace` estritamente com `--ro-bind`, isola `/tmp` com `--tmpfs`, impõe `resource.setrlimit` e mantém o mesmo protocolo supervisor–worker + `nonce`.
+  - Quando o daemon Docker não está acessível (`PRA_SANDBOX_BACKEND=auto` ou `bwrap`), `BwrapSandboxRunner` aplica `--unshare-all --unshare-net --uid 10001 --gid 10001 --cap-drop ALL --die-with-parent --new-session --clearenv`, monta `/workspace` e `/workspace/traces` estritamente com `--ro-bind`, isola `/tmp` com `--tmpfs`, impõe `resource.setrlimit` e mantém o mesmo protocolo supervisor–worker + `nonce`.
 
 ---
 
@@ -140,9 +184,9 @@ Cada execução (`POST /api/exercises/{id}/run` e `POST /api/exercises/{id}/subm
 
 | Comando | Escopo |
 | :--- | :--- |
-| `make test` | Executa testes de schema, segurança do sandbox, gamificação e integração REST (exclui E2E completo de soluções). |
-| `make test-e2e` | Executa `backend/tests/test_all_solutions_e2e.py`, validando todas as **88 soluções de referência** no sandbox real. |
-| `./scripts/verify_all.sh` | Gate completo (`make verify-all`): testa a imagem `pra-python-sandbox:latest`, executa `pnpm exec tsc --noEmit && pnpm build` e roda toda a suíte `pytest`. |
+| `make test` | Executa em série a suíte não-E2E (`34` testes: schema, segurança sandbox, gamificação, integração API, melhorias). |
+| `make test-e2e` | Executa `backend/tests/test_all_solutions_e2e.py -n auto` (`pytest-xdist`), validando em paralelo as **88 soluções de referência** (`89` testes em ~29.5s vs ~194s sequencial). |
+| `./scripts/verify_all.sh` | Gate completo (`make verify-all`): valida `pra-python-sandbox:latest`, executa `pnpm exec tsc --noEmit && pnpm build`, roda os `34` testes não-E2E em série e `test_all_solutions_e2e.py -n auto` (`123` testes totais). |
 
 ---
 
@@ -159,14 +203,14 @@ Todo o currículo é carregado e validado na inicialização por [backend/app/se
    - Crie `content/modules/mod_09/{module.json, exercises.json, project.json}` com pelo menos 4 lições em `lessons[]` e `completion_criteria` padronizado.
    - Atualize as validações de faixa de ordem (`1..N`), prefixos e mapa de XP de projeto em [backend/app/models/content.py](backend/app/models/content.py).
 4. **Validar alterações**:
-   - Execute `backend/.venv/bin/pytest backend/tests/test_content_schema.py backend/tests/test_all_solutions_e2e.py -v` para garantir integridade de schema, referências de conceitos e aprovação de 100% das soluções no sandbox.
+   - Execute `backend/.venv/bin/pytest backend/tests/test_content_schema.py && backend/.venv/bin/pytest backend/tests/test_all_solutions_e2e.py -n auto -v` para garantir integridade de schema, referências de conceitos e aprovação de 100% das soluções no sandbox.
 
 ---
 
 ## Documentação Relacionada
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Arquitetura, DDL das 8 tabelas SQLite WAL, schemas JSON, contratos REST e modelo de segurança do sandbox.
-- [DECISIONS.md](DECISIONS.md) — Registros de Decisão Arquitetural (`ADR-001` a `ADR-007`).
+- [DECISIONS.md](DECISIONS.md) — Registros de Decisão Arquitetural (`ADR-001` a `ADR-008`).
 - [TASKS.md](TASKS.md) — Plano de execução por fases e agentes.
 - [CONTENT_STATUS.md](CONTENT_STATUS.md) — Matriz de conteúdo dos 8 módulos.
 - [PROJECT_STATUS.md](PROJECT_STATUS.md) — Estado consolidado do projeto e ambiente verificado.

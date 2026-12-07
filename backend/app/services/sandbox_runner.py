@@ -23,6 +23,10 @@ DEFAULT_SANDBOX_IMAGE = "pra-python-sandbox:latest"
 DEFAULT_TIMEOUT_SECONDS = 5
 DEFAULT_MEMORY_LIMIT_MB = 256
 MAX_OUTPUT_BYTES = 65536
+MAX_EXTRA_RO_FILES = 5
+MAX_EXTRA_RO_FILE_BYTES = 2 * 1024 * 1024
+MAX_EXTRA_RO_TOTAL_BYTES = 5 * 1024 * 1024
+EXTRA_RO_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 HARNESS_CONTAINER_PATH = "/opt/sandbox/runner_harness.py"
 DEFAULT_HARNESS_HOST_PATH = (
     Path(__file__).resolve().parents[3] / "sandbox" / "runner_harness.py"
@@ -141,6 +145,52 @@ def _resolve_sandbox_image(image: str | None = None) -> str:
     )
 
 
+def validate_extra_ro_files(
+    extra_ro_files: Mapping[str, bytes] | None,
+) -> dict[str, bytes]:
+    """Validate extra read-only workspace trace filenames and byte budgets."""
+    if extra_ro_files is None:
+        return {}
+    if not isinstance(extra_ro_files, Mapping):
+        raise ValueError("extra_ro_files deve ser um mapeamento nome -> bytes.")
+    if len(extra_ro_files) == 0:
+        return {}
+    if len(extra_ro_files) > MAX_EXTRA_RO_FILES:
+        raise ValueError(
+            f"Máximo de {MAX_EXTRA_RO_FILES} arquivos extras permitidos (recebidos {len(extra_ro_files)})."
+        )
+
+    validated: dict[str, bytes] = {}
+    total_bytes = 0
+    for raw_name, raw_content in extra_ro_files.items():
+        if not isinstance(raw_name, str) or not raw_name:
+            raise ValueError("Nome de arquivo extra inválido: não pode ser vazio.")
+        if ".." in raw_name or "/" in raw_name or "\\" in raw_name or "\x00" in raw_name:
+            raise ValueError(
+                f"Nome de arquivo extra inválido {raw_name!r}: '..', '/' e '\\\\' são proibidos."
+            )
+        if not EXTRA_RO_FILENAME_RE.fullmatch(raw_name):
+            raise ValueError(
+                f"Nome de arquivo extra inválido {raw_name!r}: deve corresponder a ^[A-Za-z0-9][A-Za-z0-9._-]{{0,63}}$."
+            )
+        if not isinstance(raw_content, (bytes, bytearray)):
+            raise ValueError(
+                f"Conteúdo do arquivo extra {raw_name!r} deve ser bytes."
+            )
+        content_bytes = bytes(raw_content)
+        if len(content_bytes) > MAX_EXTRA_RO_FILE_BYTES:
+            raise ValueError(
+                f"Arquivo extra {raw_name!r} excede o limite de 2 MiB ({len(content_bytes)} bytes)."
+            )
+        total_bytes += len(content_bytes)
+        if total_bytes > MAX_EXTRA_RO_TOTAL_BYTES:
+            raise ValueError(
+                f"Tamanho total dos arquivos extras excede o limite de 5 MiB ({total_bytes} bytes)."
+            )
+        validated[raw_name] = content_bytes
+    return validated
+
+
 def _normalize_test_cases(
     tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
     *,
@@ -193,6 +243,7 @@ class SandboxRunner(ABC):
         *,
         public_tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
         hidden_tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
+        extra_ro_files: Mapping[str, bytes] | None = None,
     ) -> SandboxExecutionResult:
         """Execute student code against tests inside an isolated sandbox."""
 
@@ -206,6 +257,43 @@ class SandboxRunner(ABC):
         os.chmod(solution_path, 0o444)
         os.chmod(tmp_dir, dir_mode)
         return tmp_dir, solution_path
+
+    @staticmethod
+    def _prepare_extra_ro_traces(
+        tmp_dir: Path,
+        extra_ro_files: Mapping[str, bytes] | None,
+    ) -> Path | None:
+        validated = validate_extra_ro_files(extra_ro_files)
+        if not validated:
+            return None
+        traces_dir = tmp_dir / "traces"
+        traces_dir.mkdir(mode=0o755, exist_ok=False)
+        os.chmod(traces_dir, 0o755)
+        for filename, content_bytes in validated.items():
+            target_path = traces_dir / filename
+            target_path.write_bytes(content_bytes)
+            os.chmod(target_path, 0o444)
+        os.chmod(traces_dir, 0o555)
+        return traces_dir
+
+    @staticmethod
+    def _cleanup_temp_workspace(
+        tmp_dir: Path | None,
+        traces_dir: Path | None = None,
+    ) -> None:
+        if tmp_dir is None:
+            return
+        try:
+            os.chmod(tmp_dir, 0o700)
+        except OSError:
+            pass
+        candidate_traces = traces_dir if traces_dir is not None else (tmp_dir / "traces")
+        if candidate_traces.exists():
+            try:
+                os.chmod(candidate_traces, 0o700)
+            except OSError:
+                pass
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
     @staticmethod
     def _build_failed_test_results(
@@ -505,11 +593,18 @@ class DockerSandboxRunner(SandboxRunner):
         solution_path: Path,
         timeout_seconds: int,
         memory_limit_mb: int,
+        traces_dir: Path | None = None,
+        extra_ro_files: Mapping[str, bytes] | None = None,
     ) -> list[str]:
+        validated_files = validate_extra_ro_files(extra_ro_files)
+        effective_traces_dir = traces_dir
+        if effective_traces_dir is None and validated_files:
+            effective_traces_dir = solution_path.parent / "traces"
+
         # Keep kernel CPU ulimit slightly above host timeout (timeout + 4s) so SIGALRM
         # or host TimeoutExpired classifies timeouts cleanly instead of raw SIGKILL 137.
         cpu_limit = max(2, int(math.ceil(timeout_seconds)) + 5)
-        return [
+        cmd = [
             "docker",
             "run",
             "--rm",
@@ -561,11 +656,18 @@ class DockerSandboxRunner(SandboxRunner):
             "TORCH_NUM_THREADS=1",
             "-v",
             f"{solution_path}:/workspace/solution.py:ro",
-            self.image,
-            "python3",
-            "-B",
-            HARNESS_CONTAINER_PATH,
         ]
+        if effective_traces_dir is not None:
+            cmd.extend(["-v", f"{effective_traces_dir}:/workspace/traces:ro"])
+        cmd.extend(
+            [
+                self.image,
+                "python3",
+                "-B",
+                HARNESS_CONTAINER_PATH,
+            ]
+        )
+        return cmd
 
     def execute(
         self,
@@ -576,7 +678,9 @@ class DockerSandboxRunner(SandboxRunner):
         *,
         public_tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
         hidden_tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
+        extra_ro_files: Mapping[str, bytes] | None = None,
     ) -> SandboxExecutionResult:
+        validated_files = validate_extra_ro_files(extra_ro_files)
         normalized_tests = _normalize_test_cases(
             tests, public_tests=public_tests, hidden_tests=hidden_tests
         )
@@ -594,6 +698,7 @@ class DockerSandboxRunner(SandboxRunner):
         ).encode("utf-8")
 
         tmp_dir: Path | None = None
+        traces_dir: Path | None = None
         proc: subprocess.Popen[bytes] | None = None
         stdout_bytes = b""
         stderr_bytes = b""
@@ -603,11 +708,14 @@ class DockerSandboxRunner(SandboxRunner):
 
         try:
             tmp_dir, solution_path = self._prepare_temp_solution(code, "pra-docker-")
+            traces_dir = self._prepare_extra_ro_traces(tmp_dir, validated_files)
             cmd = self.build_command(
                 container_name=container_name,
                 solution_path=solution_path,
                 timeout_seconds=timeout_val,
                 memory_limit_mb=memory_val,
+                traces_dir=traces_dir,
+                extra_ro_files=validated_files,
             )
             proc = subprocess.Popen(
                 cmd,
@@ -647,8 +755,7 @@ class DockerSandboxRunner(SandboxRunner):
                     )
                 except Exception:
                     pass
-            if tmp_dir is not None:
-                shutil.rmtree(tmp_dir, ignore_errors=True)
+            self._cleanup_temp_workspace(tmp_dir, traces_dir)
 
         elapsed_ms = round((time.monotonic() - started) * 1000.0, 3)
         returncode = proc.returncode if proc is not None else None
@@ -727,7 +834,17 @@ class BwrapSandboxRunner(SandboxRunner):
             selected.append(path)
         return selected
 
-    def build_command(self, solution_path: Path) -> list[str]:
+    def build_command(
+        self,
+        solution_path: Path,
+        traces_dir: Path | None = None,
+        extra_ro_files: Mapping[str, bytes] | None = None,
+    ) -> list[str]:
+        validated_files = validate_extra_ro_files(extra_ro_files)
+        effective_traces_dir = traces_dir
+        if effective_traces_dir is None and validated_files:
+            effective_traces_dir = solution_path.parent / "traces"
+
         cmd: list[str] = [
             self.bwrap_path,
             "--unshare-all",
@@ -798,6 +915,12 @@ class BwrapSandboxRunner(SandboxRunner):
                 "--ro-bind",
                 str(solution_path.parent),
                 "/workspace",
+            ]
+        )
+        if effective_traces_dir is not None:
+            cmd.extend(["--ro-bind", str(effective_traces_dir), "/workspace/traces"])
+        cmd.extend(
+            [
                 "--chdir",
                 "/workspace",
                 self.python_executable,
@@ -833,7 +956,9 @@ class BwrapSandboxRunner(SandboxRunner):
         *,
         public_tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
         hidden_tests: Sequence[SandboxTestCase | Mapping[str, Any]] | None = None,
+        extra_ro_files: Mapping[str, bytes] | None = None,
     ) -> SandboxExecutionResult:
+        validated_files = validate_extra_ro_files(extra_ro_files)
         normalized_tests = _normalize_test_cases(
             tests, public_tests=public_tests, hidden_tests=hidden_tests
         )
@@ -850,6 +975,7 @@ class BwrapSandboxRunner(SandboxRunner):
         ).encode("utf-8")
 
         tmp_dir: Path | None = None
+        traces_dir: Path | None = None
         proc: subprocess.Popen[bytes] | None = None
         stdout_bytes = b""
         stderr_bytes = b""
@@ -858,9 +984,15 @@ class BwrapSandboxRunner(SandboxRunner):
 
         try:
             tmp_dir, solution_path = self._prepare_temp_solution(
-                code, "pra-bwrap-", dir_mode=0o555
+                code, "pra-bwrap-", dir_mode=0o755
             )
-            cmd = self.build_command(solution_path)
+            traces_dir = self._prepare_extra_ro_traces(tmp_dir, validated_files)
+            os.chmod(tmp_dir, 0o555)
+            cmd = self.build_command(
+                solution_path,
+                traces_dir=traces_dir,
+                extra_ro_files=validated_files,
+            )
             proc = subprocess.Popen(
                 cmd,
                 stdin=subprocess.PIPE,
@@ -887,12 +1019,7 @@ class BwrapSandboxRunner(SandboxRunner):
                     proc.wait(timeout=2)
                 except Exception:
                     pass
-            if tmp_dir is not None:
-                try:
-                    os.chmod(tmp_dir, 0o700)
-                except OSError:
-                    pass
-                shutil.rmtree(tmp_dir, ignore_errors=True)
+            self._cleanup_temp_workspace(tmp_dir, traces_dir)
 
         elapsed_ms = round((time.monotonic() - started) * 1000.0, 3)
         returncode = proc.returncode if proc is not None else None

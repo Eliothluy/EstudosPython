@@ -113,6 +113,22 @@ def _row_to_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:
     return dict(row) if row is not None else None
 
 
+class ProfileAlreadyExistsError(ValueError):
+    """Disparado ao tentar criar um perfil com ID já existente."""
+
+
+def list_profiles(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Lista todos os perfis ordenando o perfil padrão ('default') primeiro e por criação."""
+    rows = conn.execute(
+        """
+        SELECT id, name, research_track, created_at
+        FROM users
+        ORDER BY CASE WHEN id = 'default' THEN 0 ELSE 1 END ASC, created_at ASC, id ASC
+        """
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def get_profile(conn: sqlite3.Connection, user_id: str = "default") -> dict[str, Any] | None:
     """Retorna o perfil do usuário ou None caso não exista."""
     row = conn.execute(
@@ -120,6 +136,51 @@ def get_profile(conn: sqlite3.Connection, user_id: str = "default") -> dict[str,
         (user_id,),
     ).fetchone()
     return _row_to_dict(row)
+
+
+def create_profile(
+    conn: sqlite3.Connection,
+    profile_id: str,
+    name: str,
+    research_track: str,
+) -> dict[str, Any]:
+    """Cria um novo perfil validando unicidade de ID e campos obrigatórios."""
+    clean_id = profile_id.strip()
+    clean_name = name.strip()
+    clean_track = research_track.strip()
+    if not clean_id:
+        raise ValueError("profile_id não pode ser vazio.")
+    if not clean_name:
+        raise ValueError("name não pode ser vazio.")
+    if not clean_track:
+        raise ValueError("research_track não pode ser vazio.")
+
+    if get_profile(conn, clean_id) is not None:
+        raise ProfileAlreadyExistsError(f"Perfil {clean_id!r} já existe.")
+
+    now = utc_now_iso()
+    try:
+        conn.execute(
+            """
+            INSERT INTO users (id, name, research_track, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (clean_id, clean_name, clean_track, now),
+        )
+    except sqlite3.IntegrityError as exc:
+        raise ProfileAlreadyExistsError(f"Perfil {clean_id!r} já existe.") from exc
+
+    created = get_profile(conn, clean_id)
+    assert created is not None
+    return created
+
+
+def delete_profile(conn: sqlite3.Connection, user_id: str) -> bool:
+    """Remove um perfil e dados associados (ON DELETE CASCADE), proibindo remover 'default'."""
+    if user_id == "default":
+        raise ValueError("Não é permitido remover o perfil padrão 'default'.")
+    cur = conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    return cur.rowcount > 0
 
 
 def update_profile(

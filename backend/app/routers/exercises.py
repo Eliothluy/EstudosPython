@@ -1,10 +1,9 @@
-"""Router REST de exercícios, projetos, execução dry-run, submissão, dicas e gabarito."""
+"""Router REST de exercícios, projetos, execução dry-run, submissão, dicas, gabarito e tutor."""
 
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.config import settings
 from app.db.database import get_db
 from app.db.repositories import get_exercise_progress, unlock_hint, upsert_draft
 from app.models.api import (
@@ -17,11 +16,17 @@ from app.models.api import (
     RunResponse,
     SolutionResponse,
     SubmissionResponse,
+    TutorRequest,
+    TutorResponse,
 )
+from app.routers.deps import get_current_user_id
 from app.services import sandbox_runner as sandbox_runner_module
 from app.services import submission_service
 from app.services.content_loader import ContentLoader, get_content_loader
-from app.services.pedagogy import SOLUTION_FAILURE_THRESHOLD
+from app.services.pedagogy import (
+    SOLUTION_FAILURE_THRESHOLD,
+    generate_socratic_guidance,
+)
 from app.services.sandbox_runner import SandboxError, SandboxRunner, get_sandbox_runner
 from app.services.submission_service import atomic_transaction, ensure_exercise_accessible
 
@@ -46,6 +51,7 @@ def get_runner_dependency() -> SandboxRunner:
 @router.get("/{exercise_id}", response_model=ExerciseDetailResponse)
 def get_exercise_detail(
     exercise_id: str,
+    user_id: str = Depends(get_current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
     loader: ContentLoader = Depends(get_content_loader),
 ) -> ExerciseDetailResponse:
@@ -54,9 +60,9 @@ def get_exercise_detail(
         conn,
         loader,
         exercise_id,
-        settings.default_user_id,
+        user_id,
     )
-    progress = get_exercise_progress(conn, exercise_id, user_id=settings.default_user_id)
+    progress = get_exercise_progress(conn, exercise_id, user_id=user_id)
     return ExerciseDetailResponse.from_definition(item, progress)
 
 
@@ -64,6 +70,7 @@ def get_exercise_detail(
 def save_exercise_draft(
     exercise_id: str,
     payload: DraftSaveRequest,
+    user_id: str = Depends(get_current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
     loader: ContentLoader = Depends(get_content_loader),
 ) -> DraftSaveResponse:
@@ -72,14 +79,14 @@ def save_exercise_draft(
         conn,
         loader,
         exercise_id,
-        settings.default_user_id,
+        user_id,
     )
     with atomic_transaction(conn):
         progress = upsert_draft(
             conn,
             exercise_id,
             payload.code,
-            user_id=settings.default_user_id,
+            user_id=user_id,
         )
     return DraftSaveResponse(
         exercise_id=exercise_id,
@@ -93,6 +100,7 @@ def save_exercise_draft(
 def run_exercise_public_tests(
     exercise_id: str,
     payload: CodeSubmissionRequest,
+    user_id: str = Depends(get_current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
     loader: ContentLoader = Depends(get_content_loader),
     runner: SandboxRunner = Depends(get_runner_dependency),
@@ -104,7 +112,7 @@ def run_exercise_public_tests(
         runner,
         exercise_id,
         payload.code,
-        settings.default_user_id,
+        user_id,
     )
 
 
@@ -112,6 +120,7 @@ def run_exercise_public_tests(
 def submit_exercise_solution(
     exercise_id: str,
     payload: CodeSubmissionRequest,
+    user_id: str = Depends(get_current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
     loader: ContentLoader = Depends(get_content_loader),
     runner: SandboxRunner = Depends(get_runner_dependency),
@@ -123,13 +132,14 @@ def submit_exercise_solution(
         runner,
         exercise_id,
         payload.code,
-        settings.default_user_id,
+        user_id,
     )
 
 
 @router.post("/{exercise_id}/hints/unlock", response_model=HintUnlockResponse)
 def unlock_next_exercise_hint(
     exercise_id: str,
+    user_id: str = Depends(get_current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
     loader: ContentLoader = Depends(get_content_loader),
 ) -> HintUnlockResponse:
@@ -138,14 +148,14 @@ def unlock_next_exercise_hint(
         conn,
         loader,
         exercise_id,
-        settings.default_user_id,
+        user_id,
     )
     with atomic_transaction(conn):
         progress = unlock_hint(
             conn,
             exercise_id,
             max_hints=len(item.hints),
-            user_id=settings.default_user_id,
+            user_id=user_id,
         )
 
     unlocked_count = int(progress["hints_unlocked"])
@@ -160,6 +170,7 @@ def unlock_next_exercise_hint(
 @router.get("/{exercise_id}/solution", response_model=SolutionResponse)
 def get_exercise_reference_solution(
     exercise_id: str,
+    user_id: str = Depends(get_current_user_id),
     conn: sqlite3.Connection = Depends(get_db),
     loader: ContentLoader = Depends(get_content_loader),
 ) -> SolutionResponse:
@@ -168,9 +179,9 @@ def get_exercise_reference_solution(
         conn,
         loader,
         exercise_id,
-        settings.default_user_id,
+        user_id,
     )
-    progress = get_exercise_progress(conn, exercise_id, user_id=settings.default_user_id)
+    progress = get_exercise_progress(conn, exercise_id, user_id=user_id)
     current_status = str(progress["status"]) if progress else "not_started"
     failed_attempts = int(progress["failed_attempts_count"]) if progress else 0
 
@@ -190,3 +201,33 @@ def get_exercise_reference_solution(
         reference_solution=item.reference_solution,
         solution_explanation=item.solution_explanation,
     )
+
+
+@router.post("/{exercise_id}/tutor", response_model=TutorResponse)
+def get_exercise_socratic_tutor(
+    exercise_id: str,
+    payload: TutorRequest,
+    user_id: str = Depends(get_current_user_id),
+    conn: sqlite3.Connection = Depends(get_db),
+    loader: ContentLoader = Depends(get_content_loader),
+) -> TutorResponse:
+    """Orientador socrático híbrido (Ollama local opcional ou motor determinístico offline)."""
+    item = ensure_exercise_accessible(
+        conn,
+        loader,
+        exercise_id,
+        user_id,
+    )
+    progress = get_exercise_progress(conn, exercise_id, user_id=user_id)
+    hints_unlocked = int(progress["hints_unlocked"]) if progress else 0
+    guidance = generate_socratic_guidance(
+        item,
+        loader,
+        code=payload.code,
+        question=payload.question,
+        error_type=payload.error_type,
+        stderr=payload.stderr,
+        hints_unlocked=hints_unlocked,
+        progress=progress,
+    )
+    return TutorResponse.model_validate(guidance)

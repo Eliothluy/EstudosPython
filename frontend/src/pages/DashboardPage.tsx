@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Award,
+  BarChart3,
   BookOpen,
   CheckCircle2,
   Compass,
@@ -34,12 +35,14 @@ import {
   getDashboard,
   getGamificationOverview,
   getRoadmap,
+  getSubmissions,
   updateProfile,
 } from '../api/client';
-import type { DashboardResponse, RoadmapModuleItem } from '../api/types';
+import type { DashboardResponse, RoadmapModuleItem, SubmissionSummary } from '../api/types';
 import { DifficultyBadge } from '../components/DifficultyBadge';
 import { triggerTelemetryRefresh, useLayoutTelemetry } from '../components/Layout';
 import { MarkdownView } from '../components/MarkdownView';
+import { MetricBarChart, TrainingCurveChart } from '../components/ResearchCharts';
 import { useToast } from '../components/ToastHost';
 import { XpProgressBar } from '../components/XpProgressBar';
 import {
@@ -58,6 +61,7 @@ export function DashboardPage() {
 
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [modules, setModules] = useState<RoadmapModuleItem[]>([]);
+  const [submissionHistory, setSubmissionHistory] = useState<SubmissionSummary[]>([]);
   const [currentLevelMinXp, setCurrentLevelMinXp] = useState(0);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -78,10 +82,11 @@ export function DashboardPage() {
     setLoading(true);
     setErrorMessage(null);
 
-    const [dashRes, roadmapRes, gamifRes] = await Promise.allSettled([
+    const [dashRes, roadmapRes, gamifRes, subsRes] = await Promise.allSettled([
       getDashboard(signal),
       getRoadmap(signal),
       getGamificationOverview(signal),
+      getSubmissions({ limit: 30, offset: 0 }, signal),
     ]);
 
     if (signal?.aborted) return;
@@ -108,6 +113,12 @@ export function DashboardPage() {
       setCurrentLevelMinXp(gamifRes.value.current_level.min_xp);
     } else {
       setCurrentLevelMinXp(0);
+    }
+
+    if (subsRes.status === 'fulfilled') {
+      setSubmissionHistory(subsRes.value.items);
+    } else {
+      setSubmissionHistory([]);
     }
 
     setLoading(false);
@@ -204,6 +215,41 @@ export function DashboardPage() {
     () => [...modules].sort((a, b) => a.order - b.order),
     [modules],
   );
+
+  const moduleProgressSeries = useMemo(
+    () => [
+      {
+        name: 'Conclusão (%)',
+        points: orderedModules.map((mod) => ({
+          x: `M0${mod.order} — ${mod.title}`,
+          y:
+            mod.exercises_total > 0
+              ? Math.round((mod.exercises_passed / mod.exercises_total) * 100)
+              : 0,
+          label: `${mod.exercises_passed}/${mod.exercises_total} exercícios · ${mod.xp_earned} XP`,
+        })),
+      },
+    ],
+    [orderedModules],
+  );
+
+  const submissionScoreSeries = useMemo(() => {
+    const chronological = [...submissionHistory].sort((a, b) =>
+      a.created_at.localeCompare(b.created_at),
+    );
+    return [
+      {
+        name: 'Score (%)',
+        points: chronological.map((sub, idx) => ({
+          x: idx + 1,
+          y: Math.round(sub.score * 100),
+          label: `${sub.exercise_title ?? sub.exercise_id} · ${
+            sub.passed ? 'Aprovado' : sub.error_type || 'Falhou'
+          }`,
+        })),
+      },
+    ];
+  }, [submissionHistory]);
 
   const nameInputId = `${baseId}-profile-name`;
   const nameErrorId = `${baseId}-profile-name-error`;
@@ -635,6 +681,58 @@ export function DashboardPage() {
                 Não foi possível carregar o resumo dos módulos via <code>/api/roadmap</code>.
               </p>
             )}
+          </section>
+
+          {/* Visualizações de Pesquisa (Gráficos Reais em SVG Acessível) */}
+          <section className="card section-stack">
+            <div className="section-heading-row" style={{ marginBlockEnd: 0 }}>
+              <div>
+                <h2 className="card-title">
+                  <BarChart3 size={18} aria-hidden="true" className="text-cyan" />
+                  <span>Visualizações de Pesquisa</span>
+                </h2>
+                <p className="text-secondary" style={{ fontSize: '0.88rem' }}>
+                  Progresso percentual nos 8 módulos curriculares e trajetória real de pontuação nas
+                  últimas submissões.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid-two">
+              {orderedModules.length > 0 ? (
+                <MetricBarChart
+                  title="Conclusão por Módulo (%)"
+                  subtitle="Exercícios regulares aprovados por módulo"
+                  xLabel="Módulo"
+                  yLabel="Conclusão (%)"
+                  unitSuffix="%"
+                  orientation="horizontal"
+                  series={moduleProgressSeries}
+                />
+              ) : null}
+
+              {submissionHistory.length > 0 ? (
+                <TrainingCurveChart
+                  title="Evolução de Score nas Submissões"
+                  subtitle={`Últimas ${submissionHistory.length} submissão(ões) em ordem cronológica`}
+                  xLabel="Submissão (#)"
+                  yLabel="Score (%)"
+                  series={submissionScoreSeries}
+                />
+              ) : (
+                <article className="research-chart-card">
+                  <div className="research-chart-card__header">
+                    <strong className="research-chart-card__title">
+                      Evolução de Score nas Submissões
+                    </strong>
+                  </div>
+                  <p className="text-secondary" style={{ fontSize: '0.88rem' }}>
+                    Nenhuma submissão registrada ainda para este perfil. Assim que você submeter sua
+                    primeira solução no sandbox, a curva cronológica de pontuação aparecerá aqui.
+                  </p>
+                </article>
+              )}
+            </div>
           </section>
 
           {/* Painel Reforço Pedagógico (weak_concepts) */}

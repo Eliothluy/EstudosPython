@@ -107,3 +107,27 @@ Registro das decisões arquiteturais fundamentais da plataforma **Python Researc
 - **Consequências**:
   - **Positivas**: O `nonce` nunca coexiste no mesmo espaço de endereçamento nem nos descritores do código não confiável; código do aluno não consegue falsificar o resultado pelo `stdout`; paridade de `/workspace` somente leitura entre Docker e `bwrap`.
   - **Negativas**: Pequeno custo adicional de spawn de subprocesso Python para o worker (~20–40 ms) e necessidade de `prctl` no kernel Linux (com fallback silencioso caso indisponível fora do Linux).
+
+---
+
+## ADR-008: Decisões das 5 Melhorias (Playground NS-3 Read-Only, Multi-Perfil `X-User-Id`, `pytest-xdist` Híbrido, Tutor Socrático Híbrido e Gráficos SVG Acessíveis)
+
+- **Status**: Aceito
+- **Contexto**: Após validar o núcleo da plataforma, cinco frentes de evolução foram necessárias para pesquisa aplicada avançada em 5G/6G e Open RAN: (1) experimentar scripts livres sobre traces NS-3/5G-LENA sem comprometer o sandbox; (2) suportar múltiplos pesquisadores locais em um único banco SQLite WAL; (3) acelerar a suíte E2E das 88 soluções sem criar race conditions nos testes de sistema; (4) oferecer orientação socrática assistida por LLM local opcional (Ollama) sem vazar gabaritos; e (5) visualizar curvas científicas no navegador com acessibilidade plena e baixo peso de bundle.
+- **Decisão**:
+  1. **Traces Somente Leitura (`/workspace/traces:ro`) e Protocolo Estruturado de Gráficos (`playground_service.py`)**:
+     - `sandbox_runner.py` recebeu suporte a `extra_ro_files` validados por `validate_extra_ro_files()` (`<= 5` arquivos, `<= 2 MiB/arquivo`, `<= 5 MiB` totais, regex `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`, bloqueio de `..`, `/`, `\` e `\x00`), montados em `/workspace/traces:ro` no Docker (`-v ...:ro`) e com `--ro-bind` no `bwrap`.
+     - Em vez de gerar e servir arquivos PNG/SVG arbitrários gravados pelo container, scripts do playground emitem séries JSON delimitadas por `__PRA_CHART_JSON__ ... __PRA_CHART_END__`, sanitizadas contra `NaN`/`Infinity` e limitadas a 16 gráficos.
+  2. **Multi-Perfil Local via Header `X-User-Id` (`routers/deps.py`)**:
+     - Todos os endpoints personalizados resolvem o usuário ativo via `get_current_user_id()` (`X-User-Id`, com fallback `'default'` e erro `404` se inexistente). Criação/listagem/remoção ficam em `/api/profiles`, mantendo `'default'` protegido (`400`) e usando `ON DELETE CASCADE` no SQLite para limpeza integral ao excluir perfis.
+  3. **Execução Split Serial + Paralela (`pytest-xdist`) em `scripts/verify_all.sh`**:
+     - `verify_all.sh` e `Makefile` executam a suíte não-E2E (`34` testes de schema, segurança, gamificação, API e melhorias) **em série** (evitando conflito em inspeções globais de containers `pra-run-*`, servidores HTTP efêmeros e fixtures compartilhadas) e paralelizam exclusivamente `test_all_solutions_e2e.py -n auto` (`89` testes / `88` soluções stateless no Docker), reduzindo o tempo E2E de `~194.5s` (`194.47s`) para `~29.5s` (`29.53s`).
+  4. **Orientador Socrático Híbrido Opt-In (`PRA_OLLAMA_ENABLED=false`) sem Vazamento de Gabarito**:
+     - `POST /api/exercises/{id}/tutor` mantém o motor socrático determinístico offline como padrão (`PRA_OLLAMA_ENABLED=false`). Quando ativado, o prompt ao Ollama omite `reference_solution`, `solution_explanation` e `hidden_tests`, e `_contains_sensitive_leak()` descarta respostas que reproduzam trechos do gabarito/testes ocultos, fazendo fallback automático e imediato para o modo determinístico em qualquer falha ou timeout.
+  5. **Gráficos Científicos Nativos em SVG Acessível (`ResearchCharts.tsx`)**:
+     - Implementação própria em React + SVG (`EcdfChart`, `TrainingCurveChart`, `ParetoScatterChart`, `MetricBarChart`, `DynamicResearchChart`) sem bibliotecas pesadas de gráficos, oferecendo navegação por teclado (`Tab`), legenda interativa, readout `aria-live="polite"` e botão para alternar para tabela HTML semântica (`<table>`, `<caption>`, `<th scope="col">`).
+- **Alternativas Consideradas**:
+  - *Bind gravável para traces, autenticação JWT/cookies complexa, `pytest -n auto` global, envio de gabarito ao LLM para "comparar" ou Plotly.js/Chart.js*: Introduziriam risco de mutação no sandbox, complexidade de sessão desnecessária no local-first, flakiness em testes de segurança globais, risco de prompt-injection vazar gabaritos e aumento relevante do bundle frontend.
+- **Consequências**:
+  - **Positivas**: Experimentação NS-3/5G-LENA segura e reproduzível; isolamento multi-perfil simples; ganho de ~6x no E2E sem flakiness; tutor útil 100% offline com suporte opcional a LLM local seguro; visualizações científicas leves e acessíveis por teclado e leitores de tela.
+  - **Negativas**: Scripts do playground precisam usar o protocolo `__PRA_CHART_JSON__` para renderizar gráficos interativos em vez de `plt.savefig()` arbitrário em disco.

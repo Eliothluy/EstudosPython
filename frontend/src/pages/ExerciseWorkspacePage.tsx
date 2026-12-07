@@ -28,6 +28,7 @@ import {
   ApiError,
   getExerciseDetail,
   getExerciseSolution,
+  requestSocraticTutor,
   runExercise,
   saveExerciseDraft,
   submitExercise,
@@ -38,6 +39,7 @@ import type {
   RunResponse,
   SolutionResponse,
   SubmissionResponse,
+  TutorResponse,
 } from '../api/types';
 import { CodeEditor } from '../components/CodeEditor';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -45,7 +47,10 @@ import { CopyCodeButton } from '../components/CopyCodeButton';
 import { DifficultyBadge } from '../components/DifficultyBadge';
 import { triggerTelemetryRefresh, useLayoutTelemetry } from '../components/Layout';
 import { MarkdownView } from '../components/MarkdownView';
-import { PedagogicalFeedback } from '../components/PedagogicalFeedback';
+import {
+  PedagogicalFeedback,
+  SocraticTutorPanel,
+} from '../components/PedagogicalFeedback';
 import { useToast } from '../components/ToastHost';
 import { useDocumentTitle } from '../utils/useDocumentTitle';
 
@@ -95,6 +100,12 @@ export function ExerciseWorkspacePage() {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Orientador Socrático Híbrido state
+  const [tutorQuestion, setTutorQuestion] = useState('');
+  const [tutorLoading, setTutorLoading] = useState(false);
+  const [tutorError, setTutorError] = useState<string | null>(null);
+  const [tutorResponse, setTutorResponse] = useState<TutorResponse | null>(null);
+
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useDocumentTitle(exercise ? exercise.title : 'Workspace de Exercício');
@@ -137,6 +148,9 @@ export function ExerciseWorkspacePage() {
     setSolutionError(null);
     setConfirmResetOpen(false);
     setLastDraftSavedAt(null);
+    setTutorQuestion('');
+    setTutorResponse(null);
+    setTutorError(null);
 
     const controller = new AbortController();
     void loadExercise(controller.signal);
@@ -357,6 +371,42 @@ export function ExerciseWorkspacePage() {
       setUnlockingHint(false);
     }
   }, [exercise, showToast, unlockingHint]);
+
+  const handleConsultSocraticTutor = useCallback(async () => {
+    if (!exercise || tutorLoading) return;
+    setTutorLoading(true);
+    setTutorError(null);
+    try {
+      const response = await requestSocraticTutor(exercise.id, {
+        code,
+        question: tutorQuestion,
+        error_type: outcome?.data.error_type ?? null,
+        stderr: outcome?.data.stderr ?? '',
+      });
+      setTutorResponse(response);
+      showToast({
+        title:
+          response.source === 'ollama'
+            ? `Orientador Socrático (${response.model})`
+            : 'Orientador Socrático Offline',
+        description: `${response.socratic_questions.length} pergunta(s) orientadora(s) gerada(s).`,
+        variant: 'info',
+      });
+    } catch (error) {
+      const detail =
+        error instanceof ApiError
+          ? error.detail
+          : 'Não foi possível consultar o orientador socrático.';
+      setTutorError(detail);
+      showToast({
+        title: 'Erro no Orientador Socrático',
+        description: detail,
+        variant: 'error',
+      });
+    } finally {
+      setTutorLoading(false);
+    }
+  }, [code, exercise, outcome, showToast, tutorLoading, tutorQuestion]);
 
   const selectTab = (tabId: WorkspaceTab, index?: number) => {
     setActiveTab(tabId);
@@ -1079,6 +1129,16 @@ export function ExerciseWorkspacePage() {
                 </p>
               </section>
             )}
+
+            <SocraticTutorPanel
+              question={tutorQuestion}
+              onQuestionChange={setTutorQuestion}
+              onConsult={() => void handleConsultSocraticTutor()}
+              loading={tutorLoading}
+              error={tutorError}
+              response={tutorResponse}
+              hasExecutionContext={Boolean(outcome?.data.error_type || outcome?.data.stderr)}
+            />
           </section>
         </div>
       ) : !loading ? (

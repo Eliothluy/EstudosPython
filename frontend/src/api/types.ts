@@ -32,12 +32,19 @@ export interface HealthContentCounts {
   projects: number;
 }
 
+export interface HealthOllamaStatus {
+  enabled: boolean;
+  available: boolean;
+  model: string;
+}
+
 export interface HealthResponse {
   status: string;
   version: string;
   database: HealthDatabaseStatus;
   sandbox: HealthSandboxStatus;
   content: HealthContentCounts;
+  ollama?: HealthOllamaStatus | null;
 }
 
 export interface ProfileResponse {
@@ -56,6 +63,31 @@ export interface ProfileResponse {
 export interface ProfileUpdateRequest {
   name?: string | null;
   research_track?: string | null;
+}
+
+export interface ProfileCreateRequest {
+  id?: string | null;
+  name: string;
+  research_track?: string;
+}
+
+export interface ProfileListItem {
+  id: string;
+  name: string;
+  research_track: string;
+  created_at: string;
+  total_xp: number;
+  level: number;
+  level_title: string;
+}
+
+export interface ProfilesListResponse {
+  profiles: ProfileListItem[];
+}
+
+export interface DeleteProfileResponse {
+  deleted: boolean;
+  id: string;
 }
 
 export interface LevelProgressItem {
@@ -562,3 +594,91 @@ export interface RestoreSummaryResponse {
 }
 
 export type RestoreResponse = RestoreSummaryResponse;
+
+export interface TutorRequest {
+  code?: string;
+  question?: string;
+  error_type?: string | null;
+  stderr?: string;
+}
+
+export interface TutorResponse {
+  exercise_id: string;
+  source: 'ollama' | 'deterministic' | string;
+  model: string;
+  socratic_questions: string[];
+  conceptual_explanation: string;
+  next_step: string;
+  related_concepts: Array<PedagogicalConceptCard | Record<string, unknown>>;
+  fallback_reason?: string | null;
+}
+
+export interface PlaygroundFileItem {
+  name: string;
+  content: string;
+}
+
+export interface PlaygroundTemplateView {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  code: string;
+  sample_files: PlaygroundFileItem[];
+  timeout_seconds: number;
+  memory_limit_mb: number;
+}
+
+export interface PlaygroundTemplatesResponse {
+  templates: PlaygroundTemplateView[];
+}
+
+export interface PlaygroundRunRequest {
+  code: string;
+  timeout_seconds?: number;
+  memory_limit_mb?: number;
+  files?: PlaygroundFileItem[];
+}
+
+export type PlaygroundChartType = 'ecdf' | 'training_curve' | 'pareto' | 'bar';
+
+export interface PlaygroundChartPoint {
+  x: number | string;
+  y: number;
+  label?: string;
+  pareto?: boolean;
+}
+
+export interface PlaygroundChartSeries {
+  name: string;
+  points: PlaygroundChartPoint[];
+}
+
+export interface PlaygroundChartMarker {
+  label: string;
+  x?: number;
+  y?: number;
+}
+
+export interface PlaygroundChartPayload {
+  id: string;
+  type: PlaygroundChartType | string;
+  title: string;
+  x_label: string;
+  y_label: string;
+  series: PlaygroundChartSeries[];
+  markers?: PlaygroundChartMarker[];
+  sla_threshold?: PlaygroundChartMarker;
+}
+
+export interface PlaygroundRunResponse {
+  ok: boolean;
+  stdout: string;
+  stderr: string;
+  error_type: string | null;
+  execution_time_ms: number;
+  timed_out: boolean;
+  sandbox_engine: SandboxEngine | string;
+  mounted_files: string[];
+  charts: PlaygroundChartPayload[];
+}
